@@ -34,6 +34,8 @@ const Store=(()=>{
   const allocatedTo=(d,chargeId)=>d.allocations.filter(a=>a.charge===chargeId&&!d.entries.find(e=>e.id===a.payment)?.cancelled).reduce((s,a)=>s+a.cents,0);
   function addEntry(d,kind,date,player,category,label,cents,quantity=1,note='',source=''){const e={id:nextId(d,'entries'),kind,date,player,category,label,cents,quantity,note,cancelled:0,created:stamp(),source};d.entries.push(e);return e}
   function audit(d,action,details){d.audit.push({id:nextId(d,'audit'),time:stamp(),action,details:JSON.stringify(details)});if(d.audit.length>2000)d.audit.splice(0,d.audit.length-2000)}
+  const METHODS=['paypal','bar','konto'];
+  function payMethod(d,v){const on=Array.isArray(d.meta.payMethods)?d.meta.payMethods:[];if(!on.length)return '';v=String(v||'');if(!v&&on.length===1)return on[0];if(!on.includes(v))throw Error('Bitte eine Zahlungsart auswählen.');return v}
   const byName=(a,b)=>a.name.localeCompare(b.name,'de',{sensitivity:'base'});
 
   function check(d){
@@ -44,7 +46,10 @@ const Store=(()=>{
     for(const e of d.entries)if(!kinds.includes(e.kind)||!Number.isInteger(e.cents)||e.cents<0||!Number.isInteger(e.id))throw Error('Ungültige Buchungen in der Sicherung.');
     const ids=new Set(d.entries.map(e=>e.id));
     for(const a of d.allocations)if(!ids.has(a.payment)||!ids.has(a.charge)||!(a.cents>0))throw Error('Die Sicherung enthält fehlerhafte Verknüpfungen.');
-    d.seq=d.seq||{};for(const t of ['players','catalog','entries','audit'])d.seq[t]=Math.max(d.seq[t]||0,...d[t].map(x=>x.id||0),0);
+    if(d.funds==null)d.funds=[];if(!Array.isArray(d.funds))throw Error('Die Sicherung ist unvollständig.');
+    for(const f of d.funds){if(!Number.isInteger(f.id)||!Number.isInteger(f.cents)||f.cents<0||!Array.isArray(f.players))throw Error('Ungültige Sonderkasse in der Sicherung.');f.paid=f.paid&&typeof f.paid==='object'?f.paid:{};f.expenses=Array.isArray(f.expenses)?f.expenses:[]}
+    d.seq=d.seq||{};for(const t of ['players','catalog','entries','audit','funds'])d.seq[t]=Math.max(d.seq[t]||0,...d[t].map(x=>x.id||0),0);
+    d.seq.fundExpenses=Math.max(d.seq.fundExpenses||0,...d.funds.flatMap(f=>f.expenses.map(x=>x.id||0)),0);
     return d;
   }
 
@@ -75,12 +80,12 @@ const Store=(()=>{
     return clone({meta:d.meta,players:[...d.players].sort(byName),catalog:[...d.catalog].sort(byName),
       entries:[...d.entries].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.id-a.id),
       allocations:d.allocations.filter(a=>active.has(a.payment)),audit:[...d.audit].reverse().slice(0,200),
-      empty:isEmpty(),lastExport:d.lastExport||null});
+      funds:d.funds||[],empty:isEmpty(),lastExport:d.lastExport||null});
   }
 
   // ---------- Änderungen (entspricht der bisherigen PC-App) ----------
   async function mutate(action,b){
-    const before=clone(data),d=clone(data);
+    const before=clone(data),d=clone(data);if(!Array.isArray(d.funds))d.funds=[];
     if(action==='charge'){
       const dt=validDate(b.date),ids=[...new Set((b.players||[]).map(Number))];
       if(!ids.length)throw Error('Bitte mindestens einen Spieler auswählen.');
@@ -115,7 +120,7 @@ const Store=(()=>{
       if(amount<=0)throw Error('Der Zahlungsbetrag muss größer als null sein.');
       const rows=d.entries.filter(e=>e.kind==='charge'&&!e.cancelled&&e.player===pid&&e.date.slice(0,7)===month).sort((a,c)=>a.date<c.date?-1:a.date>c.date?1:a.id-c.id).map(e=>({id:e.id,open:e.cents-allocatedTo(d,e.id)}));
       if(amount>rows.reduce((s,r)=>s+r.open,0))throw Error('Die Zahlung überschreitet den offenen Betrag dieses Monats. Bitte den Monat oder Betrag prüfen.');
-      const p=addEntry(d,'payment',dt,pid,'Zahlung','Zahlung für '+month,amount,1,clean(b.note));
+      const method=payMethod(d,b.method);const p=addEntry(d,'payment',dt,pid,'Zahlung','Zahlung für '+month,amount,1,clean(b.note));if(method)p.method=method;
       let rest=amount;for(const r of rows){const take=Math.min(rest,r.open);if(take>0){d.allocations.push({payment:p.id,charge:r.id,cents:take});rest-=take}}
     }else if(action==='cash'){
       const kind=b.kind,dt=validDate(b.date),amount=money(b.amount),label=clean(b.label);
@@ -153,6 +158,8 @@ const Store=(()=>{
     }else if(action==='player_delete'){
       const p=d.players.find(p=>p.id===+b.id);if(!p)throw Error('Spieler nicht gefunden.');
       if(d.entries.some(e=>e.player===p.id))throw Error('Dieser Spieler hat Buchungen und kann deshalb nicht gelöscht werden. Setze ihn stattdessen auf inaktiv.');
+      if(d.funds.some(f=>f.paid[p.id]))throw Error('Dieser Spieler hat in einer Sonderkasse bezahlt und kann deshalb nicht gelöscht werden. Setze ihn stattdessen auf inaktiv.');
+      for(const f of d.funds)f.players=f.players.filter(x=>x!==p.id);
       d.players=d.players.filter(x=>x.id!==p.id);b={id:p.id,name:p.name};
     }else if(action==='catalog'){
       const name=clean(b.name,180),amount=money(b.amount),unit=b.unit,context=clean(b.context,30);
@@ -166,16 +173,56 @@ const Store=(()=>{
       const team=clean(b.team,100),season=validMonth(b.season);if(!team)throw Error('Bitte den Mannschaftsnamen eingeben.');
       d.meta.team=team;d.meta.season=season;
       if('paypal' in b){let v=clean(b.paypal,200);if(v&&!/^https?:\/\//i.test(v))v='https://'+v;if(v&&!/^https:\/\/[^\s/]+\.[^\s]+$/i.test(v))throw Error('Bitte einen gültigen PayPal-Link eingeben, z. B. paypal.me/deinname.');d.meta.paypal=v}
+    }else if(action==='paymethods'){
+      const v=[...new Set(b.methods||[])].filter(m=>METHODS.includes(m));d.meta.payMethods=v;b={methods:v};
     }else if(action==='reminder'){
       d.meta.reminderTpl=clean(b.template,3000);b={length:d.meta.reminderTpl.length};
     }else if(action==='widget'){
       const v=String(b.code||'').trim();if(v.length>8000)throw Error('Der Widget-Code ist zu lang.');
       if(v&&!/fussball\.de/i.test(v))throw Error('Das sieht nicht nach einem Widget-Code von fussball.de aus.');
       d.meta.fbWidget=v;b={length:v.length};
+    }else if(action==='pay_open'){
+      // Alles Offene eines Spielers auf einmal als bezahlt buchen (eine Zahlung je Monat)
+      const dt=validDate(b.date),pid=+b.player,ms=[...new Set((b.months||[]).map(validMonth))].sort(),note=clean(b.note);
+      if(!d.players.find(p=>p.id===pid))throw Error('Spieler nicht gefunden.');
+      const method=payMethod(d,b.method);let total=0;const made=[];
+      for(const month of ms){
+        const rows=d.entries.filter(e=>e.kind==='charge'&&!e.cancelled&&e.player===pid&&e.date.slice(0,7)===month).sort((a,c)=>a.date<c.date?-1:a.date>c.date?1:a.id-c.id).map(e=>({id:e.id,open:e.cents-allocatedTo(d,e.id)})).filter(r=>r.open>0);
+        const amount=rows.reduce((s,r)=>s+r.open,0);if(!amount)continue;
+        const p=addEntry(d,'payment',dt,pid,'Zahlung','Zahlung für '+month,amount,1,note);if(method)p.method=method;
+        for(const r of rows)d.allocations.push({payment:p.id,charge:r.id,cents:r.open});
+        total+=amount;made.push(month);
+      }
+      if(!total)throw Error('Bei diesem Spieler ist nichts mehr offen.');
+      b={player:pid,months:made,cents:total,date:dt,note,method};
+    }else if(action==='fund'){
+      const name=clean(b.name,100),amount=money(b.amount),due=b.due?validDate(b.due):'',note=clean(b.note);
+      if(!name)throw Error('Bitte einen Namen für die Sonderkasse eingeben, z. B. Mannschaftsfahrt.');
+      const ids=[...new Set((b.players||[]).map(Number))];
+      for(const pid of ids)if(!d.players.find(p=>p.id===pid))throw Error('Ein ausgewählter Spieler wurde nicht gefunden.');
+      if(b.id){const f=d.funds.find(f=>f.id===+b.id);if(!f)throw Error('Sonderkasse nicht gefunden.');
+        const lost=f.players.filter(pid=>!ids.includes(pid)&&f.paid[pid]);if(lost.length)throw Error(`${lost.map(pid=>d.players.find(p=>p.id===pid)?.name||'?').join(', ')} hat schon bezahlt. Bitte die Zahlung zuerst zurücknehmen.`);
+        Object.assign(f,{name,cents:amount,due,note,players:ids,closed:b.closed?1:0})}
+      else d.funds.push({id:nextId(d,'funds'),name,cents:amount,due,note,players:ids,paid:{},expenses:[],closed:0,created:stamp()});
+      b={id:b.id||d.seq.funds,name,cents:amount,players:ids.length,closed:!!b.closed};
+    }else if(action==='fund_pay'){
+      const f=d.funds.find(f=>f.id===+b.fund);if(!f)throw Error('Sonderkasse nicht gefunden.');
+      const pid=+b.player;if(!f.players.includes(pid))throw Error('Dieser Spieler nimmt an der Sonderkasse nicht teil.');
+      if(b.paid){const method=payMethod(d,b.method);f.paid[pid]={date:validDate(b.date),cents:f.cents,note:clean(b.note),...(method?{method}:{})}}else delete f.paid[pid];
+      b={fund:f.id,name:f.name,player:pid,paid:!!b.paid};
+    }else if(action==='fund_expense'){
+      const f=d.funds.find(f=>f.id===+b.fund);if(!f)throw Error('Sonderkasse nicht gefunden.');
+      if(b.remove){f.expenses=f.expenses.filter(x=>x.id!==+b.remove);b={fund:f.id,removed:+b.remove}}
+      else{const label=clean(b.label),amount=money(b.amount),dt=validDate(b.date);if(!label||amount<=0)throw Error('Bitte Text und einen positiven Betrag eingeben.');
+        f.expenses.push({id:nextId(d,'fundExpenses'),date:dt,label,cents:amount});b={fund:f.id,label,cents:amount,date:dt}}
+    }else if(action==='fund_delete'){
+      const f=d.funds.find(f=>f.id===+b.id);if(!f)throw Error('Sonderkasse nicht gefunden.');
+      d.funds=d.funds.filter(x=>x.id!==f.id);b={id:f.id,name:f.name};
     }else throw Error('Unbekannte Aktion.');
     if(b&&b.photo)b={...b,photo:'(Bild)'};
     audit(d,action,b);
     await commit(d,before);
+    lastChange={before,after:data,action};
     return {ok:true};
   }
 
@@ -212,6 +259,23 @@ const Store=(()=>{
   }
   function summarize(d){const live=d.entries.filter(e=>!e.cancelled);return {team:d.meta.team,players:d.players.length,catalog:d.catalog.length,entries:d.entries.length,charges:live.filter(e=>e.kind==='charge').reduce((s,e)=>s+e.cents,0)}}
   async function restore(d){if(d.prefs&&typeof d.prefs==='object'){const p={};if(typeof d.prefs.palette==='string')p.palette=d.prefs.palette;if(typeof d.prefs.mode==='string')p.mode=d.prefs.mode;if(typeof d.prefs.logo==='string'&&d.prefs.logo.startsWith('data:image/'))p.logo=d.prefs.logo;await setPrefs(p)}delete d.prefs;const before=isEmpty()?null:clone(data);audit(d,'restore',{note:'Sicherung wiederhergestellt'});await commit(d,before)}
+  // ---------- Für die optionale Cloud-Synchronisation ----------
+  async function getSync(){return (await get('sync'))||null}
+  async function setSync(v){await putMany([['sync',v]])}
+  async function snapshot(){const p=await getPrefs();return {data:clone(data),prefs:{palette:p.palette||null,mode:p.mode||null,logo:p.logo||null}}}
+  async function applyRemote(snap){
+    const d=check(clone(snap.data));d.lastExport=data?.lastExport||d.lastExport||null;
+    await commit(d,data?clone(data):null);
+    if(snap.prefs){const p={palette:snap.prefs.palette||null,mode:snap.prefs.mode||null,logo:typeof snap.prefs.logo==='string'&&snap.prefs.logo.startsWith('data:image/')?snap.prefs.logo:null,logoFixed:1};await setPrefs(p)}
+  }
+  // Letzte Änderung zurücknehmen, solange danach nichts anderes geändert wurde
+  let lastChange=null;
+  const canUndo=()=>!!lastChange&&lastChange.after===data;
+  async function undo(){
+    if(!canUndo())throw Error('Das lässt sich nicht mehr rückgängig machen.');
+    const d=clone(lastChange.before),act=lastChange.action;lastChange=null;
+    audit(d,'undo',{action:act});await commit(d,clone(data));
+  }
   async function backups(){return ((await get('backups'))||[]).map((b,i)=>({index:i,time:b.time,...summarize(b.data)}))}
   async function restoreLocal(i){const list=(await get('backups'))||[];if(!list[i])throw Error('Diese Sicherung gibt es nicht mehr.');await restore(check(clone(list[i].data)))}
 
@@ -253,6 +317,7 @@ const Store=(()=>{
     const pages=doc.getNumberOfPages();
     for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor('#6a6884');doc.text('Mannschaftskasse · '+title,30,822);doc.text('Seite '+i,565,822,{align:'right'})}
     const name=`Monatsbericht_${month}.pdf`;
+    if(mode==='file')return new File([doc.output('blob')],name,{type:'application/pdf'});
     if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
   }
 
@@ -287,6 +352,7 @@ const Store=(()=>{
     const pages=doc.getNumberOfPages();
     for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor('#6a6884');doc.text('Mannschaftskasse · Kader & Größen',30,822);doc.text('Seite '+i,565,822,{align:'right'})}
     const name='Kader_Groessen.pdf';
+    if(mode==='file')return new File([doc.output('blob')],name,{type:'application/pdf'});
     if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
   }
 
@@ -301,5 +367,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();
