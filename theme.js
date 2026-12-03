@@ -65,7 +65,7 @@ const Theme=(()=>{
   async function init(){try{const p=await Store.getPrefs();current={palette:p.palette||DEFAULT,mode:p.mode||'system',logo:p.logo||null};cache();apply();
     if(current.logo&&!p.logoFixed){try{const f=await fixLogo(current.logo);if(f)current.logo=f;await Store.setPrefs({logo:current.logo,logoFixed:1});apply()}catch{}}
     await refreshClubColor()}catch{}}
-  async function set(p){const logoChanged='logo' in p&&p.logo!==current.logo;current={...current,...p};await Store.setPrefs({palette:current.palette,mode:current.mode,logo:current.logo});cache();apply();if(logoChanged)await refreshClubColor()}
+  async function set(p){const logoChanged='logo' in p&&p.logo!==current.logo;current={...current,...p};await Store.setPrefs({palette:current.palette,mode:current.mode,logo:current.logo});if(typeof Sync!=='undefined')Sync.queue({action:'__prefs',data:{palette:current.palette,mode:current.mode,logo:current.logo}});cache();apply();if(logoChanged)await refreshClubColor()}
   // Entfernt einen einfarbigen hellen Hintergrund (z. B. weißes JPG), damit das Logo überall sauber aussieht.
   function cutout(c){
     const w=c.width,h=c.height,x=c.getContext('2d'),im=x.getImageData(0,0,w,h),d=im.data,at=(i,j)=>(j*w+i)*4;

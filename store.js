@@ -212,6 +212,15 @@ const Store=(()=>{
   }
   function summarize(d){const live=d.entries.filter(e=>!e.cancelled);return {team:d.meta.team,players:d.players.length,catalog:d.catalog.length,entries:d.entries.length,charges:live.filter(e=>e.kind==='charge').reduce((s,e)=>s+e.cents,0)}}
   async function restore(d){if(d.prefs&&typeof d.prefs==='object'){const p={};if(typeof d.prefs.palette==='string')p.palette=d.prefs.palette;if(typeof d.prefs.mode==='string')p.mode=d.prefs.mode;if(typeof d.prefs.logo==='string'&&d.prefs.logo.startsWith('data:image/'))p.logo=d.prefs.logo;await setPrefs(p)}delete d.prefs;const before=isEmpty()?null:clone(data);audit(d,'restore',{note:'Sicherung wiederhergestellt'});await commit(d,before)}
+  // ---------- Für die optionale Cloud-Synchronisation ----------
+  async function getSync(){return (await get('sync'))||null}
+  async function setSync(v){await putMany([['sync',v]])}
+  async function snapshot(){const p=await getPrefs();return {data:clone(data),prefs:{palette:p.palette||null,mode:p.mode||null,logo:p.logo||null}}}
+  async function applyRemote(snap){
+    const d=check(clone(snap.data));d.lastExport=data?.lastExport||d.lastExport||null;
+    await commit(d,data?clone(data):null);
+    if(snap.prefs){const p={palette:snap.prefs.palette||null,mode:snap.prefs.mode||null,logo:typeof snap.prefs.logo==='string'&&snap.prefs.logo.startsWith('data:image/')?snap.prefs.logo:null,logoFixed:1};await setPrefs(p)}
+  }
   async function backups(){return ((await get('backups'))||[]).map((b,i)=>({index:i,time:b.time,...summarize(b.data)}))}
   async function restoreLocal(i){const list=(await get('backups'))||[];if(!list[i])throw Error('Diese Sicherung gibt es nicht mehr.');await restore(check(clone(list[i].data)))}
 
@@ -301,5 +310,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();

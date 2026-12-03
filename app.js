@@ -74,7 +74,9 @@ function shell(){
 }
 function toast(text,error=false){let t=$('#toast');t.innerHTML=icon(error?'alert':'check')+`<span>${esc(text)}</span>`;t.className='show'+(error?' error':'');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.className='',error?8000:3000)}
 async function load(){state=await Store.load()}
-async function post(action,data){return Store.mutate(action,data)}
+const hasSync=()=>typeof Sync!=='undefined'&&Sync.enabled();
+async function post(action,data){const r=await Store.mutate(action,data);if(hasSync())Sync.queue({action,data});return r}
+const syncFull=()=>{if(hasSync())Sync.queue({action:'__full'})};
 async function save(action,data,button){if(button)button.disabled=true;try{await post(action,data);await load();closeSheet();render();toast('Gespeichert')}catch(e){const err=$('#formError');if(err)err.textContent=e.message;else toast(e.message,true)}finally{if(button)button.disabled=false}}
 function show(v){view=v;render();window.scrollTo(0,0)}
 const parentOf=v=>['recent','report','kit','games','settings'].includes(v)?'more':v;
@@ -115,7 +117,7 @@ function setupWizard(){
  <div class="field"><label>Logo (optional)</label><div class="logo-edit"><img class="clublogo" id="wizLogo" src="${logoSrc()}" alt=""><label class="btn">${icon('upload')}Logo auswählen<input type="file" id="wizLogoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label></div></div>
  <div class="field"><label>Farbe</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
  <label class="checkline"><input type="checkbox" name="starter" checked><span>Beispiel-Strafenkatalog anlegen (z. B. Zu spät, Gelbe Karte, Getränk). Lässt sich danach frei ändern.</span></label>`,
- 'Los geht’s',f=>{(async()=>{const btn=$('#modalSubmit');btn.disabled=true;try{await Store.mutate('setup',{team:f.get('team'),season:f.get('season'),starter:!!f.get('starter')});await Theme.set({palette:f.get('palette')||Theme.get().palette,...(logo?{logo}:{})});await load();season=state.meta.season;closeSheet();view='players';render();toast('Mannschaft angelegt. Jetzt die Spieler hinzufügen.')}catch(err){$('#formError').textContent=err.message;btn.disabled=false}})();return null});
+ 'Los geht’s',f=>{(async()=>{const btn=$('#modalSubmit');btn.disabled=true;try{await post('setup',{team:f.get('team'),season:f.get('season'),starter:!!f.get('starter')});await Theme.set({palette:f.get('palette')||Theme.get().palette,...(logo?{logo}:{})});await load();season=state.meta.season;closeSheet();view='players';render();toast('Mannschaft angelegt. Jetzt die Spieler hinzufügen.')}catch(err){$('#formError').textContent=err.message;btn.disabled=false}})();return null});
  $$('#modalForm input[name=palette]').forEach(i=>i.onchange=()=>Theme.set({palette:i.value}));
  $('#wizLogoFile').onchange=async e=>{try{logo=await Theme.readLogo(e.target.files[0]);$('#wizLogo').src=logo}catch(err){$('#formError').textContent=err.message}};
 }
@@ -124,7 +126,7 @@ async function importFile(f){
  let d;try{d=await Store.readBackupFile(f)}catch(err){return toast(err.message,true)}
  const s=Store.summarize(d);
  dialog(`<h2>Daten übernehmen?</h2><div class="summary-box"><b>${esc(s.team)}</b><span>${s.players} Spieler · ${s.catalog} Katalogeinträge · ${s.entries} Buchungen</span></div>${state.empty?'':'<p class="muted">Der aktuelle Datenstand auf diesem Gerät wird ersetzt. Er bleibt vorher unter „Verwaltung › Automatische Sicherungen“ erhalten.</p>'}`,'Übernehmen',()=>({}));
- $('#modalForm').onsubmit=async e=>{e.preventDefault();const btn=$('#modalSubmit');btn.disabled=true;try{await Store.restore(d);await Theme.init();await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();toast('Daten übernommen')}catch(err){$('#formError').textContent=err.message;btn.disabled=false}};
+ $('#modalForm').onsubmit=async e=>{e.preventDefault();const btn=$('#modalSubmit');btn.disabled=true;try{await Store.restore(d);syncFull();await Theme.init();await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();toast('Daten übernommen')}catch(err){$('#formError').textContent=err.message;btn.disabled=false}};
 }
 
 // ---------- Übersicht ----------
@@ -460,6 +462,7 @@ function settingsView(){
  $('#content').innerHTML=head('Verwaltung','Mannschaft, Katalog, PIN und Sicherungen.','','back')+
  `<div class="cols"><div>
  <section class="panel"><div class="panel-head"><h2>Mannschaft & Saison</h2></div><form id="settingsForm">${field('Mannschaft',`<input name="team" required maxlength="100" value="${esc(state.meta.team)}">`)}${field('Beginn der aktuellen Saison',`<input type="month" name="season" required value="${state.meta.season}">`)}${field('PayPal-Link für Zahlungen (optional)',`<input name="paypal" maxlength="200" inputmode="url" autocomplete="off" placeholder="paypal.me/deinname" value="${esc(state.meta.paypal||'')}">`)}<p class="muted small">Eine neue Saison ändert nur den angezeigten Zeitraum. Alte Buchungen bleiben erhalten, der Kassenbestand läuft weiter.</p><button class="btn primary">Speichern</button></form></section>
+${syncPanel()}
  <section class="panel" id="reminderPanel"><div class="panel-head"><h2>Zahlungserinnerung</h2></div><form id="reminderForm">${field('Eigene Vorlage (optional)',`<textarea name="template" rows="10" maxlength="3000" placeholder="Leer lassen, um nur die mitgelieferten Vorlagen zu nutzen.">${esc(state.meta.reminderTpl||'')}</textarea>`)}<p class="muted small">Platzhalter: <code>{vorname}</code> <code>{name}</code> <code>{betrag}</code> <code>{monate}</code> <code>{monat}</code> <code>{link}</code> <code>{mannschaft}</code>. Mit *Sternchen* wird Text in WhatsApp fett.</p><div class="btnrow"><button class="btn primary">Speichern</button><button type="button" class="btn ghost" id="tplFromDefault">„Klassisch“ als Start übernehmen</button></div></form></section>
  <section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
   <div class="field"><label>Farbpalette</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
@@ -480,6 +483,7 @@ function settingsView(){
  </div></div>`;
  bindBack('more');
  $('#newCatalog').onclick=()=>catalogDialog();$$('.editCatalog').forEach(b=>b.onclick=()=>catalogDialog(state.catalog.find(c=>c.id===+b.dataset.id)));
+ bindSyncPanel();
  $('#reminderForm').onsubmit=async e=>{e.preventDefault();try{await post('reminder',{template:new FormData(e.target).get('template')});await load();render();toast('Vorlage gespeichert')}catch(err){toast(err.message,true)}};
  $('#tplFromDefault').onclick=()=>{const t=$('#reminderForm').template;if(!t.value.trim()||confirmReplace(t))t.value=REMINDER_TPLS[0][1]};
  $('#settingsForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await post('settings',{team:f.get('team'),season:f.get('season'),paypal:f.get('paypal')});season=f.get('season');await load();render();toast('Einstellungen gespeichert')}catch(err){toast(err.message,true);b.disabled=false}};
@@ -490,7 +494,7 @@ function settingsView(){
  if($('#logoReset'))$('#logoReset').onclick=async()=>{await Theme.set({logo:null});settingsView();toast('Standardlogo wiederhergestellt')};$('#csvExport').onclick=()=>Store.csv();$('#restoreFile').onchange=e=>importFile(e.target.files[0]);
  $('#localBackups').ontoggle=async()=>{if(!$('#localBackups').open)return;const list=await Store.backups();
   $('#backupList').innerHTML=list.length?list.map(b=>`<button class="row restoreLocal" data-i="${b.index}"><span class="row-main"><b>${esc(b.time.replace('T',', '))}</b><small>${b.entries} Buchungen</small></span><span class="textbtn">Wiederherstellen</span></button>`).join(''):empty('Noch keine automatischen Sicherungen.');
-  $$('.restoreLocal').forEach(btn=>btn.onclick=()=>{const b=list[+btn.dataset.i];dialog(`<h2>Stand wiederherstellen?</h2><div class="summary-box"><b>${esc(b.time.replace('T',', '))}</b><span>${b.entries} Buchungen</span></div><p class="muted">Der aktuelle Stand wird vorher ebenfalls gesichert.</p>`,'Wiederherstellen',()=>({}));$('#modalForm').onsubmit=async e=>{e.preventDefault();try{await Store.restoreLocal(b.index);await load();season=state.meta.season;closeSheet();render();toast('Stand wiederhergestellt')}catch(err){$('#formError').textContent=err.message}}})};
+  $$('.restoreLocal').forEach(btn=>btn.onclick=()=>{const b=list[+btn.dataset.i];dialog(`<h2>Stand wiederherstellen?</h2><div class="summary-box"><b>${esc(b.time.replace('T',', '))}</b><span>${b.entries} Buchungen</span></div><p class="muted">Der aktuelle Stand wird vorher ebenfalls gesichert.</p>`,'Wiederherstellen',()=>({}));$('#modalForm').onsubmit=async e=>{e.preventDefault();try{await Store.restoreLocal(b.index);syncFull();await load();season=state.meta.season;closeSheet();render();toast('Stand wiederhergestellt')}catch(err){$('#formError').textContent=err.message}}})};
 }
 async function pinSettings(){
  const on=await Store.hasLock();if(!$('#pinState'))return;
@@ -518,6 +522,54 @@ let hiddenAt=0;document.addEventListener('visibilitychange',async()=>{if(documen
 async function migrateLogo(){try{if(typeof Theme==='undefined')return;const p=await Store.getPrefs();if(p.neutral)return;
  if(!state.empty&&!p.logo){const r=await fetch('icons/legacy-logo.png');if(!r.ok)return;const b=await r.blob();const url=await new Promise((ok,bad)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=bad;fr.readAsDataURL(b)});await Theme.set({logo:url});render()}
  await Store.setPrefs({neutral:1})}catch{}}
+// ---------- Optionale Cloud-Synchronisation ----------
+let syncBusy=false;
+async function syncNow(manual){
+ if(!hasSync()||syncBusy)return;syncBusy=true;
+ try{const ch=await Sync.flush();if(ch){await Theme.init();await load();render();if(!manual)toast('Neue Daten aus der Cloud übernommen')}else if(manual&&view==='settings')settingsView();if(manual)toast('Synchronisiert')}
+ catch(e){if(manual)toast(e.message==='offline'?'Keine Verbindung. Änderungen werden später übertragen.':e.message,true);if(view==='settings')settingsView()}
+ finally{syncBusy=false}
+}
+async function startSync(){
+ if(typeof Sync==='undefined')return;
+ try{await Sync.init()}catch{return}
+ Sync.setOnChange(async()=>{await Theme.init();await load();render()});
+ syncNow();
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
+ window.addEventListener('online',()=>syncNow());
+ setInterval(()=>{if(document.visibilityState==='visible')syncNow()},60000);
+ const h=location.hash.match(/sync=(MK1-[A-Za-z0-9_-]+)/);if(h){history.replaceState(null,'',location.pathname);joinDialog(h[1])}
+}
+function syncPanel(){
+ if(typeof Sync==='undefined')return '';
+ const st=Sync.status(),def=Sync.defaultServer();
+ if(!st)return `<section class="panel" id="syncPanel"><div class="panel-head"><h2>Cloud-Synchronisation</h2><span class="muted small">optional</span></div>
+  <p class="muted small">Standardmäßig liegen alle Daten nur auf diesem Gerät. Mit der Cloud-Synchronisation nutzt ihr die Kasse auf mehreren Handys, z. B. mit einem Co-Kassenwart. Die Daten werden vorher auf dem Gerät verschlüsselt. Ohne den Sync-Code kann niemand sie lesen.</p>
+  <details ${def.url?'':'open'} class="syncserver"><summary>Server${def.url?' (eigener)':''}</summary>${field('Supabase Project URL',`<input id="syncUrl" inputmode="url" autocomplete="off" placeholder="https://xyz.supabase.co" value="${esc(def.url)}">`)}${field('Anon / publishable key',`<input id="syncKey" autocomplete="off" value="${esc(def.key)}">`)}<p class="muted small">Einmalig ein kostenloses Supabase-Projekt anlegen und das Einrichtungs-Skript ausführen (siehe README).</p></details>
+  <div class="btnrow"><button class="btn primary" id="syncCreate">${icon('upload')}Einschalten</button><button class="btn" id="syncJoin">Mit Sync-Code verbinden</button></div></section>`;
+ const when=st.last?new Date(st.last).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'noch nie';
+ return `<section class="panel" id="syncPanel"><div class="panel-head"><h2>Cloud-Synchronisation</h2><span class="pill ${st.error?'warn':'ok'}">${st.error?'Problem':'Aktiv'}</span></div>
+  <p class="muted small">Zuletzt synchronisiert: ${when}${st.pending?` · ${st.pending} Änderung${st.pending===1?'':'en'} warten auf Übertragung`:''}</p>${st.error?`<p class="error-text">${esc(st.error)}</p>`:''}
+  <div class="btnrow"><button class="btn primary" id="syncNowBtn">Jetzt synchronisieren</button><button class="btn" id="syncShare">Gerät hinzufügen</button></div>
+  <button class="textbtn danger-text" id="syncOff">Auf diesem Gerät ausschalten</button></section>`;
+}
+function bindSyncPanel(){
+ if(!$('#syncPanel'))return;
+ if($('#syncCreate'))$('#syncCreate').onclick=()=>dialog(`<h2>Cloud-Synchronisation einschalten?</h2><p class="muted">Der aktuelle Stand dieses Geräts wird verschlüsselt in die Cloud geladen. Danach kannst du weitere Geräte mit dem Sync-Code verbinden.</p>`,'Einschalten',()=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await Sync.create({url:$('#syncUrl')?.value||Sync.defaultServer().url,key:$('#syncKey')?.value||Sync.defaultServer().key});closeSheet();settingsView();toast('Cloud-Synchronisation ist aktiv');shareDialog()}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
+ if($('#syncJoin'))$('#syncJoin').onclick=()=>joinDialog('');
+ if($('#syncNowBtn'))$('#syncNowBtn').onclick=()=>syncNow(true);
+ if($('#syncShare'))$('#syncShare').onclick=shareDialog;
+ if($('#syncOff'))$('#syncOff').onclick=()=>dialog(`<h2>Synchronisation ausschalten?</h2><p class="muted">Dieses Gerät gleicht dann nicht mehr mit der Cloud ab. Die Daten bleiben auf dem Gerät erhalten. Andere Geräte synchronisieren weiter.</p>`,'Ausschalten',()=>{(async()=>{await Sync.disable();closeSheet();settingsView();toast('Synchronisation ausgeschaltet')})();return null},{danger:true});
+}
+function shareDialog(){
+ const c=Sync.code(),link=location.origin+location.pathname+'#sync='+c;
+ dialog(`<h2>Weiteres Gerät verbinden</h2><p class="muted small">Auf dem anderen Handy die Kasse öffnen → Verwaltung → Cloud-Synchronisation → „Mit Sync-Code verbinden“ und diesen Code einfügen. <b>Nur an Personen geben, die die Kasse führen dürfen</b>: Mit dem Code kann man alles lesen und ändern.</p>${field('Sync-Code',`<textarea readonly rows="4" id="syncCode" spellcheck="false">${esc(c)}</textarea>`)}<div class="btnrow"><button type="button" class="btn" id="copyCode">Code kopieren</button>${navigator.share?'<button type="button" class="btn" id="shareCode">Teilen</button>':''}</div>`,'Fertig',()=>{closeSheet();return null});
+ $('#copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(c);toast('Code kopiert')}catch{$('#syncCode').select();toast('Code markiert, bitte kopieren')}};
+ if($('#shareCode'))$('#shareCode').onclick=()=>navigator.share({title:'Sync-Code Mannschaftskasse',text:c}).catch(()=>{});
+}
+function joinDialog(pre){
+ dialog(`<h2>Mit Sync-Code verbinden</h2><p class="muted small">Den Code vom anderen Gerät einfügen. <b>Die Daten auf diesem Gerät werden durch den Stand aus der Cloud ersetzt</b> (vorher wird automatisch gesichert).</p>${field('Sync-Code',`<textarea name="code" rows="4" spellcheck="false" placeholder="MK1-…">${esc(pre||'')}</textarea>`)}`,'Verbinden',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await Sync.join(f.get('code'));await Theme.init();await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();toast('Verbunden. Die Kasse ist jetzt synchron.')}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
+}
 // Startschutz: zeigt bei Problemen eine Meldung mit Reparatur-Knopf statt einer leeren Seite.
 let booted=false;
 function bootError(msg){if(booted)return;const c=$('#content');if(!c)return;document.body.classList.remove('locked');$('#lockscreen')?.remove();
@@ -527,5 +579,5 @@ window.addEventListener('error',e=>bootError(e.message));
 window.addEventListener('unhandledrejection',e=>bootError(e.reason?.message||String(e.reason)));
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(r,ms))]);
 try{shell()}catch(e){bootError(e.message)}
-withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=today().slice(0,7);render();booted=true;migrateLogo()}).catch(e=>bootError(e.message));
+withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=today().slice(0,7);render();booted=true;migrateLogo();startSync()}).catch(e=>bootError(e.message));
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
