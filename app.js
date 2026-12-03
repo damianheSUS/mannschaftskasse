@@ -56,13 +56,14 @@ const CAT_HINTS=[[/gelb.?rot|rote? karte/i,'rectangle-vertical'],[/gelb|karte/i,
 const catIcon=c=>c?.icon||(CAT_HINTS.find(([r])=>r.test(c?.name||''))||[])[1]||(c?.unit==='Getränke'?'beer':'whistle');
 const fi=n=>`<i class="fi fi-${esc(n)}" aria-hidden="true"></i>`;
 const catByName=n=>state.catalog.find(c=>c.name===n);
+const logoSrc=()=>window.Theme?Theme.logoUrl():'icons/logo.png';
 const icon=(n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||''}</svg>`;
 
 // ---------- Grundgerüst ----------
 const NAV=[['overview','home','Übersicht'],['players','users','Spieler'],['charge','plus','Erfassen'],['cash','wallet','Kasse'],['more','more','Mehr']];
 const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['report','file','Monatsbericht'],['settings','settings','Verwaltung']];
 function shell(){
- $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${Theme.logoUrl()}" alt=""><div><b>Mannschaftskasse</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span>Daten nur auf diesem Gerät</span></div>`;
+ $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${logoSrc()}" alt=""><div><b>Mannschaftskasse</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span>Daten nur auf diesem Gerät</span></div>`;
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
  $$('[data-view]').forEach(b=>b.onclick=()=>{if(b.dataset.view==='players')playerId=null;show(b.dataset.view)});
  $('#seasonSelect').onchange=e=>{season=e.target.value;render()};
@@ -99,7 +100,7 @@ $('#dialog')?.addEventListener('click',e=>{if(e.target.id==='dialog')closeSheet(
 
 // ---------- Willkommen / Import ----------
 function welcomeView(){
- $('#content').innerHTML=`<div class="welcome"><img class="clublogo big" src="${Theme.logoUrl()}" alt="Vereinslogo"><h1>Willkommen bei deiner Mannschaftskasse</h1><p>Alles läuft direkt in diesem Browser. Deine Daten bleiben auf diesem Gerät, ohne Konto und ohne Cloud.</p>
+ $('#content').innerHTML=`<div class="welcome"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h1>Willkommen bei deiner Mannschaftskasse</h1><p>Alles läuft direkt in diesem Browser. Deine Daten bleiben auf diesem Gerät, ohne Konto und ohne Cloud.</p>
  <div class="welcome-cards"><label class="choice" for="welcomeFile">${icon('upload')}<b>Daten übernehmen</b><span>Die Datei <i>mannschaftskasse.sqlite</i> aus der PC-App oder eine Sicherung (.json) auswählen.</span><input type="file" id="welcomeFile" accept=".sqlite,.json,application/json" hidden></label>
  <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison und Strafenkatalog unter „Verwaltung“ anlegen.</span></button></div></div>`;
  $('#welcomeNew').onclick=()=>show('settings');$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
@@ -210,7 +211,7 @@ function playersView(){
  $('#content').innerHTML=head('Spieler',`${state.players.filter(p=>p.active).length} aktiv · ${state.players.length} insgesamt`,`<button class="btn primary" id="addPlayer">${icon('plus')}<span>Spieler</span></button>`)+
  `<div class="searchbox">${icon('search')}<input id="searchAccounts" type="search" placeholder="Spieler suchen" aria-label="Spieler suchen"></div>
  <div class="segmented filter"><label><input type="radio" name="pf" value="all" checked><span>Alle</span></label><label><input type="radio" name="pf" value="open"><span>Mit Offenem</span></label><label><input type="radio" name="pf" value="inactive"><span>Inaktiv</span></label></div>
- <section class="panel"><div class="list">${rows.map(({p,open,total})=>`<button class="row account" data-id="${p.id}" data-name="${esc(p.name.toLowerCase())}" data-open="${open>0?1:0}" data-active="${p.active}">${avatar(p.name)}<span class="row-main"><b>${esc(p.name)}</b><small>${p.active?'':'Inaktiv · '}Saison ${eur(total)}</small></span><span class="amount ${open>0?'warn':'ok'}">${open>0?eur(open):'Alles bezahlt'}</span>${icon('chevron','chev')}</button>`).join('')||empty('Noch keine Spieler.')}</div></section>`;
+ <section class="panel"><div class="list">${rows.map(({p,open,total})=>`<button class="row account" data-id="${p.id}" data-name="${esc(p.name.toLowerCase())}" data-open="${open>0?1:0}" data-active="${p.active}">${avatar(p.name)}<span class="row-main"><b>${esc(p.name)}</b><small>${p.number?'#'+esc(p.number)+' · ':''}${p.active?'':'Inaktiv · '}Saison ${eur(total)}${p.birthday&&p.birthday.slice(5)===today().slice(5)?' · 🎂 hat heute Geburtstag':''}</small></span><span class="amount ${open>0?'warn':'ok'}">${open>0?eur(open):'Alles bezahlt'}</span>${icon('chevron','chev')}</button>`).join('')||empty('Noch keine Spieler.')}</div></section>`;
  const filter=()=>{const q=$('#searchAccounts').value.toLowerCase(),f=$('input[name=pf]:checked').value;$$('.row.account').forEach(r=>r.hidden=!r.dataset.name.includes(q)||(f==='open'&&r.dataset.open!=='1')||(f==='inactive'&&r.dataset.active!=='0'))};
  $('#searchAccounts').oninput=filter;$$('input[name=pf]').forEach(i=>i.onchange=filter);
  $('#addPlayer').onclick=()=>playerDialog();$$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;render();window.scrollTo(0,0)});
@@ -218,17 +219,38 @@ function playersView(){
 function playerView(p){
  const es=charges(p.id),entries=state.entries.filter(e=>e.player===p.id&&inSeason(e)),open=openAmount(es);
  $('#content').innerHTML=head(esc(p.name),p.active?'Spielerkonto · ausgewählte Saison':'Inaktiv · Buchungen bleiben erhalten',`<button class="iconbtn" id="editPlayer" aria-label="Spieler bearbeiten">${icon('edit')}</button>`,'back')+
- `<section class="hero small"><div class="hero-label">Noch offen</div><div class="hero-value">${eur(open)}</div><div class="hero-stats"><div><span>Strafen</span><b>${eur(sum(es.filter(e=>e.category==='Strafen')))}</b></div><div><span>Getränke</span><b>${eur(sum(es.filter(e=>e.category==='Getränke')))}</b></div></div>
+ profileChips(p)+`<section class="hero small"><div class="hero-label">Noch offen</div><div class="hero-value">${eur(open)}</div><div class="hero-stats"><div><span>Strafen</span><b>${eur(sum(es.filter(e=>e.category==='Strafen')))}</b></div><div><span>Getränke</span><b>${eur(sum(es.filter(e=>e.category==='Getränke')))}</b></div></div>
   <button class="btn light" id="pay">${icon('wallet')}Zahlung erfassen</button></section>
  <section class="panel"><div class="panel-head"><h2>Buchungen</h2><span class="muted small">Tippen zum Bearbeiten</span></div><div class="list">${entries.map(e=>entryRow(e,{account:true})).join('')||empty('Keine Buchungen in dieser Saison.')}</div></section>`;
- $('#backBtn').onclick=()=>{playerId=null;render()};$('#editPlayer').onclick=()=>playerDialog(p);$('#pay').onclick=()=>paymentDialog(p);bindEntries();
+ $('#backBtn').onclick=()=>{playerId=null;render()};$('#editPlayer').onclick=()=>playerDialog(p);if($('#addProfile'))$('#addProfile').onclick=()=>playerDialog(p);$('#pay').onclick=()=>paymentDialog(p);bindEntries();
+}
+function profileChips(p){
+ const bd=p.birthday?`${new Date(p.birthday+'T12:00:00').toLocaleDateString('de-DE',{day:'numeric',month:'long'})} · ${age(p.birthday)} Jahre`:'';
+ const items=[p.number?['shirt-running','Nr. '+p.number]:null,bd?['cake-birthday',bd]:null,p.shirt?['shirt','Trikot '+p.shirt]:null,p.shorts?['socks','Hose '+p.shorts]:null,p.shoes?['shoe-prints','Schuhe '+p.shoes]:null].filter(Boolean);
+ return items.length?`<div class="profile-chips">${items.map(([i,t])=>`<span class="pchip">${fi(i)}${esc(t)}</span>`).join('')}</div>`:`<button class="profile-empty textbtn" id="addProfile">＋ Trikotnummer, Geburtstag und Größen eintragen</button>`;
 }
 function paymentDialog(p){
  const ms=[...new Set(activeEntries().filter(e=>e.kind==='charge'&&e.player===p.id).map(e=>e.date.slice(0,7)))].sort().reverse();const selected=ms.find(m=>openAmount(charges(p.id,m))>0)||month;
  dialog(`<h2>Zahlung von ${esc(p.name)}</h2>${field('Für welchen Monat?',`<select name="month" id="payMonth">${options(ms.length?ms:[month],x=>x,x=>{const o=openAmount(charges(p.id,x));return monthLabel(x)+(o?' · offen '+eur(o):' · bezahlt')},selected)}</select>`)}<p class="muted small">Die Zahlung wird im gewählten Monat zuerst den ältesten offenen Buchungen zugeordnet. Teilzahlungen sind möglich.</p><div class="formgrid">${field('Betrag in Euro','<input name="amount" id="payAmount" inputmode="decimal" required>')}${field('Datum',`<input type="date" name="date" value="${today()}" required>`)}</div>${field('Notiz (optional)','<input name="note" maxlength="300" placeholder="z. B. bar bezahlt">')}`,'Zahlung speichern',f=>({action:'payment',data:{player:p.id,month:f.get('month'),date:f.get('date'),amount:f.get('amount'),note:f.get('note')}}));
  const update=()=>{const amount=openAmount(charges(p.id,$('#payMonth').value));$('#payAmount').value=(amount/100).toFixed(2).replace('.',',')};$('#payMonth').onchange=update;update();
 }
-function playerDialog(p){dialog(`<h2>${p?'Spieler bearbeiten':'Neuer Spieler'}</h2>${field('Name',`<input name="name" value="${esc(p?.name||'')}" maxlength="100" required autocomplete="off">`)}${p?field('Status','<div class="segmented">'+`<label><input type="radio" name="active" value="1" ${p.active?'checked':''}><span>Aktiv</span></label><label><input type="radio" name="active" value="0" ${!p.active?'checked':''}><span>Inaktiv</span></label>`+'</div><p class="muted small">Inaktive Spieler behalten ihre Buchungen.</p>'):''}`,'Speichern',f=>({action:'player',data:{id:p?.id,name:f.get('name'),active:f.get('active')!=='0'}}))}
+const SIZES=['XS','S','M','L','XL','XXL','3XL','4XL'];
+const sizeSelect=(n,v)=>`<select name="${n}"><option value="">–</option>${options(SIZES,x=>x,x=>x,v)}${v&&!SIZES.includes(v)?`<option selected>${esc(v)}</option>`:''}</select>`;
+const age=b=>{if(!b)return null;const d=new Date(b+'T12:00:00'),n=new Date();let a=n.getFullYear()-d.getFullYear();if(n.getMonth()<d.getMonth()||(n.getMonth()===d.getMonth()&&n.getDate()<d.getDate()))a--;return a};
+const hasEntries=p=>state.entries.some(e=>e.player===p.id);
+function playerDialog(p){
+ dialog(`<h2>${p?'Spieler bearbeiten':'Neuer Spieler'}</h2>${field('Name',`<input name="name" value="${esc(p?.name||'')}" maxlength="100" required autocomplete="off">`)}
+ <div class="formgrid">${field('Trikotnummer',`<input name="number" value="${esc(p?.number||'')}" inputmode="numeric" maxlength="3" placeholder="z. B. 10">`)}${field('Geburtstag',`<input type="date" name="birthday" value="${esc(p?.birthday||'')}" min="1900-01-01" max="${today()}">`)}</div>
+ <div class="formgrid three">${field('Trikot',sizeSelect('shirt',p?.shirt))}${field('Hose',sizeSelect('shorts',p?.shorts))}${field('Schuhe',`<input name="shoes" value="${esc(p?.shoes||'')}" maxlength="12" inputmode="decimal" placeholder="z. B. 43">`)}</div>
+ ${p?field('Status','<div class="segmented">'+`<label><input type="radio" name="active" value="1" ${p.active?'checked':''}><span>Aktiv</span></label><label><input type="radio" name="active" value="0" ${!p.active?'checked':''}><span>Inaktiv</span></label>`+'</div><p class="muted small">Inaktive Spieler behalten ihre Buchungen.</p>'):''}
+ ${p?`<button type="button" class="btn ghost danger" id="deletePlayer" style="width:100%">Spieler löschen</button>`:''}`,'Speichern',f=>({action:'player',data:{id:p?.id,name:f.get('name'),active:f.get('active')!=='0',number:f.get('number'),birthday:f.get('birthday'),shirt:f.get('shirt'),shorts:f.get('shorts'),shoes:f.get('shoes')}}));
+ if(p)$('#deletePlayer').onclick=()=>deletePlayerDialog(p);
+}
+function deletePlayerDialog(p){
+ if(hasEntries(p)){dialog(`<h2>${esc(p.name)} löschen?</h2><p class="muted">Dieser Spieler hat Buchungen. Damit Kasse und alte Monatsberichte stimmen, kann er nicht gelöscht werden. Du kannst ihn stattdessen auf inaktiv setzen: Er verschwindet aus der Schnelleingabe, seine Historie bleibt erhalten.</p>`,p.active?'Inaktiv setzen':'Schließen',()=>p.active?{action:'player',data:{id:p.id,name:p.name,active:false}}:(closeSheet(),null));return}
+ dialog(`<h2>${esc(p.name)} löschen?</h2><p class="muted">Der Spieler hat keine Buchungen und wird endgültig entfernt. Eine automatische Sicherung des vorherigen Stands wird angelegt.</p>`,'Endgültig löschen',()=>({action:'player_delete',data:{id:p.id}}),{danger:true});
+ $('#modalForm').addEventListener('submit',()=>{playerId=null},{once:true});
+}
 
 // ---------- Kasse ----------
 function cashView(){
@@ -259,7 +281,7 @@ function reportView(){
  `<div class="toolbar"><select id="reportMonth" aria-label="Berichtsmonat">${options(months(),x=>x,x=>monthLabel(x),month)}</select></div>
  <div class="duo"><button class="btn primary" id="downloadPdf">${icon('download')}PDF laden</button><button class="btn" id="openPdf">${icon('printer')}Drucken</button></div>
  <div class="kpis"><div><span>Gesamt</span><b>${eur(tot('total'))}</b></div><div><span>Bezahlt</span><b>${eur(tot('paid'))}</b></div><div><span>Offen</span><b>${eur(tot('open'))}</b></div></div>
- <article class="report-sheet"><div class="report-top"><div><small>${esc(state.meta.team)}</small><h2>${monthLabel(month)}</h2></div><img class="clublogo" src="${Theme.logoUrl()}" alt=""></div><p class="muted small">Zahlungsstand ${dateLabel(today())}. „Offen“ bezieht sich nur auf diesen Monat.</p>
+ <article class="report-sheet"><div class="report-top"><div><small>${esc(state.meta.team)}</small><h2>${monthLabel(month)}</h2></div><img class="clublogo" src="${logoSrc()}" alt=""></div><p class="muted small">Zahlungsstand ${dateLabel(today())}. „Offen“ bezieht sich nur auf diesen Monat.</p>
  <div class="tablewrap"><table><thead><tr><th>Spieler</th><th class="num">Strafen</th><th class="num">Getränke</th><th class="num">Gesamt</th><th class="num">Bezahlt</th><th class="num">Offen</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.p.name)}</td>${['fine','drinks','total','paid','open'].map(k=>`<td class="num">${eur(r[k])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Summe</td>${['fine','drinks','total','paid','open'].map(k=>`<td class="num">${eur(tot(k))}</td>`).join('')}</tr></tfoot></table></div></article>`;
  bindBack('more');$('#reportMonth').onchange=e=>{month=e.target.value;reportView()};const pdf=async m=>{try{Store.reportPdf(month,m,{...Theme.pdfColors(),logo:await Theme.pdfLogo()})}catch(err){toast(err.message,true)}};$('#downloadPdf').onclick=()=>pdf('download');$('#openPdf').onclick=()=>pdf('open');
 }
@@ -274,7 +296,7 @@ function settingsView(){
  <section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
   <div class="field"><label>Farbpalette</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
   ${field('Hell oder dunkel','<div class="segmented">'+[['system','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([k,l])=>`<label><input type="radio" name="mode" value="${k}" ${Theme.get().mode===k?'checked':''}><span>${l}</span></label>`).join('')+'</div>')}
-  <div class="field"><label>Logo</label><div class="logo-edit"><img class="clublogo" src="${Theme.logoUrl()}" alt="Aktuelles Logo"><div class="muted small">Erscheint in der Kopfzeile, auf dem Sperrbildschirm und im PDF-Bericht. Das Symbol auf dem Startbildschirm bleibt das Vereinslogo.</div></div>
+  <div class="field"><label>Logo</label><div class="logo-edit"><img class="clublogo" src="${logoSrc()}" alt="Aktuelles Logo"><div class="muted small">Erscheint in der Kopfzeile, auf dem Sperrbildschirm und im PDF-Bericht. Das Symbol auf dem Startbildschirm bleibt das Vereinslogo.</div></div>
   <div class="btnrow"><label class="btn">${icon('upload')}Eigenes Logo hochladen<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>${Theme.get().logo?'<button class="btn ghost" id="logoReset">Standardlogo</button>':''}</div></div></section>
  <section class="panel"><div class="panel-head"><h2>${icon('lock')}PIN-Sperre</h2></div><p class="muted" id="pinState">…</p><div class="btnrow" id="pinActions"></div></section>
  <section class="panel"><div class="panel-head"><h2>${icon('shield')}Sicherungen</h2></div><p class="muted">Die Daten liegen nur in diesem Browser. Wenn Website-Daten gelöscht werden oder du das Gerät wechselst, brauchst du eine Sicherungsdatei.</p>
@@ -286,7 +308,7 @@ function settingsView(){
  <section class="panel"><div class="panel-head"><h2>Strafen & Getränke</h2><button class="btn small" id="newCatalog">${icon('plus')}Eintrag</button></div><p class="muted small">Preisänderungen gelten nur für neue Buchungen.</p><div class="list">${state.catalog.map(catRow).join('')||empty('Noch keine Einträge.')}</div></section>
  ${imported?`<section class="panel"><div class="panel-head"><h2>Übernahme aus Excel</h2></div><p class="muted small">${imported} Buchungen stammen aus der ursprünglichen Excel-Datei. „Bezahlt“-Haken für leere Monate wurden nicht als Zahlung übernommen. Zusätzliche Kisten aus dem Katalog sind nur Hinweise und werden nicht berechnet.</p></section>`:''}
  <p class="muted small credits">Symbole im Strafenkatalog: <a href="https://www.flaticon.com/uicons" target="_blank" rel="noopener">Uicons von Flaticon</a>. Bibliotheken: jsPDF, jsPDF-AutoTable, sql.js.</p>
- <section class="panel"><details><summary>Änderungsverlauf (letzte 200)</summary><div class="audit">${state.audit.map(a=>`<div><small>${esc(a.time.replace('T',' '))} · ${esc(({charge:'Buchung',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',import:'Excel-Übernahme'})[a.action]||a.action)}</small><code>${esc(a.details)}</code></div>`).join('')||empty('Noch keine Änderungen.')}</div></details></section>
+ <section class="panel"><details><summary>Änderungsverlauf (letzte 200)</summary><div class="audit">${state.audit.map(a=>`<div><small>${esc(a.time.replace('T',' '))} · ${esc(({charge:'Buchung',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',player_delete:'Spieler gelöscht',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',import:'Excel-Übernahme'})[a.action]||a.action)}</small><code>${esc(a.details)}</code></div>`).join('')||empty('Noch keine Änderungen.')}</div></details></section>
  </div></div>`;
  bindBack('more');
  $('#newCatalog').onclick=()=>catalogDialog();$$('.editCatalog').forEach(b=>b.onclick=()=>catalogDialog(state.catalog.find(c=>c.id===+b.dataset.id)));
@@ -316,11 +338,19 @@ function backupDue(){if(state.empty)return false;if(!state.lastExport)return tru
 async function unlock(){
  if(!(await Store.hasLock()))return;
  document.body.classList.add('locked');const box=document.createElement('div');box.id='lockscreen';
- box.innerHTML=`<form id="lockForm"><img class="clublogo big" src="${Theme.logoUrl()}" alt="Vereinslogo"><h2>Mannschaftskasse</h2><p class="muted">Bitte PIN eingeben</p><input id="lockPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" aria-label="PIN"><div id="lockError" class="error-text" role="alert"></div><button class="btn primary">Entsperren</button></form>`;
+ box.innerHTML=`<form id="lockForm"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h2>Mannschaftskasse</h2><p class="muted">Bitte PIN eingeben</p><input id="lockPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" aria-label="PIN"><div id="lockError" class="error-text" role="alert"></div><button class="btn primary">Entsperren</button></form>`;
  document.body.append(box);$('#lockPin').focus();
  await new Promise(res=>{$('#lockForm').onsubmit=async e=>{e.preventDefault();if(await Store.checkPin($('#lockPin').value)){box.remove();document.body.classList.remove('locked');res()}else{$('#lockError').textContent='Falsche PIN';$('#lockPin').value='';$('#lockPin').focus()}}});
 }
 let hiddenAt=0;document.addEventListener('visibilitychange',async()=>{if(document.hidden){hiddenAt=Date.now();return}if(hiddenAt&&Date.now()-hiddenAt>5*60e3&&!$('#lockscreen')){closeSheet();await unlock()}});
-shell();
-Theme.init().then(unlock).then(load).then(()=>{season=state.meta.season;month=today().slice(0,7);render()}).catch(e=>{$('#content').innerHTML=notice(esc(e.message),'warn')});
+// Startschutz: zeigt bei Problemen eine Meldung mit Reparatur-Knopf statt einer leeren Seite.
+let booted=false;
+function bootError(msg){if(booted)return;const c=$('#content');if(!c)return;document.body.classList.remove('locked');$('#lockscreen')?.remove();
+ c.innerHTML=`<div class="panel" style="margin-top:24px"><h2>Die App konnte nicht starten</h2><p class="muted">${esc(msg||'Unbekannter Fehler')}</p><p class="muted small">Deine Daten sind nicht betroffen. „Reparieren“ lädt die App-Dateien neu und lässt die Daten auf dem Gerät unangetastet.</p><div class="btnrow"><button class="btn primary" id="repairBtn">Reparieren und neu laden</button></div></div>`;
+ $('#repairBtn').onclick=async()=>{try{for(const r of (await navigator.serviceWorker?.getRegistrations?.())||[])await r.unregister();for(const k of (await caches?.keys?.())||[])await caches.delete(k)}catch{}location.reload()}}
+window.addEventListener('error',e=>bootError(e.message));
+window.addEventListener('unhandledrejection',e=>bootError(e.reason?.message||String(e.reason)));
+const withTimeout=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(r,ms))]);
+try{shell()}catch(e){bootError(e.message)}
+withTimeout(window.Theme?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=today().slice(0,7);render();booted=true}).catch(e=>bootError(e.message));
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});

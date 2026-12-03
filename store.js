@@ -130,8 +130,16 @@ const Store=(()=>{
     }else if(action==='player'){
       const name=clean(b.name,100);if(!name)throw Error('Bitte einen Spielernamen eingeben.');
       const dup=d.players.find(p=>p.name.toLowerCase()===name.toLowerCase()&&p.id!==+b.id);if(dup)throw Error('Dieser Name existiert bereits.');
-      if(b.id){const p=d.players.find(p=>p.id===+b.id);if(!p)throw Error('Spieler nicht gefunden.');p.name=name;p.active=b.active===false?0:1}
-      else d.players.push({id:nextId(d,'players'),name,active:1});
+      const prof={};
+      if('birthday' in b){const v=String(b.birthday||'').trim();if(v){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v),dt=m&&new Date(v+'T12:00:00');if(!m||isNaN(dt)||dt.toISOString().slice(0,10)!==v||+m[1]<1900||dt>new Date())throw Error('Bitte einen gültigen Geburtstag eingeben.')}prof.birthday=v}
+      if('number' in b){const v=String(b.number??'').trim();if(v&&!/^\d{1,3}$/.test(v))throw Error('Die Trikotnummer muss eine Zahl von 0 bis 999 sein.');prof.number=v}
+      for(const k of ['shirt','shorts','shoes'])if(k in b)prof[k]=clean(b[k],12);
+      if(b.id){const p=d.players.find(p=>p.id===+b.id);if(!p)throw Error('Spieler nicht gefunden.');p.name=name;p.active=b.active===false?0:1;Object.assign(p,prof)}
+      else d.players.push({id:nextId(d,'players'),name,active:1,...prof});
+    }else if(action==='player_delete'){
+      const p=d.players.find(p=>p.id===+b.id);if(!p)throw Error('Spieler nicht gefunden.');
+      if(d.entries.some(e=>e.player===p.id))throw Error('Dieser Spieler hat Buchungen und kann deshalb nicht gelöscht werden. Setze ihn stattdessen auf inaktiv.');
+      d.players=d.players.filter(x=>x.id!==p.id);b={id:p.id,name:p.name};
     }else if(action==='catalog'){
       const name=clean(b.name,180),amount=money(b.amount),unit=b.unit,context=clean(b.context,30);
       if(!name||!['fix','Anzahl','Getränke'].includes(unit))throw Error('Bitte Name und gültige Berechnungsart angeben.');
