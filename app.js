@@ -1,309 +1,137 @@
-
-// DB setup
-const DB = {name:'mkasse-v2', ver:2};
-const STORES = ['entries','fees','players','catalog','active','meta']; // active: {ym, player, active}
-// meta: {key:'activation_'+player, value: ym when first activated}
-let db;
-
-// initial data from Python
-const PRESET_PLAYERS = ["Massi", "Nico Kessler", "Ajdin Cehadarevic", "Felix Thiele", "Gerrit Brüning", "Julian Berger", "Thorben Berger", "Vinzent Angerstein", "Tim Glettenberg", "Kai Fischersworring", "Damit Heine", "Nico Wünnenberg", "Mattis Birkel", "Marc Günter", "Maxi Plate", "Andre Ockenga", "Apo Bakas", "Corbi aus den Siepen", "Marijan", "Fabi ", "Hamoud ", "Maurice Paul", "Maurice Hundenborn", "Nils Glettenberg"];
-const PRESET_CATALOG = [{"name": "Sieg", "betrag": 5.0, "einheit": "fix", "hinweis": null}, {"name": "Gegentor", "betrag": 0.5, "einheit": "fix", "hinweis": "€/Gegentor"}, {"name": "Gelbe Karte (Unsportlichkeit)", "betrag": 15.0, "einheit": "fix", "hinweis": null}, {"name": "Gelb-rote Karte (Unsportlichkeit)", "betrag": 30.0, "einheit": "fix", "hinweis": null}, {"name": "Rote Karte", "betrag": 10.0, "einheit": "fix", "hinweis": null}, {"name": "Rote Karte (Unsportlichkeit)", "betrag": 75.0, "einheit": "fix", "hinweis": "75€ + 🍺"}, {"name": "Zu spät (Training)", "betrag": 0.5, "einheit": "pro Minute", "hinweis": "€/Minute"}, {"name": "Zu spät (Spiel)", "betrag": 1.0, "einheit": "pro Minute", "hinweis": "€/Minute"}, {"name": "Unentschuldigtes Fehlen (Training)", "betrag": 10.0, "einheit": "fix", "hinweis": null}, {"name": "Unentschuldigtes Fehlen (Spiel)", "betrag": 75.0, "einheit": "fix", "hinweis": null}, {"name": "Falscher Einwurf", "betrag": 3.0, "einheit": "fix", "hinweis": null}, {"name": "Ball über'n Zaun", "betrag": 1.5, "einheit": "fix", "hinweis": null}, {"name": "Wildpinkeln", "betrag": 5.0, "einheit": "fix", "hinweis": null}, {"name": "Toilettengang während Einheit", "betrag": 2.0, "einheit": "fix", "hinweis": null}, {"name": "Keine 20er", "betrag": 1.0, "einheit": "fix", "hinweis": null}, {"name": "20er-Runde", "betrag": 1.0, "einheit": "fix", "hinweis": null}, {"name": "Beini", "betrag": 1.0, "einheit": "fix", "hinweis": null}, {"name": "Vergessene Tasche", "betrag": 20.0, "einheit": "fix", "hinweis": null}, {"name": "Vergessene Fußballschuhe", "betrag": 10.0, "einheit": "fix", "hinweis": null}, {"name": "Vergessene Laufschuhe", "betrag": 5.0, "einheit": "fix", "hinweis": null}, {"name": "Vergessene Schienbeinschoner", "betrag": 3.0, "einheit": "fix", "hinweis": null}, {"name": "Vergessenes sonstiges Teil", "betrag": 1.0, "einheit": "fix", "hinweis": null}, {"name": "Ungeputzte Fußballschuhe", "betrag": 5.0, "einheit": "fix", "hinweis": null}, {"name": "Trikot/Hose/Stutzen falsch in Trikottasche", "betrag": 3.0, "einheit": "fix", "hinweis": null}, {"name": "Pinkeln in der Dusche", "betrag": 5.0, "einheit": "fix", "hinweis": null}, {"name": "Abhauen ohne Hand geben", "betrag": 3.0, "einheit": "fix", "hinweis": null}, {"name": "Rauchen nach Treffpunkt", "betrag": 3.0, "einheit": "fix", "hinweis": null}, {"name": "Rauchen im Trikot", "betrag": 3.0, "einheit": "fix", "hinweis": null}, {"name": "Trinken im Trikot", "betrag": 3.0, "einheit": "fix", "hinweis": null}, {"name": "Bier Bunkern", "betrag": 3.0, "einheit": "fix", "hinweis": null}, {"name": "Angetrunken", "betrag": 3.0, "einheit": "fix", "hinweis": null}, {"name": "Handy klingelt/vibriert", "betrag": 3.0, "einheit": "fix", "hinweis": null}, {"name": "Bier verschüttet", "betrag": 2.0, "einheit": "fix", "hinweis": null}, {"name": "Mülleimer nicht getroffen", "betrag": 2.0, "einheit": "fix", "hinweis": null}, {"name": "Nicht duschen gehen", "betrag": 1.0, "einheit": "fix", "hinweis": null}, {"name": "Lichtfehler", "betrag": 1.0, "einheit": "fix", "hinweis": null}, {"name": "Falsche Gruppe", "betrag": 1.0, "einheit": "fix", "hinweis": null}];
-
-// Helpers
-const EURO = (n)=> (n||0).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
-const ym = (d)=> { const t=new Date(d); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0'); };
-const ymFirstDayISO = (ymstr)=> { const [y,m]=ymstr.split('-').map(x=>parseInt(x,10)); return new Date(y, m-1, 1).toISOString(); };
-
-function openDB(){
-  return new Promise((res,rej)=>{
-    const req=indexedDB.open(DB.name, DB.ver);
-    req.onupgradeneeded=()=>{
-      const d=req.result;
-      STORES.forEach(s=>{ if(!d.objectStoreNames.contains(s)) d.createObjectStore(s,{keyPath:'id',autoIncrement:true}); });
-    };
-    req.onsuccess=()=>res(req.result);
-    req.onerror=()=>rej(req.error);
-  });
+'use strict';
+let state, view='overview', season, month, playerId=null;
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=v=>(v/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const today=()=>{let d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const dateLabel=v=>new Date(v+'T12:00:00').toLocaleDateString('de-DE');
+const monthLabel=v=>new Date(v+'-01T12:00:00').toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+const name=id=>state.players.find(p=>p.id===id)?.name??'';
+const initials=n=>n.split(/\s+/).map(x=>x[0]).slice(0,2).join('');
+const person=p=>`<div class="namecell"><span class="avatar">${esc(initials(p.name))}</span><span>${esc(p.name)}</span></div>`;
+const activeEntries=()=>state.entries.filter(e=>!e.cancelled);
+const paid=id=>state.allocations.filter(a=>a.charge===id).reduce((s,a)=>s+a.cents,0);
+const endSeason=()=>{let d=new Date(season+'-01T12:00:00');d.setFullYear(d.getFullYear()+1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`};
+const inSeason=e=>e.date.slice(0,7)>=season&&e.date.slice(0,7)<endSeason();
+const charges=(pid=null,m=null)=>activeEntries().filter(e=>e.kind==='charge'&&(!pid||e.player===pid)&&(m?e.date.startsWith(m):inSeason(e)));
+const sum=(xs,key='cents')=>xs.reduce((s,e)=>s+e[key],0);
+const openAmount=es=>es.reduce((s,e)=>s+e.cents-paid(e.id),0);
+const pagehead=(title,sub,action='')=>`<div class="pagehead"><div><div class="eyebrow">Mannschaftskasse</div><h1>${title}</h1><p>${sub}</p></div>${action}</div>`;
+const options=(items,value,label,selected)=>items.map(i=>`<option value="${esc(value(i))}" ${String(value(i))===String(selected)?'selected':''}>${esc(label(i))}</option>`).join('');
+const field=(label,html)=>`<div class="field"><label>${label}</label>${html}</div>`;
+const months=()=>{let d=new Date(season+'-01T12:00:00');return Array.from({length:12},()=>{let v=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;d.setMonth(d.getMonth()+1);return v})};
+function toast(text,error=false){let t=$('#toast');t.textContent=text;t.className=error?'error':'';t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',error?10000:4000)}
+async function load(){state=await Store.load()}
+async function post(action,data){return Store.mutate(action,data)}
+async function save(action,data,button){if(button)button.disabled=true;try{await post(action,data);await load();$('#dialog').close();render();toast('Gespeichert.')}catch(e){toast(e.message,true);let error=$('#formError');if(error)error.textContent=e.message}finally{if(button)button.disabled=false}}
+function show(v){view=v;render();window.scrollTo(0,0)}
+function render(){
+  $('#team').textContent=state.meta.team;
+  const seasons=new Set([state.meta.season,season]);state.entries.forEach(e=>{let y=+e.date.slice(0,4);const start=state.meta.season.slice(5);if(e.date.slice(5,7)<start)y--;seasons.add(y+'-'+start)});
+  $('#seasonSelect').innerHTML=options([...seasons].sort().reverse(),x=>x,x=>`${x.slice(0,4)} / ${String(+x.slice(0,4)+1).slice(2)}`,season);
+  $$('nav button').forEach(b=>b.classList.toggle('selected',b.dataset.view===view));
+  if(state.empty&&view==='overview')return welcomeView();
+  ({overview:overview,charge:chargeView,recent:recentView,players:playersView,cash:cashView,report:reportView,settings:settingsView}[view])();
 }
-function getAll(s){ return new Promise((res,rej)=>{ const t=db.transaction(s).objectStore(s).getAll(); t.onsuccess=()=>res(t.result||[]); t.onerror=()=>rej(t.error); }); }
-function add(s,o){ return new Promise((res,rej)=>{ const t=db.transaction(s,'readwrite').objectStore(s).add(o); t.onsuccess=()=>res(t.result); t.onerror=()=>rej(t.error); }); }
-function put(s,o){ return new Promise((res,rej)=>{ const t=db.transaction(s,'readwrite').objectStore(s).put(o); t.onsuccess=()=>res(t.result); t.onerror=()=>rej(t.error); }); }
-function del(s,id){ return new Promise((res,rej)=>{ const t=db.transaction(s,'readwrite').objectStore(s).delete(id); t.onsuccess=()=>res(); t.onerror=()=>rej(t.error); }); }
-function clearStore(s){ return new Promise((res,rej)=>{ const t=db.transaction(s,'readwrite').objectStore(s).clear(); t.onsuccess=()=>res(); t.onerror=()=>rej(t.error); }); }
-
-async function ensureInitial(){
-  const pls = await getAll('players'); if(pls.length===0 && PRESET_PLAYERS.length){ for(const name of PRESET_PLAYERS) await add('players',{name}); }
-  const cat = await getAll('catalog'); if(cat.length===0 && PRESET_CATALOG.length){
-    for(const p of PRESET_CATALOG){ await add('catalog',{name:p.name, betrag:p.betrag||0, einheit:p.einheit||'', hinweis:p.hinweis||''}); }
-  }
+function welcomeView(){
+ $('#content').innerHTML=pagehead('Willkommen','Die Mannschaftskasse läuft direkt in diesem Browser. Alle Daten bleiben auf diesem Gerät.')+
+ `<div class="grid"><section class="card"><h2>Daten übernehmen</h2><p class="sub">Wähle die Datei <b>mannschaftskasse.sqlite</b> aus dem Ordner „Daten“ der bisherigen PC-App oder eine Sicherung (.json) aus dieser App.</p><input type="file" id="welcomeFile" accept=".sqlite,.json,application/json" aria-label="Datei für die Übernahme"><div id="formError" class="error-text"></div><button class="primary" id="welcomeImport" style="margin-top:12px">Datei übernehmen</button></section>
+ <section class="card"><h2>Neu anfangen</h2><p class="sub">Leg zuerst unter „Verwaltung“ Mannschaft, Saison und den Strafenkatalog an, dann unter „Spielerkonten“ die Spieler.</p><button id="welcomeNew">Zur Verwaltung →</button></section></div>`;
+ $('#welcomeNew').onclick=()=>show('settings');$('#welcomeImport').onclick=()=>importFile($('#welcomeFile').files[0]);
 }
-
-// UI helpers
-function el(id){ return document.getElementById(id); }
-function fillSelect(sel, arr, map=(x=>x)){ sel.innerHTML=''; for(const v of arr){ const o=document.createElement('option'); const m=map(v); o.value=m; o.textContent=m; sel.appendChild(o);} }
-
-// Tabs
-function setTab(name){
-  document.querySelectorAll('nav button').forEach(b=> b.classList.toggle('active', b.dataset.tab===name));
-  const ids=['buchungen','monate','aktiv','spieler','katalog','gesamt','settings'];
-  ids.forEach(i=> el('tab-'+i).classList.toggle('hide', i!==name));
-  if(name==='buchungen') refreshBookings();
-  if(name==='monate') refreshMonths();
-  if(name==='aktiv') refreshActive();
-  if(name==='spieler') refreshPlayers();
-  if(name==='katalog') refreshCatalog();
-  if(name==='gesamt') refreshOverall();
+async function importFile(f){
+ if(!f)return toast('Bitte zuerst eine Datei auswählen.',true);
+ let d;try{d=await Store.readBackupFile(f)}catch(err){return toast(err.message,true)}
+ const s=Store.summarize(d);
+ dialog(`<h2>Daten übernehmen?</h2><p><b>${esc(s.team)}</b><br>${s.players} Spieler · ${s.catalog} Katalogeinträge · ${s.entries} Buchungen</p>${state.empty?'':'<p class="sub">Der aktuelle Datenstand auf diesem Gerät wird ersetzt. Er bleibt vorher unter „Verwaltung › Sicherungen auf diesem Gerät“ erhalten.</p>'}`,'Jetzt übernehmen',()=>({}));
+ $('#modalForm').onsubmit=async e=>{e.preventDefault();const btn=$('#modalSubmit');btn.disabled=true;try{await Store.restore(d);await load();season=state.meta.season;playerId=null;view='overview';$('#dialog').close();render();toast('Daten übernommen.')}catch(err){$('#formError').textContent=err.message;btn.disabled=false}};
 }
-
-// Players
-async function refreshPlayers(){
-  const pls = await getAll('players');
-  const names = pls.map(p=>p.name);
-  fillSelect(el('b_player'), names);
-  const f = el('b_filter_player'); f.innerHTML='<option value="">Alle</option>'; names.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;f.appendChild(o);});
-  fillSelect(el('f_player')||document.createElement('select'), names); // if fees tab removed, ignore
-  const tbody=el('s_table').querySelector('tbody'); tbody.innerHTML='';
-  pls.forEach(p=>{
-    const tr=document.createElement('tr');
-    tr.innerHTML = `<td>${p.name}</td><td><button class="ghost" data-del="${p.id}">Löschen</button></td>`;
-    tbody.appendChild(tr);
-  });
-  tbody.querySelectorAll('button[data-del]').forEach(btn=> btn.onclick= async()=>{ await del('players', Number(btn.dataset.del)); refreshPlayers(); refreshActive(); });
+function overview(){
+  const es=charges(),remaining=openAmount(es),payments=activeEntries().filter(e=>e.kind==='payment'&&inSeason(e));
+  const cash=activeEntries().filter(e=>['opening','income','expense','payment'].includes(e.kind));let balance=cash.reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0);const hasOpening=cash.some(e=>e.kind==='opening');
+  const debtors=state.players.map(p=>({...p,open:openAmount(es.filter(e=>e.player===p.id))})).filter(p=>p.open>0).sort((a,b)=>b.open-a.open);
+  $('#content').innerHTML=pagehead('Die Kasse im Blick','Ein klarer Überblick für deine Mannschaft.',`<button class="primary" id="newCharge">＋ Buchung erfassen</button>`)+
+  `<div class="cards"><div class="card metric highlight"><div class="label">Offene Beträge · Saison</div><div class="value">${eur(remaining)}</div><small>${debtors.length} Spieler mit offenen Buchungen</small></div><div class="card metric"><div class="label">Zahlungseingänge · Saison</div><div class="value">${eur(sum(payments))}</div><small>${payments.length} erfasste Zahlungen</small></div><div class="card metric"><div class="label">${hasOpening?'Kassenbestand · gesamt':'Erfasste Geldbewegungen · gesamt'}</div><div class="value">${eur(balance)}</div><small>${hasOpening?'Anfangsbestand + Einnahmen − Ausgaben':'Anfangsbestand noch nicht festgelegt'}</small></div></div>`+
+  (backupDue()?`<div class="callout">Die Daten liegen nur auf diesem Gerät. ${state.lastExport?'Die letzte Sicherung ist über 30 Tage alt.':'Es wurde noch keine Sicherung gespeichert.'} <button class="link" id="quickBackup">Jetzt Sicherung herunterladen</button></div>`:'')+(!hasOpening?`<div class="callout">Für einen vollständigen Kassenbestand bitte im <button class="link" id="setOpening">Kassenbuch den Anfangsbestand eintragen</button>. Offene Strafen sind noch kein Geld in der Kasse.</div>`:'')+
+  `<div class="grid"><section class="card"><div class="card-head"><div><h2>Wer hat noch etwas offen?</h2><div class="sub">Offene Beträge der ausgewählten Saison</div></div><span class="pill">${debtors.length} Spieler</span></div><div class="tablewrap"><table><thead><tr><th>Spieler</th><th class="num">Offen</th><th></th></tr></thead><tbody>${debtors.slice(0,8).map(p=>`<tr><td>${person(p)}</td><td class="num"><b>${eur(p.open)}</b></td><td class="num"><button class="small account" data-id="${p.id}">Konto öffnen</button></td></tr>`).join('')||'<tr><td colspan="3" class="empty">Alles ausgeglichen. Keine offenen Beträge in dieser Saison.</td></tr>'}</tbody></table></div><button id="allPlayers" class="link" style="margin-top:18px">Alle Spielerkonten ansehen →</button></section>
+  <section class="card"><div class="card-head"><div><h2>Zuletzt erfasst</h2><div class="sub">Die letzten Buchungen der Saison</div></div></div>${state.entries.filter(inSeason).slice(0,7).map(e=>`<div class="activity ${e.cancelled?'row-muted':''}"><div>${esc(name(e.player)||e.label)}<small>${esc(e.kind==='charge'?e.label:kindLabel(e.kind))} · ${dateLabel(e.date)}</small></div><strong>${eur(e.cents)}</strong></div>`).join('')||'<div class="empty">Noch keine Buchungen.</div>'}<div class="hint" style="margin-top:20px"><b>Für die Kabine</b><br>Im Monatsbericht findest du die fertige A4-Übersicht zum Ausdrucken.</div><button class="link" id="goReport" style="margin-top:12px">Monatsbericht öffnen →</button></section></div>`;
+  if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;$('#newCharge').onclick=()=>show('charge');$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goReport').onclick=()=>show('report');if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};$$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;show('players')});
 }
-
-// Catalog
-async function refreshCatalog(){
-  const cat = await getAll('catalog');
-  // Fill penalties
-  const sel = el('b_penalty'); sel.innerHTML='';
-  cat.forEach(p=>{
-    const o=document.createElement('option');
-    o.value=p.name; o.textContent = p.name + (p.einheit?` (${p.einheit})`:'');
-    o.dataset.unit=p.einheit||''; o.dataset.amount=p.betrag||0;
-    sel.appendChild(o);
-  });
-  sel.onchange = ()=>{
-    const opt=sel.selectedOptions[0]; const unit=(opt.dataset.unit||'').toLowerCase();
-    el('b_minutes_wrap').classList.toggle('hide', !unit.includes('minute'));
-    el('b_amount').value = opt.dataset.amount? Number(opt.dataset.amount).toFixed(2):'';
-  };
-  // table
-  const tbody=el('k_table').querySelector('tbody'); tbody.innerHTML='';
-  cat.forEach(p=>{
-    const tr=document.createElement('tr');
-    tr.innerHTML = `<td>${p.name}</td><td>${p.einheit||'fix'}</td><td>${(p.betrag||0).toFixed(2)} €</td>
-      <td><button class="ghost" data-del="${p.id}">Löschen</button></td>`;
-    tbody.appendChild(tr);
-  });
-  tbody.querySelectorAll('button[data-del]').forEach(btn=> btn.onclick= async()=>{ await del('catalog', Number(btn.dataset.del)); refreshCatalog(); });
+function chargeView(){
+ const cats=state.catalog.filter(c=>c.active),players=state.players.filter(p=>p.active),qtys={};
+ $('#content').innerHTML=pagehead('Schnell eingetragen','Eine Buchung erfassen – für einen Spieler oder die ganze Auswahl.')+
+ `<form id="chargeForm"><div class="grid"><section class="card"><div class="card-head"><div><h2>1. Spieler auswählen</h2><div class="sub">Mehrfachauswahl für Mannschafts- und Trainingsstrafen</div></div><span id="count" class="pill">0 ausgewählt</span></div><div class="toolbar"><input id="playerSearch" placeholder="Spieler suchen …" aria-label="Spieler suchen"><button type="button" id="selectAll" class="small">Alle sichtbaren</button><button type="button" id="selectNone" class="small">Auswahl leeren</button></div><div class="checklist">${players.map(p=>`<label class="checkitem" data-name="${esc(p.name.toLowerCase())}"><input type="checkbox" name="players" value="${p.id}"><span>${esc(p.name)}</span><em class="qtybadge" data-id="${p.id}"></em></label>`).join('')||'<div class="empty">Noch keine aktiven Spieler. Unter „Spielerkonten“ anlegen.</div>'}</div><button type="button" id="individual" class="small" style="margin-top:14px">Anzahlen je Spieler …</button></section>
+ <section class="card"><h2>2. Buchungsdaten</h2><p class="sub">Der Betrag wird aus dem Katalog übernommen.</p><div class="formgrid">${field('Datum','<input type="date" name="date" value="'+today()+'" required aria-label="Buchungsdatum">')}${field('Kontext','<select name="context" aria-label="Kontext"><option>Training</option><option>Spiel</option><option>Sonstiges</option></select>')}</div>${field('Strafe oder Getränk',`<select name="catalog" id="catalog" aria-label="Strafe oder Getränk" required>${options(cats,c=>c.id,c=>c.name)}</select>`)}<div class="formgrid">${field('Anzahl (Standard)','<input name="quantity" id="quantity" type="number" min="1" max="10000" step="1" value="1" required aria-label="Anzahl">')}<div class="field"><label>Preis je Einheit</label><div id="unitPrice" style="padding:11px 0;font-weight:650"></div></div></div><div id="catNote" class="sub"></div>${field('Gegner oder Notiz (optional)','<input name="note" maxlength="300" placeholder="z. B. Heisinger SV" aria-label="Notiz">')}<div class="entry-summary"><span id="selectionInfo">0 Spieler</span><strong id="total">0,00 €</strong></div><div id="chargeError" class="error-text"></div><button class="primary" id="submitCharge" style="width:100%">Buchung speichern</button><p class="sub" style="font-size:11px">Gespeicherte Buchungen lassen sich unter „Letzte Einträge“ bearbeiten oder mit einem Grund stornieren.</p></section></div></form>`;
+ const selected=()=>$$('input[name="players"]:checked').map(i=>+i.value);
+ const update=()=>{let c=cats.find(x=>x.id===+$('#catalog').value),ids=selected(),q=+$('#quantity').value||0,units=ids.reduce((s,id)=>s+(qtys[id]??q),0);$('#count').textContent=ids.length+' ausgewählt';$('#selectionInfo').textContent=`${ids.length} Spieler · ${units}×`;$('#total').textContent=eur(units*(c?.cents||0));$('#unitPrice').textContent=eur(c?.cents||0);$('#catNote').textContent=c?`${c.context}${c.note?' · '+c.note:''}${c.unit==='fix'?' · Anzahl 1 = eine Strafe':''}`:'';$$('.qtybadge').forEach(b=>{const id=+b.dataset.id;b.textContent=qtys[id]!=null&&selected().includes(id)?qtys[id]+'×':''})};
+ $('#chargeForm').oninput=update;$('#catalog').onchange=update;$('#playerSearch').oninput=()=>{$$('.checkitem').forEach(l=>l.style.display=l.dataset.name.includes($('#playerSearch').value.toLowerCase())?'':'none')};$('#selectAll').onclick=()=>{$$('.checkitem').filter(l=>l.style.display!=='none').forEach(l=>l.querySelector('input').checked=true);update()};$('#selectNone').onclick=()=>{$$('input[name="players"]').forEach(i=>i.checked=false);Object.keys(qtys).forEach(k=>delete qtys[k]);update()};
+ $('#individual').onclick=()=>{const ids=selected();if(!ids.length)return toast('Bitte zuerst Spieler auswählen.',true);const q=$('#quantity').value;
+  dialog(`<h2>Anzahlen je Spieler</h2><p class="sub">Zum Beispiel einmal für alle, zweimal für einen Spieler. Leere Felder nutzen die Standardanzahl (${esc(q)}).</p><div class="qtylist">${ids.map(id=>`<label class="qtyrow"><span>${esc(name(id))}</span><input type="number" min="1" max="10000" step="1" name="q${id}" value="${qtys[id]??''}" placeholder="${esc(q)}" aria-label="Anzahl für ${esc(name(id))}"></label>`).join('')}</div>`,'Anzahlen übernehmen',()=>({}));
+  $('#modalForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);for(const id of ids){const v=String(f.get('q'+id)||'').trim();if(!v){delete qtys[id];continue}const n=parseInt(v,10);if(String(n)!==v||n<1||n>10000){$('#formError').textContent='Jede Anzahl muss eine ganze Zahl zwischen 1 und 10.000 sein.';return}qtys[id]=n}$('#dialog').close();update()}};
+ $('#chargeForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),ids=selected(),btn=$('#submitCharge');btn.disabled=true;$('#chargeError').textContent='';
+  try{await post('charge',{date:f.get('date'),context:f.get('context'),catalog:f.get('catalog'),quantity:f.get('quantity'),note:f.get('note'),players:ids,quantities:Object.fromEntries(ids.filter(id=>qtys[id]!=null).map(id=>[id,qtys[id]]))});await load();render();toast('Gespeichert.')}catch(err){$('#chargeError').textContent=err.message;toast(err.message,true)}finally{btn.disabled=false}};update();
 }
-
-// Bookings
-async function refreshBookings(){
-  const entries = await getAll('entries');
-  const months=[...new Set(entries.map(e=> ym(e.date)))].sort().reverse();
-  const monthSel=el('b_filter_month'); monthSel.innerHTML='<option value="">Alle</option>'; months.forEach(m=>{ const o=document.createElement('option'); o.value=m; o.textContent=m; monthSel.appendChild(o); });
-  const fp=el('b_filter_player').value, fm=el('b_filter_month').value;
-  const filtered = entries.filter(e=>(!fp || e.player===fp) && (!fm || ym(e.date)===fm));
-  const tbody=el('b_table').querySelector('tbody'); tbody.innerHTML='';
-  filtered.sort((a,b)=> new Date(b.date)-new Date(a.date));
-  let total=0;
-  filtered.forEach(e=>{
-    total += Number(e.amount||0);
-    const tr=document.createElement('tr');
-    tr.innerHTML = `<td>${new Date(e.date).toLocaleString('de-DE')}</td><td>${e.player}</td><td>${e.penalty}</td><td>${(e.amount||0).toFixed(2)}</td><td>${e.note||''}</td>`;
-    tbody.appendChild(tr);
-  });
-  el('b_total').textContent = EURO(total);
+function recentView(){
+ const es=[...state.entries].sort((a,b)=>b.id-a.id).slice(0,300);
+ $('#content').innerHTML=pagehead('Letzte Einträge','Neueste Erfassungen zuerst – über alle Saisons, auch wenn das Buchungsdatum versehentlich falsch ist.')+`<section class="card">${entryTable(es)}</section>`;bindCancel();
 }
-
-// Active per month
-function monthListAroundToday(){
-  const now=new Date(); const y=now.getFullYear(); const m=now.getMonth()+1;
-  const out=[]; for(let i=-6;i<=6;i++){ const d=new Date(y, m-1+i); out.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')); }
-  return out.reverse();
+function editDialog(e){
+ const cats=state.catalog.filter(c=>c.active);let body=field('Datum',`<input type="date" name="date" value="${e.date}" required aria-label="Datum">`);
+ if(e.kind==='charge')body+=field('Spieler',`<select name="player" aria-label="Spieler">${options(state.players,p=>p.id,p=>p.name+(p.active?'':' (inaktiv)'),e.player)}</select>`)+field('Strafe / Getränk',`<select name="catalog" id="editCat" aria-label="Strafe oder Getränk"><option value="">Bisheriger Eintrag: ${esc(e.label)}</option>${options(cats,c=>c.id,c=>c.name)}</select>`)+field('Anzahl',`<input name="quantity" id="editQty" type="number" min="1" max="10000" step="1" value="${e.quantity}" required aria-label="Anzahl">`)+'<div class="hint" id="editHint"></div>';
+ else if(e.kind!=='payment')body+=field('Buchungstext',`<input name="label" value="${esc(e.label)}" maxlength="300" required aria-label="Buchungstext">`)+field('Betrag in Euro',`<input name="amount" value="${(e.cents/100).toFixed(2).replace('.',',')}" inputmode="decimal" required aria-label="Betrag">`);
+ else body+=`<p class="sub">Zahlung: ${eur(e.cents)}. Datum und Notiz sind änderbar. Für einen anderen Betrag die Zahlung stornieren und neu erfassen.</p>`;
+ body+=field('Notiz / Kontext',`<input name="note" value="${esc(e.note)}" maxlength="600" aria-label="Notiz">`);
+ dialog(`<h2>Eintrag #${e.id} bearbeiten</h2>${body}`,'Änderungen speichern',f=>({action:'edit_entry',data:{id:e.id,date:f.get('date'),note:f.get('note'),player:f.get('player'),catalog:f.get('catalog')||null,quantity:f.get('quantity'),label:f.get('label'),amount:f.get('amount')}}));
+ if(e.kind==='charge'){const pv=()=>{const n=+$('#editQty').value,c=cats.find(c=>c.id===+$('#editCat').value);$('#editHint').textContent=n>0?'Betrag: '+eur(c?c.cents*n:e.cents*n/e.quantity)+(c?' · Preis des ausgewählten Katalogeintrags.':' · Bisheriger Einzelpreis bleibt erhalten.'):'Bitte eine gültige Anzahl eingeben.'};$('#editQty').oninput=pv;$('#editCat').onchange=pv;pv()}
 }
-async function refreshActive(){
-  const pls = await getAll('players'); const names=pls.map(p=>p.name).sort();
-  const months = monthListAroundToday();
-  const sel=el('a_month'); sel.innerHTML=''; months.forEach(m=>{const o=document.createElement('option'); o.value=m; o.textContent=m; sel.appendChild(o);});
-  const cur = sel.value || months[Math.floor(months.length/2)]; if(!sel.value) sel.value=cur;
-  const act = await getAll('active'); const map={}; act.forEach(a=>{ map[a.ym+'|'+a.player]=a; });
-  const tbody=el('a_table').querySelector('tbody'); tbody.innerHTML='';
-  names.forEach(name=>{
-    const key=cur+'|'+name; const isActive = !!(map[key]?.active);
-    const tr=document.createElement('tr');
-    tr.innerHTML = `<td><input type="checkbox" data-player="${name}" ${isActive?'checked':''}></td><td>${name}</td>`;
-    tbody.appendChild(tr);
-  });
-  // Bind change
-  tbody.querySelectorAll('input[type=checkbox]').forEach(ch=> ch.onchange= async()=>{
-    const player=ch.dataset.player; const ymv=el('a_month').value; const val=ch.checked;
-    // upsert active record
-    const existing = Object.values(map).find(a=> a.player===player && a.ym===ymv);
-    if(existing){ existing.active=val; await put('active', existing); }
-    else { await add('active',{ym:ymv, player, active:val}); }
-    // If first-time activation: add Startbeitrag 10€ as fine in that month
-    const meta = await getAll('meta');
-    const key = 'activation_'+player;
-    const was = meta.find(m=> m.key===key);
-    if(val && !was){
-      await add('entries', {player, penalty:'Startbeitrag', amount:10.00, note:'Einmalig bei erster Aktivierung', date: ymFirstDayISO(ymv)});
-      await add('meta', {key, value: ymv});
-      alert(player+': Startbeitrag 10€ im Monat '+ymv+' verbucht.');
-      refreshBookings(); refreshMonths(); refreshOverall();
-    }
-  });
+function playersView(){
+ const p=state.players.find(p=>p.id===playerId);if(p)return playerView(p);
+ $('#content').innerHTML=pagehead('Spielerkonten','Buchungen, Zahlungen und offene Beträge je Spieler.',`<button id="addPlayer" class="primary">＋ Spieler hinzufügen</button>`)+`<section class="card"><div class="toolbar"><input id="searchAccounts" placeholder="Spieler suchen …" aria-label="Spielerkonten suchen"><span class="pill">${state.players.length} Spieler</span></div><div class="tablewrap"><table><thead><tr><th>Spieler</th><th>Status</th><th class="num">Gebucht · Saison</th><th class="num">Offen · Saison</th><th></th></tr></thead><tbody>${state.players.map(p=>{let es=charges(p.id);return `<tr data-name="${esc(p.name.toLowerCase())}"><td>${person(p)}</td><td><span class="pill ${p.active?'':'orange'}">${p.active?'Aktiv':'Inaktiv'}</span></td><td class="num">${eur(sum(es))}</td><td class="num"><b>${eur(openAmount(es))}</b></td><td class="num"><button class="small account" data-id="${p.id}">Konto öffnen</button></td></tr>`}).join('')}</tbody></table></div></section>`;
+ $('#searchAccounts').oninput=()=>$$('tr[data-name]').forEach(r=>r.hidden=!r.dataset.name.includes($('#searchAccounts').value.toLowerCase()));$('#addPlayer').onclick=()=>playerDialog();$$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;render()});
 }
-
-// Months overview
-async function refreshMonths(){
-  const entries = await getAll('entries');
-  const fees = await getAll('fees'); // kept for future use
-  const active = await getAll('active');
-  const months = [...new Set([...entries.map(e=>ym(e.date)), ...active.map(a=>a.ym)])].sort().reverse();
-  const sel = el('m_month'); sel.innerHTML=''; months.forEach(m=>{const o=document.createElement('option'); o.value=m; o.textContent=m; sel.appendChild(o);});
-  const current = sel.value || months[0]; if (!sel.value && months[0]) sel.value=months[0];
-
-  // Only include entries for players who are active in that month
-  const activePlayers = new Set(active.filter(a=> a.ym===current && a.active).map(a=> a.player));
-  const monthEntries = entries.filter(e=> ym(e.date)===current && activePlayers.has(e.player));
-  const sumFines = monthEntries.reduce((s,e)=> s+Number(e.amount||0),0);
-  const sumFees = fees.filter(f=> ym(f.date)===current).reduce((s,e)=> s+Number(e.amount||0),0);
-  const include = el('m_include_fee').value!=='no';
-  el('m_sum_fines').textContent = EURO(sumFines);
-  el('m_sum_fees').textContent = EURO(sumFees);
-  el('m_total').textContent = EURO(include? (sumFines+sumFees): sumFines);
-  // per player
-  const map={};
-  monthEntries.forEach(e=>{ map[e.player]=map[e.player]||{fines:0,fees:0}; map[e.player].fines += Number(e.amount||0); });
-  fees.filter(f=> ym(f.date)===current).forEach(f=>{ map[f.player]=map[f.player]||{fines:0,fees:0}; map[f.player].fees += Number(f.amount||0); });
-  const tbody=el('m_table').querySelector('tbody'); tbody.innerHTML='';
-  Object.keys(map).sort().forEach(name=>{
-    const fines = map[name].fines||0, feesv= map[name].fees||0, tot = include? (fines+feesv) : fines;
-    const tr=document.createElement('tr');
-    tr.innerHTML = `<td>${name}</td><td>${fines.toFixed(2)}</td><td>${feesv.toFixed(2)}</td><td>${tot.toFixed(2)}</td>`;
-    tbody.appendChild(tr);
-  });
+function playerView(p){
+ const es=charges(p.id),entries=state.entries.filter(e=>e.player===p.id&&inSeason(e));
+ $('#content').innerHTML=pagehead(esc(p.name),'Das Spielerkonto für die ausgewählte Saison.',`<div class="actions"><button id="editPlayer">Spieler bearbeiten</button><button id="pay" class="primary">＋ Zahlung erfassen</button></div>`)+`<button class="link" id="backPlayers" style="margin-bottom:18px">← Alle Spieler</button><div class="cards"><div class="card metric highlight"><div class="label">Noch offen</div><div class="value">${eur(openAmount(es))}</div><small>Für Buchungen dieser Saison</small></div><div class="card metric"><div class="label">Strafen</div><div class="value">${eur(sum(es.filter(e=>e.category==='Strafen')))}</div></div><div class="card metric"><div class="label">Getränke</div><div class="value">${eur(sum(es.filter(e=>e.category==='Getränke')))}</div></div></div><section class="card"><h2>Alle Buchungen</h2><p class="sub">Stornierte Einträge bleiben zur Nachvollziehbarkeit sichtbar.</p>${entryTable(entries,true)}</section>`;
+ $('#backPlayers').onclick=()=>{playerId=null;render()};$('#editPlayer').onclick=()=>playerDialog(p);$('#pay').onclick=()=>paymentDialog(p);bindCancel();
 }
-
-// Overall
-async function refreshOverall(){
-  const entries = await getAll('entries');
-  const fees = await getAll('fees');
-  const months = [...new Set([...entries.map(e=>ym(e.date)), ...fees.map(f=>ym(f.date))])].sort();
-  const tbody=el('g_table').querySelector('tbody'); tbody.innerHTML='';
-  let grand=0;
-  months.forEach(m=>{
-    const sf = entries.filter(e=> ym(e.date)===m).reduce((s,e)=> s+Number(e.amount||0),0);
-    const fe = fees.filter(f=> ym(f.date)===m).reduce((s,e)=> s+Number(e.amount||0),0);
-    const tot = sf+fe; grand+=tot;
-    const tr=document.createElement('tr'); tr.innerHTML = `<td>${m}</td><td>${sf.toFixed(2)}</td><td>${fe.toFixed(2)}</td><td>${tot.toFixed(2)}</td>`;
-    tbody.appendChild(tr);
-  });
-  el('g_total').textContent = EURO(grand);
+function kindLabel(k){return ({charge:'Belastung',payment:'Zahlung',income:'Einnahme',expense:'Ausgabe',opening:'Anfangsbestand'})[k]||k}
+function entryTable(entries,account=false){return `<div class="tablewrap"><table><thead><tr><th>Datum</th><th>Buchung</th><th>Art</th><th class="num">Betrag</th>${account?'<th class="num">Offen</th>':''}<th></th></tr></thead><tbody>${entries.map(e=>`<tr class="${e.cancelled?'row-muted':''}"><td style="white-space:nowrap">${dateLabel(e.date)}</td><td>${esc(e.label)}${!account&&e.player?'<div class="sub">'+esc(name(e.player))+'</div>':''}${e.note?'<div class="sub">'+esc(e.note)+'</div>':''}<small class="sub">#${e.id}${e.source?' · Excel-Übernahme':''}</small></td><td>${e.cancelled?'Storniert':kindLabel(e.kind)}</td><td class="num">${e.kind==='expense'?'−':''}${eur(e.cents)}</td>${account?`<td class="num">${e.kind==='charge'&&!e.cancelled?eur(e.cents-paid(e.id)):'–'}</td>`:''}<td class="num rowactions">${!e.cancelled?`<button class="small edit" data-id="${e.id}">Bearbeiten</button><button class="small danger cancel" data-id="${e.id}">Stornieren</button>`:''}</td></tr>`).join('')||`<tr><td colspan="6" class="empty">Noch keine Einträge.</td></tr>`}</tbody></table></div>`}
+function bindCancel(){$$('.edit').forEach(b=>b.onclick=()=>editDialog(state.entries.find(e=>e.id===+b.dataset.id)));$$('.cancel').forEach(b=>b.onclick=()=>{const e=state.entries.find(e=>e.id===+b.dataset.id);dialog(`<h2>Buchung stornieren</h2><p>${esc(e.label)} · ${eur(e.cents)}</p><p class="sub">Der Eintrag bleibt sichtbar, wird aber nicht mehr berechnet. Eine stornierte Zahlung öffnet die zugehörigen Forderungen wieder.</p>${field('Grund','<input name="reason" required maxlength="300" aria-label="Stornogrund">')}`,'Stornieren',f=>({action:'cancel',data:{id:e.id,reason:f.get('reason')}}))})}
+function dialog(content,submit,handler){$('#dialogContent').innerHTML=`<form id="modalForm">${content}<div id="formError" class="error-text"></div><div class="actions" style="justify-content:flex-end;margin-top:22px"><button type="button" id="closeDialog">Abbrechen</button><button class="primary" id="modalSubmit">${submit}</button></div></form>`;$('#closeDialog').onclick=()=>$('#dialog').close();$('#modalForm').onsubmit=e=>{e.preventDefault();const r=handler(new FormData(e.target));save(r.action,r.data,$('#modalSubmit'))};$('#dialog').showModal()}
+function paymentDialog(p){
+ const ms=[...new Set(activeEntries().filter(e=>e.kind==='charge'&&e.player===p.id).map(e=>e.date.slice(0,7)))].sort().reverse();let selected=ms.find(m=>openAmount(charges(p.id,m))>0)||month;
+ dialog(`<h2>Zahlung von ${esc(p.name)}</h2><p class="sub">Zahlungen werden innerhalb des gewählten Monats zuerst den ältesten offenen Buchungen zugeordnet.</p>${field('Für welchen Buchungsmonat?',`<select name="month" id="payMonth" aria-label="Zahlungsmonat">${options(ms.length?ms:[month],x=>x,x=>monthLabel(x),selected)}</select>`)}<div class="hint" id="payOpen"></div><div class="formgrid" style="margin-top:18px">${field('Zahlungsdatum',`<input type="date" name="date" value="${today()}" required aria-label="Zahlungsdatum">`)}${field('Betrag in Euro','<input name="amount" id="payAmount" inputmode="decimal" required aria-label="Zahlungsbetrag">')}</div>${field('Notiz (optional)','<input name="note" maxlength="300" placeholder="z. B. Bar bezahlt" aria-label="Zahlungsnotiz">')}`,'Zahlung speichern',f=>({action:'payment',data:{player:p.id,month:f.get('month'),date:f.get('date'),amount:f.get('amount'),note:f.get('note')}}));
+ const update=()=>{const amount=openAmount(charges(p.id,$('#payMonth').value));$('#payOpen').textContent='Offen für diesen Monat: '+eur(amount);$('#payAmount').value=(amount/100).toFixed(2).replace('.',',')};$('#payMonth').onchange=update;update();
 }
-
-// Handlers
-async function bindHandlers(){
-  // Tabs
-  document.querySelectorAll('nav button').forEach(b=> b.onclick=()=> setTab(b.dataset.tab));
-  // Add booking
-  el('b_add').onclick = async ()=>{
-    const player=el('b_player').value, pen=el('b_penalty').value;
-    const opt = el('b_penalty').selectedOptions[0];
-    const unit=(opt?.dataset.unit||'').toLowerCase();
-    const base=parseFloat((el('b_amount').value||'').replace(',','.'));
-    const mins=parseFloat((el('b_minutes').value||'0').replace(',','.'));
-    let amount = base;
-    if(Number.isNaN(base)) { alert('Betrag fehlt.'); return; }
-    if(unit.includes('minute')) amount = (Number.isNaN(mins)?0:mins) * base;
-    await add('entries',{player, penalty:pen, amount: Math.round(amount*100)/100, note: el('b_note').value.trim(), date: new Date().toISOString()});
-    el('b_note').value=''; el('b_minutes').value='';
-    refreshBookings(); refreshMonths(); refreshOverall();
-  };
-  // Export month
-  el('b_export_month').onclick = async ()=>{
-    const m = el('b_filter_month').value || (()=>{const e=await getAll('entries'); return [...new Set(e.map(x=>ym(x.date)))].sort().pop(); })();
-    const entries = await getAll('entries');
-    const active = await getAll('active');
-    const activePlayers = new Set(active.filter(a=> a.ym===m && a.active).map(a=> a.player));
-    const rows = entries.filter(e=> ym(e.date)===m && activePlayers.has(e.player)).map(e=> [new Date(e.date).toISOString(), e.player, e.penalty, e.amount, (e.note||'').replaceAll('"','""')]);
-    const head=['Datum','Spieler','Strafe','Betrag','Notiz'];
-    const csv=[head.join(','), ...rows.map(r=> r.map(x=> (typeof x==='string' && x.includes(','))?`"${x}"`:x).join(','))].join('\n');
-    const blob=new Blob([csv],{type:'text/csv'}), url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=(m||'monat')+'_strafen.csv'; a.click(); URL.revokeObjectURL(url);
-  };
-  // Filters update
-  el('b_filter_player').onchange=refreshBookings; el('b_filter_month').onchange=refreshBookings;
-  // Players add
-  el('s_add').onclick = async ()=>{ const n=el('s_new').value.trim(); if(!n) return; await add('players',{name:n}); el('s_new').value=''; refreshPlayers(); refreshActive(); };
-  // Catalog add
-  el('k_add').onclick = async ()=>{
-    const name = el('k_name').value.trim(); if(!name) return;
-    const amount = parseFloat((el('k_amount').value||'0').replace(',','.'))||0;
-    const unit = el('k_unit').value; const note = el('k_note').value.trim();
-    await add('catalog', {name, betrag:amount, einheit:unit, hinweis:note});
-    el('k_name').value=''; el('k_amount').value=''; el('k_note').value='';
-    refreshCatalog();
-  };
-  el('k_export').onclick = async ()=>{
-    const cat = await getAll('catalog');
-    const blob=new Blob([JSON.stringify(cat,null,2)],{type:'application/json'});
-    const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='strafenkatalog.json'; a.click(); URL.revokeObjectURL(url);
-  };
-  // Active section
-  el('a_month').onchange=refreshActive;
-  el('a_export').onclick = async ()=>{
-    const m = el('a_month').value;
-    const act = await getAll('active');
-    const rows = act.filter(a=>a.ym===m).map(a=> [a.ym, a.player, a.active?'1':'0']);
-    const head=['Monat','Spieler','Aktiv'];
-    const csv=[head.join(','), ...rows.map(r=> r.join(','))].join('\n');
-    const blob=new Blob([csv],{type:'text/csv'}), url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=(m||'monat')+'_aktiv.csv'; a.click(); URL.revokeObjectURL(url);
-  };
-  // Months
-  el('m_month').onchange=refreshMonths; el('m_include_fee').onchange=refreshMonths;
-  // Settings
-  el('backup').onclick = async ()=>{
-    const data={
-      entries: await getAll('entries'),
-      fees: await getAll('fees'),
-      players: await getAll('players'),
-      catalog: await getAll('catalog'),
-      active: await getAll('active'),
-      meta: await getAll('meta'),
-    };
-    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
-    const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='backup_mkasse_v2.json'; a.click(); URL.revokeObjectURL(url);
-  };
-  el('restore').onclick = ()=>{
-    const inp=document.createElement('input'); inp.type='file'; inp.accept='.json,application/json';
-    inp.onchange=async()=>{ const txt= await inp.files[0].text(); const data=JSON.parse(txt);
-      for(const s of STORES) await clearStore(s);
-      for(const it of (data.players||[])) await add('players',it);
-      for(const it of (data.catalog||[])) await add('catalog',it);
-      for(const it of (data.entries||[])) await add('entries',it);
-      for(const it of (data.fees||[])) await add('fees',it);
-      for(const it of (data.active||[])) await add('active',it);
-      for(const it of (data.meta||[])) await add('meta',it);
-      await refreshPlayers(); await refreshCatalog(); await refreshBookings(); await refreshActive(); await refreshMonths(); await refreshOverall();
-      alert('Backup wiederhergestellt.');
-    };
-    inp.click();
-  };
-  el('reset').onclick = async ()=>{ if(confirm('Wirklich ALLES löschen?')){ for(const s of STORES) await clearStore(s); await ensureInitial(); await refreshPlayers(); await refreshCatalog(); await refreshBookings(); await refreshActive(); await refreshMonths(); await refreshOverall(); } };
-  const installBtn = document.getElementById('install'); if(installBtn) installBtn.onclick = ()=> alert('In Safari: Teilen → "Zum Home‑Bildschirm".');
+function playerDialog(p){dialog(`<h2>${p?'Spieler bearbeiten':'Spieler hinzufügen'}</h2>${field('Name',`<input name="name" value="${esc(p?.name||'')}" maxlength="100" required aria-label="Spielername">`)}${p?field('Status',`<select name="active" aria-label="Spielerstatus"><option value="1" ${p.active?'selected':''}>Aktiv</option><option value="0" ${!p.active?'selected':''}>Inaktiv – bisherige Buchungen behalten</option></select>`):''}`,'Speichern',f=>({action:'player',data:{id:p?.id,name:f.get('name'),active:f.get('active')!=='0'}}))}
+function cashView(){
+ let es=state.entries.filter(e=>e.kind!=='charge'&&inSeason(e));let all=activeEntries().filter(e=>e.kind!=='charge');let balance=all.reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0),opening=all.some(e=>e.kind==='opening');
+ $('#content').innerHTML=pagehead('Kassenbuch','Tatsächliche Geldbewegungen – getrennt von offenen Forderungen.',`<div class="actions"><button id="income">＋ Einnahme</button><button id="expense" class="primary">＋ Ausgabe</button></div>`)+`<div class="cards"><div class="card metric highlight"><div class="label">${opening?'Kassenbestand · gesamt':'Erfasste Geldbewegungen · gesamt'}</div><div class="value">${eur(balance)}</div><small>Über alle Saisons</small></div><div class="card metric"><div class="label">Einnahmen · Saison</div><div class="value">${eur(sum(es.filter(e=>!e.cancelled&&['income','payment'].includes(e.kind))))}</div></div><div class="card metric"><div class="label">Ausgaben · Saison</div><div class="value">${eur(sum(es.filter(e=>!e.cancelled&&e.kind==='expense')))}</div></div></div>${!opening?'<div class="callout">Der Anfangsbestand fehlt. Trage den Bestand vor den hier erfassten Geldbewegungen ein. <button class="link" id="opening">Anfangsbestand erfassen →</button></div>':''}<section class="card"><div class="card-head"><h2>Geldbewegungen der Saison</h2><button class="small" id="csvCash">CSV exportieren</button></div>${entryTable(es)}</section>`;
+ $('#csvCash').onclick=()=>Store.csv();$('#income').onclick=()=>cashDialog('income');$('#expense').onclick=()=>cashDialog('expense');if($('#opening'))$('#opening').onclick=()=>cashDialog('opening');bindCancel();
 }
-
-window.addEventListener('DOMContentLoaded', async()=>{
-  db = await openDB();
-  await ensureInitial();
-  await refreshPlayers();
-  await refreshCatalog();
-  await refreshBookings();
-  await refreshActive();
-  await refreshMonths();
-  await refreshOverall();
-  await bindHandlers();
-  setTab('buchungen');
-});
+function cashDialog(kind){dialog(`<h2>${kindLabel(kind)} erfassen</h2>${kind==='opening'?'<p class="sub">Bestand vor den bereits erfassten Einnahmen und Ausgaben. Dies ist kein erneuter Zahlungseingang.</p>':''}<div class="formgrid">${field('Datum',`<input type="date" name="date" required value="${kind==='opening'?season+'-01':today()}" aria-label="Datum">`)}${field('Betrag in Euro','<input name="amount" required inputmode="decimal" placeholder="0,00" aria-label="Betrag in Euro">')}</div>${field('Buchungstext',`<input name="label" required maxlength="300" value="${kind==='opening'?'Anfangsbestand':''}" placeholder="z. B. Mannschaftsabend" aria-label="Buchungstext">`)}${field('Notiz (optional)','<input name="note" maxlength="300" aria-label="Buchungsnotiz">')}`,'Speichern',f=>({action:'cash',data:{kind,date:f.get('date'),amount:f.get('amount'),label:f.get('label'),note:f.get('note')}}))}
+function reportView(){
+ if(!months().includes(month))month=months()[0];
+ const rows=state.players.map(p=>{const es=charges(p.id,month);return {p,fine:sum(es.filter(e=>e.category==='Strafen')),drinks:sum(es.filter(e=>e.category==='Getränke')),total:sum(es),paid:sum(es)-openAmount(es),open:openAmount(es),count:es.length}}).filter(r=>r.p.active||r.count);
+ $('#content').innerHTML=pagehead('Monatsbericht','Die Übersicht zum Ausdrucken und Aushängen.',`<div class="actions"><button id="openPdf">PDF öffnen / drucken</button><button class="primary" id="downloadPdf">↓ A4-PDF herunterladen</button></div>`)+`<div class="toolbar"><select id="reportMonth" aria-label="Berichtsmonat">${options(months(),x=>x,x=>monthLabel(x),month)}</select><button id="printReport">Direkt drucken</button><span class="sub">Für ein verlässliches A4-Layout die PDF verwenden.</span></div><article class="report-sheet"><div class="report-top"><div><div class="eyebrow">${esc(state.meta.team)}</div><h2>${monthLabel(month)}</h2><div class="sub">Mannschaftskasse · Monatsbericht</div></div><span class="badge">MK</span></div><div class="sub" style="margin-bottom:18px">Buchungen des Monats · Zahlungsstand: ${dateLabel(today())}<br>„Offen“ bezieht sich nur auf diesen Monat. Frühere Rückstände sind nicht enthalten.</div><div class="tablewrap"><table><thead><tr><th>Spieler</th><th class="num">Strafen</th><th class="num">Getränke</th><th class="num">Gesamt</th><th class="num">Bezahlt</th><th class="num">Offen</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.p.name)}</td>${['fine','drinks','total','paid','open'].map(k=>`<td class="num">${eur(r[k])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>SUMME</td>${['fine','drinks','total','paid','open'].map(k=>`<td class="num">${eur(rows.reduce((s,r)=>s+r[k],0))}</td>`).join('')}</tr></tfoot></table></div><div class="report-footer">Bitte offene Beträge bei der Mannschaftskasse begleichen.<br>Bei Fragen zu einer Buchung bitte direkt melden.</div></article>`;
+ $('#reportMonth').onchange=e=>{month=e.target.value;reportView()};$('#printReport').onclick=()=>window.print();$('#downloadPdf').onclick=()=>Store.reportPdf(month);$('#openPdf').onclick=()=>Store.reportPdf(month,'open');
+}
+function settingsView(){
+ const imported=state.entries.filter(e=>e.source).length;
+ $('#content').innerHTML=pagehead('Verwaltung','Mannschaft, Strafenkatalog und Datensicherung.')+`<div class="grid"><section class="card"><div class="card-head"><div><h2>Strafen & Getränke</h2><div class="sub">Preisänderungen gelten nur für neue Buchungen.</div></div><button class="small" id="newCatalog">＋ Eintrag</button></div><div class="catalog-list"><table><thead><tr><th>Bezeichnung</th><th class="num">Preis</th><th></th></tr></thead><tbody>${state.catalog.map(c=>`<tr><td>${esc(c.name)}<div class="sub">${esc(c.unit)}${c.active?'':' · Inaktiv'}${c.note?' · '+esc(c.note):''}</div></td><td class="num">${eur(c.cents)}</td><td><button class="small editCatalog" data-id="${c.id}">Bearbeiten</button></td></tr>`).join('')||'<tr><td colspan="3" class="empty">Noch keine Einträge.</td></tr>'}</tbody></table></div></section><div><section class="card"><h2>Mannschaft & Saison</h2><p class="sub">Eine neue Saison ändert nur den angezeigten Zeitraum. Alte Daten bleiben erhalten.</p><form id="settingsForm">${field('Mannschaft',`<input name="team" required maxlength="100" value="${esc(state.meta.team)}" aria-label="Mannschaftsname">`)}${field('Beginn der aktuellen Saison',`<input type="month" name="season" required value="${state.meta.season}" aria-label="Saisonbeginn">`)}<button class="primary">Einstellungen speichern</button></form></section>
+ <section class="card" style="margin-top:20px"><h2>Sicherungen & Export</h2><p class="sub">Die Daten liegen nur in diesem Browser auf diesem Gerät. Wer den Browserverlauf samt Website-Daten löscht oder das Gerät wechselt, braucht eine Sicherungsdatei. Lade deshalb regelmäßig eine Sicherung herunter und bewahre sie zusätzlich woanders auf.</p><p class="sub">Letzte heruntergeladene Sicherung: <b>${state.lastExport?esc(state.lastExport.replace('T',', ').slice(0,17))+' Uhr':'noch keine'}</b></p><div class="actions"><button class="primary" id="downloadBackup">Sicherung herunterladen</button><button id="csvExport">CSV exportieren</button></div>
+ <details><summary>Sicherung oder PC-Daten übernehmen</summary><p class="sub">Eine Sicherung (.json) aus dieser App oder die Datei <b>mannschaftskasse.sqlite</b> der bisherigen PC-App. Ersetzt den aktuellen Datenstand, der vorher auf diesem Gerät gesichert wird.</p><input type="file" id="restoreFile" accept=".json,.sqlite,application/json" aria-label="Sicherungsdatei auswählen"><button class="danger" id="restoreButton" style="margin-top:12px">Datei übernehmen</button></details>
+ <details id="localBackups"><summary>Sicherungen auf diesem Gerät</summary><p class="sub">Vor jeder Änderung speichert die App automatisch den vorherigen Stand (die letzten 30). Diese liegen im selben Browser und ersetzen keine heruntergeladene Sicherung.</p><div id="backupList" class="sub">Wird geladen …</div></details></section>
+ ${imported?`<section class="card" style="margin-top:20px"><h2>Übernahme aus Excel</h2><p class="sub">${imported} Buchungen stammen aus der ursprünglichen Excel-Datei. „Bezahlt“-Haken für leere Monate wurden nicht als Zahlung importiert. Zusätzliche Kisten aus dem Katalog erscheinen als Hinweis; sie werden nicht als Geldbetrag berechnet.</p></section>`:''}</div><section class="card wide"><h2>Änderungsverlauf</h2><p class="sub">Die letzten 200 Änderungen und Stornierungen.</p><div class="tablewrap" style="max-height:260px"><table><thead><tr><th>Zeitpunkt</th><th>Aktion</th><th>Details</th></tr></thead><tbody>${state.audit.map(a=>`<tr><td>${esc(a.time.replace('T',' '))}</td><td>${esc(({charge:'Buchung',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',import:'Excel-Übernahme'})[a.action]||a.action)}</td><td style="word-break:break-word">${esc(a.details)}</td></tr>`).join('')}</tbody></table></div></section></div>`;
+ $('#newCatalog').onclick=()=>catalogDialog();$$('.editCatalog').forEach(b=>b.onclick=()=>catalogDialog(state.catalog.find(c=>c.id===+b.dataset.id)));
+ $('#settingsForm').onsubmit=async e=>{e.preventDefault();let f=new FormData(e.target);const b=e.target.querySelector('button');b.disabled=true;try{await post('settings',{team:f.get('team'),season:f.get('season')});season=f.get('season');await load();render();toast('Einstellungen gespeichert.')}catch(err){toast(err.message,true);b.disabled=false}};
+ $('#downloadBackup').onclick=downloadBackup;$('#csvExport').onclick=()=>Store.csv();$('#restoreButton').onclick=()=>importFile($('#restoreFile').files[0]);
+ $('#localBackups').ontoggle=async()=>{if(!$('#localBackups').open)return;const list=await Store.backups();$('#backupList').innerHTML=list.length?`<table><tbody>${list.map(b=>`<tr><td>${esc(b.time.replace('T',', '))}</td><td>${b.entries} Buchungen</td><td class="num"><button class="small restoreLocal" data-i="${b.index}">Wiederherstellen</button></td></tr>`).join('')}</tbody></table>`:'Noch keine automatischen Sicherungen.';
+  $$('.restoreLocal').forEach(btn=>btn.onclick=()=>{const b=list[+btn.dataset.i];dialog(`<h2>Stand wiederherstellen?</h2><p>Stand vom <b>${esc(b.time.replace('T',', '))}</b> mit ${b.entries} Buchungen.</p><p class="sub">Der aktuelle Stand wird vorher ebenfalls gesichert.</p>`,'Wiederherstellen',()=>({}));$('#modalForm').onsubmit=async e=>{e.preventDefault();try{await Store.restoreLocal(b.index);await load();season=state.meta.season;$('#dialog').close();render();toast('Stand wiederhergestellt.')}catch(err){$('#formError').textContent=err.message}}})};
+}
+async function downloadBackup(){try{await Store.exportBackup();await load();render();toast('Sicherung heruntergeladen.')}catch(err){toast(err.message,true)}}
+function backupDue(){if(state.empty)return false;if(!state.lastExport)return true;return Date.now()-new Date(state.lastExport).getTime()>30*864e5}
+function catalogDialog(c){dialog(`<h2>${c?'Katalogeintrag bearbeiten':'Neuer Katalogeintrag'}</h2>${field('Bezeichnung',`<input name="name" value="${esc(c?.name||'')}" required maxlength="180" aria-label="Bezeichnung">`)}<div class="formgrid">${field('Preis in Euro',`<input name="amount" value="${c?(c.cents/100).toFixed(2).replace('.',','):''}" inputmode="decimal" required aria-label="Preis">`)}${field('Berechnungsart',`<select name="unit" aria-label="Berechnungsart">${options(['fix','Anzahl','Getränke'],x=>x,x=>({'fix':'Strafe je Vorkommnis','Anzahl':'Strafe je Einheit / Gegentor','Getränke':'Getränk je Stück'})[x],c?.unit)}</select>`)}</div>${field('Kontext',`<select name="context" aria-label="Katalogkontext">${options(['Beides','Training','Spiel'],x=>x,x=>x,c?.context)}</select>`)}${field('Hinweis (optional)',`<input name="note" value="${esc(c?.note||'')}" maxlength="300" aria-label="Kataloghinweis">`)}${c?field('Status',`<select name="active" aria-label="Katalogstatus"><option value="1" ${c.active?'selected':''}>Aktiv</option><option value="0" ${!c.active?'selected':''}>Inaktiv</option></select>`):''}`,'Speichern',f=>({action:'catalog',data:{id:c?.id,name:f.get('name'),amount:f.get('amount'),unit:f.get('unit'),context:f.get('context'),note:f.get('note'),active:f.get('active')!=='0'}}))}
+$$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.view==='players')playerId=null;show(b.dataset.view)});$('#seasonSelect').onchange=e=>{season=e.target.value;render()};
+load().then(()=>{season=state.meta.season;month=today().slice(0,7);render()}).catch(e=>{$('#content').innerHTML='<div class="callout">'+esc(e.message)+'</div>'});
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});

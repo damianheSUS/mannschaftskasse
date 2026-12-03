@@ -1,3 +1,8 @@
-const CACHE='mkasse-v2-cache1';
-self.addEventListener('install',e=>{ e.waitUntil(caches.open(CACHE).then(c=> c.addAll(['./','index.html','styles.css','app.js','manifest.json','assets/logo_iceblue.png']))) });
-self.addEventListener('fetch',e=>{ e.respondWith(caches.match(e.request).then(r=> r || fetch(e.request))) });
+// Offline-Cache. Bei jeder Änderung an den Dateien VERSION erhöhen.
+const VERSION='mk-v1';
+const FILES=['./','index.html','style.css','app.js','store.js','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','icons/icon-512.png','vendor/jspdf.umd.min.js','vendor/jspdf.plugin.autotable.min.js','vendor/sql-wasm.js','vendor/sql-wasm.wasm'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;
+  // Netzwerk zuerst (damit Updates ankommen), sonst Cache.
+  e.respondWith(fetch(e.request).then(r=>{if(r.ok&&new URL(e.request.url).origin===location.origin){const c=r.clone();caches.open(VERSION).then(x=>x.put(e.request,c))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('./'))))});
