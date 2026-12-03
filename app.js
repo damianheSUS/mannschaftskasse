@@ -59,7 +59,7 @@ const CAT_HINTS=[[/gelb.?rot|rote? karte/i,'rectangle-vertical'],[/gelb|karte/i,
 const catIcon=c=>c?.icon||(CAT_HINTS.find(([r])=>r.test(c?.name||''))||[])[1]||(c?.unit==='Getränke'?'beer':'whistle');
 const fi=n=>`<i class="fi fi-${esc(n)}" aria-hidden="true"></i>`;
 const catByName=n=>state.catalog.find(c=>c.name===n);
-const logoSrc=()=>window.Theme?Theme.logoUrl():'icons/logo.png';
+const logoSrc=()=>typeof Theme!=='undefined'?Theme.logoUrl():'icons/logo.png';
 const icon=(n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||''}</svg>`;
 
 // ---------- Grundgerüst ----------
@@ -105,8 +105,18 @@ $('#dialog')?.addEventListener('click',e=>{if(e.target.id==='dialog')closeSheet(
 function welcomeView(){
  $('#content').innerHTML=`<div class="welcome"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h1>Willkommen bei deiner Mannschaftskasse</h1><p>Alles läuft direkt in diesem Browser. Deine Daten bleiben auf diesem Gerät, ohne Konto und ohne Cloud.</p>
  <div class="welcome-cards"><label class="choice" for="welcomeFile">${icon('upload')}<b>Daten übernehmen</b><span>Die Datei <i>mannschaftskasse.sqlite</i> aus der PC-App oder eine Sicherung (.json) auswählen.</span><input type="file" id="welcomeFile" accept=".sqlite,.json,application/json" hidden></label>
- <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison und Strafenkatalog unter „Verwaltung“ anlegen.</span></button></div></div>`;
- $('#welcomeNew').onclick=()=>show('settings');$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
+ <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison, Logo und Farben in wenigen Schritten einrichten.</span></button></div></div>`;
+ $('#welcomeNew').onclick=setupWizard;$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
+}
+function setupWizard(){
+ const d=new Date(),y=d.getMonth()+1>=7?d.getFullYear():d.getFullYear()-1;let logo=null;
+ dialog(`<h2>Neue Mannschaft einrichten</h2>${field('Name der Mannschaft',`<input name="team" required maxlength="100" placeholder="z. B. FC Musterstadt II" autocomplete="off">`)}${field('Beginn der Saison',`<input type="month" name="season" required value="${y}-07">`)}
+ <div class="field"><label>Logo (optional)</label><div class="logo-edit"><img class="clublogo" id="wizLogo" src="${logoSrc()}" alt=""><label class="btn">${icon('upload')}Logo auswählen<input type="file" id="wizLogoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label></div></div>
+ <div class="field"><label>Farbe</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
+ <label class="checkline"><input type="checkbox" name="starter" checked><span>Beispiel-Strafenkatalog anlegen (z. B. Zu spät, Gelbe Karte, Getränk). Lässt sich danach frei ändern.</span></label>`,
+ 'Los geht’s',f=>{(async()=>{const btn=$('#modalSubmit');btn.disabled=true;try{await Store.mutate('setup',{team:f.get('team'),season:f.get('season'),starter:!!f.get('starter')});await Theme.set({palette:f.get('palette')||Theme.get().palette,...(logo?{logo}:{})});await load();season=state.meta.season;closeSheet();view='players';render();toast('Mannschaft angelegt. Jetzt die Spieler hinzufügen.')}catch(err){$('#formError').textContent=err.message;btn.disabled=false}})();return null});
+ $$('#modalForm input[name=palette]').forEach(i=>i.onchange=()=>Theme.set({palette:i.value}));
+ $('#wizLogoFile').onchange=async e=>{try{logo=await Theme.readLogo(e.target.files[0]);$('#wizLogo').src=logo}catch(err){$('#formError').textContent=err.message}};
 }
 async function importFile(f){
  if(!f)return toast('Bitte zuerst eine Datei auswählen.',true);
@@ -157,10 +167,11 @@ function entryRow(e,{account=false}={}){
 function bindEntries(){$$('[data-entry]').forEach(b=>b.onclick=()=>entrySheet(state.entries.find(e=>e.id===+b.dataset.entry)))}
 function entrySheet(e){
  const rows=[['Art',e.cancelled?'Storniert':kindLabel(e.kind)],['Datum',dateLabel(e.date)],e.player?['Spieler',name(e.player)]:null,['Buchung',labelOf(e)],e.kind==='charge'?['Anzahl',e.quantity]:null,['Betrag',eur(e.cents)],e.kind==='charge'&&!e.cancelled?['Davon bezahlt',eur(paid(e.id))]:null,e.note?['Notiz',e.note]:null,['Nr.','#'+e.id+(e.source?' · aus Excel übernommen':'')]].filter(Boolean);
- $('#dialogContent').innerHTML=`<div class="sheet-grip"></div><h2>${esc(labelOf(e))}</h2><dl class="details">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="sheet-actions">${e.cancelled?'<button class="btn ghost" id="closeDialog">Schließen</button>':`<button class="btn ghost danger" id="sheetCancel">Stornieren</button><button class="btn primary" id="sheetEdit">${icon('edit')}Bearbeiten</button>`}</div>`;
- if(e.cancelled)$('#closeDialog').onclick=closeSheet;else{$('#sheetEdit').onclick=()=>editDialog(e);$('#sheetCancel').onclick=()=>cancelDialog(e)}
+ $('#dialogContent').innerHTML=`<div class="sheet-grip"></div><h2>${esc(labelOf(e))}</h2><dl class="details">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="sheet-actions">${e.cancelled?'<button class="btn ghost" id="closeDialog">Schließen</button>':`<button class="btn ghost danger" id="sheetCancel">Stornieren</button><button class="btn primary" id="sheetEdit">${icon('edit')}Bearbeiten</button>`}</div><button class="textbtn danger-text" id="sheetDelete">Endgültig löschen</button>`;
+ if(e.cancelled)$('#closeDialog').onclick=closeSheet;else{$('#sheetEdit').onclick=()=>editDialog(e);$('#sheetCancel').onclick=()=>cancelDialog(e)}$('#sheetDelete').onclick=()=>deleteDialog(e);
  if(!$('#dialog').open)$('#dialog').showModal();
 }
+function deleteDialog(e){dialog(`<h2>Buchung endgültig löschen?</h2><div class="summary-box"><b>${esc(labelOf(e))}</b><span>${eur(e.cents)} · ${dateLabel(e.date)}${e.player?' · '+esc(name(e.player)):''}</span></div><p class="muted">Der Eintrag verschwindet komplett, auch aus Berichten und dem Verlauf der Buchungen. ${e.kind==='payment'?'Die damit bezahlten Beträge sind danach wieder offen. ':''}Wenn du nachvollziehbar bleiben willst, nimm lieber „Stornieren“. Eine automatische Sicherung des vorherigen Stands wird angelegt.</p>`,'Endgültig löschen',()=>({action:'delete',data:{id:e.id}}),{danger:true})}
 function cancelDialog(e){dialog(`<h2>Buchung stornieren</h2><div class="summary-box"><b>${esc(e.label)}</b><span>${eur(e.cents)} · ${dateLabel(e.date)}</span></div><p class="muted">Der Eintrag bleibt sichtbar, wird aber nicht mehr berechnet. Eine stornierte Zahlung öffnet die zugehörigen Beträge wieder.</p>${field('Grund','<input name="reason" required maxlength="300" placeholder="z. B. doppelt erfasst">')}`,'Stornieren',f=>({action:'cancel',data:{id:e.id,reason:f.get('reason')}}),{danger:true})}
 function editDialog(e){
  const cats=state.catalog.filter(c=>c.active);let body=field('Datum',`<input type="date" name="date" value="${e.date}" required>`);
@@ -391,7 +402,7 @@ function settingsView(){
  <section class="panel"><div class="panel-head"><h2>Strafen & Getränke</h2><button class="btn small" id="newCatalog">${icon('plus')}Eintrag</button></div><p class="muted small">Preisänderungen gelten nur für neue Buchungen.</p><div class="list">${state.catalog.map(catRow).join('')||empty('Noch keine Einträge.')}</div></section>
  ${imported?`<section class="panel"><div class="panel-head"><h2>Übernahme aus Excel</h2></div><p class="muted small">${imported} Buchungen stammen aus der ursprünglichen Excel-Datei. „Bezahlt“-Haken für leere Monate wurden nicht als Zahlung übernommen. Zusätzliche Kisten aus dem Katalog sind nur Hinweise und werden nicht berechnet.</p></section>`:''}
  <p class="muted small credits">Symbole im Strafenkatalog: <a href="https://www.flaticon.com/uicons" target="_blank" rel="noopener">Uicons von Flaticon</a>. Bibliotheken: jsPDF, jsPDF-AutoTable, sql.js.</p>
- <section class="panel"><details><summary>Änderungsverlauf (letzte 200)</summary><div class="audit">${state.audit.map(a=>`<div><small>${esc(a.time.replace('T',' '))} · ${esc(({charge:'Buchung',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',player_delete:'Spieler gelöscht',widget:'fussball.de-Widget',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',import:'Excel-Übernahme'})[a.action]||a.action)}</small><code>${esc(a.details)}</code></div>`).join('')||empty('Noch keine Änderungen.')}</div></details></section>
+ <section class="panel"><details><summary>Änderungsverlauf (letzte 200)</summary><div class="audit">${state.audit.map(a=>`<div><small>${esc(a.time.replace('T',' '))} · ${esc(({charge:'Buchung',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',player_delete:'Spieler gelöscht',delete:'Buchung gelöscht',setup:'Einrichtung',widget:'fussball.de-Widget',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',import:'Excel-Übernahme'})[a.action]||a.action)}</small><code>${esc(a.details)}</code></div>`).join('')||empty('Noch keine Änderungen.')}</div></details></section>
  </div></div>`;
  bindBack('more');
  $('#newCatalog').onclick=()=>catalogDialog();$$('.editCatalog').forEach(b=>b.onclick=()=>catalogDialog(state.catalog.find(c=>c.id===+b.dataset.id)));
@@ -426,6 +437,11 @@ async function unlock(){
  await new Promise(res=>{$('#lockForm').onsubmit=async e=>{e.preventDefault();if(await Store.checkPin($('#lockPin').value)){box.remove();document.body.classList.remove('locked');res()}else{$('#lockError').textContent='Falsche PIN';$('#lockPin').value='';$('#lockPin').focus()}}});
 }
 let hiddenAt=0;document.addEventListener('visibilitychange',async()=>{if(document.hidden){hiddenAt=Date.now();return}if(hiddenAt&&Date.now()-hiddenAt>5*60e3&&!$('#lockscreen')){closeSheet();await unlock()}});
+// Einmalige Umstellung auf die neutrale App: Wer schon Daten hat und kein eigenes Logo,
+// behält das bisherige Standardlogo als eigenes Logo.
+async function migrateLogo(){try{if(typeof Theme==='undefined')return;const p=await Store.getPrefs();if(p.neutral)return;
+ if(!state.empty&&!p.logo){const r=await fetch('icons/legacy-logo.png');if(!r.ok)return;const b=await r.blob();const url=await new Promise((ok,bad)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=bad;fr.readAsDataURL(b)});await Theme.set({logo:url});render()}
+ await Store.setPrefs({neutral:1})}catch{}}
 // Startschutz: zeigt bei Problemen eine Meldung mit Reparatur-Knopf statt einer leeren Seite.
 let booted=false;
 function bootError(msg){if(booted)return;const c=$('#content');if(!c)return;document.body.classList.remove('locked');$('#lockscreen')?.remove();
@@ -435,5 +451,5 @@ window.addEventListener('error',e=>bootError(e.message));
 window.addEventListener('unhandledrejection',e=>bootError(e.reason?.message||String(e.reason)));
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(r,ms))]);
 try{shell()}catch(e){bootError(e.message)}
-withTimeout(window.Theme?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=today().slice(0,7);render();booted=true}).catch(e=>bootError(e.message));
+withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=today().slice(0,7);render();booted=true;migrateLogo()}).catch(e=>bootError(e.message));
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
