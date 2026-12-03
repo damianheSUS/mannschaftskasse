@@ -56,7 +56,7 @@ const icon=(n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden=
 const NAV=[['overview','home','Übersicht'],['players','users','Spieler'],['charge','plus','Erfassen'],['cash','wallet','Kasse'],['more','more','Mehr']];
 const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['report','file','Monatsbericht'],['settings','settings','Verwaltung']];
 function shell(){
- $('#side').innerHTML=`<div class="brand"><span class="logo">MK</span><div><b>Mannschaftskasse</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span>Daten nur auf diesem Gerät</span></div>`;
+ $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${Theme.logoUrl()}" alt=""><div><b>Mannschaftskasse</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span>Daten nur auf diesem Gerät</span></div>`;
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
  $$('[data-view]').forEach(b=>b.onclick=()=>{if(b.dataset.view==='players')playerId=null;show(b.dataset.view)});
  $('#seasonSelect').onchange=e=>{season=e.target.value;render()};
@@ -93,7 +93,7 @@ $('#dialog')?.addEventListener('click',e=>{if(e.target.id==='dialog')closeSheet(
 
 // ---------- Willkommen / Import ----------
 function welcomeView(){
- $('#content').innerHTML=`<div class="welcome"><span class="logo big">MK</span><h1>Willkommen bei deiner Mannschaftskasse</h1><p>Alles läuft direkt in diesem Browser. Deine Daten bleiben auf diesem Gerät, ohne Konto und ohne Cloud.</p>
+ $('#content').innerHTML=`<div class="welcome"><img class="clublogo big" src="${Theme.logoUrl()}" alt="Vereinslogo"><h1>Willkommen bei deiner Mannschaftskasse</h1><p>Alles läuft direkt in diesem Browser. Deine Daten bleiben auf diesem Gerät, ohne Konto und ohne Cloud.</p>
  <div class="welcome-cards"><label class="choice" for="welcomeFile">${icon('upload')}<b>Daten übernehmen</b><span>Die Datei <i>mannschaftskasse.sqlite</i> aus der PC-App oder eine Sicherung (.json) auswählen.</span><input type="file" id="welcomeFile" accept=".sqlite,.json,application/json" hidden></label>
  <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison und Strafenkatalog unter „Verwaltung“ anlegen.</span></button></div></div>`;
  $('#welcomeNew').onclick=()=>show('settings');$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
@@ -103,7 +103,7 @@ async function importFile(f){
  let d;try{d=await Store.readBackupFile(f)}catch(err){return toast(err.message,true)}
  const s=Store.summarize(d);
  dialog(`<h2>Daten übernehmen?</h2><div class="summary-box"><b>${esc(s.team)}</b><span>${s.players} Spieler · ${s.catalog} Katalogeinträge · ${s.entries} Buchungen</span></div>${state.empty?'':'<p class="muted">Der aktuelle Datenstand auf diesem Gerät wird ersetzt. Er bleibt vorher unter „Verwaltung › Automatische Sicherungen“ erhalten.</p>'}`,'Übernehmen',()=>({}));
- $('#modalForm').onsubmit=async e=>{e.preventDefault();const btn=$('#modalSubmit');btn.disabled=true;try{await Store.restore(d);await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();toast('Daten übernommen')}catch(err){$('#formError').textContent=err.message;btn.disabled=false}};
+ $('#modalForm').onsubmit=async e=>{e.preventDefault();const btn=$('#modalSubmit');btn.disabled=true;try{await Store.restore(d);await Theme.init();await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();toast('Daten übernommen')}catch(err){$('#formError').textContent=err.message;btn.disabled=false}};
 }
 
 // ---------- Übersicht ----------
@@ -253,9 +253,9 @@ function reportView(){
  `<div class="toolbar"><select id="reportMonth" aria-label="Berichtsmonat">${options(months(),x=>x,x=>monthLabel(x),month)}</select></div>
  <div class="duo"><button class="btn primary" id="downloadPdf">${icon('download')}PDF laden</button><button class="btn" id="openPdf">${icon('printer')}Drucken</button></div>
  <div class="kpis"><div><span>Gesamt</span><b>${eur(tot('total'))}</b></div><div><span>Bezahlt</span><b>${eur(tot('paid'))}</b></div><div><span>Offen</span><b>${eur(tot('open'))}</b></div></div>
- <article class="report-sheet"><div class="report-top"><div><small>${esc(state.meta.team)}</small><h2>${monthLabel(month)}</h2></div><span class="logo">MK</span></div><p class="muted small">Zahlungsstand ${dateLabel(today())}. „Offen“ bezieht sich nur auf diesen Monat.</p>
+ <article class="report-sheet"><div class="report-top"><div><small>${esc(state.meta.team)}</small><h2>${monthLabel(month)}</h2></div><img class="clublogo" src="${Theme.logoUrl()}" alt=""></div><p class="muted small">Zahlungsstand ${dateLabel(today())}. „Offen“ bezieht sich nur auf diesen Monat.</p>
  <div class="tablewrap"><table><thead><tr><th>Spieler</th><th class="num">Strafen</th><th class="num">Getränke</th><th class="num">Gesamt</th><th class="num">Bezahlt</th><th class="num">Offen</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.p.name)}</td>${['fine','drinks','total','paid','open'].map(k=>`<td class="num">${eur(r[k])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Summe</td>${['fine','drinks','total','paid','open'].map(k=>`<td class="num">${eur(tot(k))}</td>`).join('')}</tr></tfoot></table></div></article>`;
- bindBack('more');$('#reportMonth').onchange=e=>{month=e.target.value;reportView()};$('#downloadPdf').onclick=()=>Store.reportPdf(month);$('#openPdf').onclick=()=>Store.reportPdf(month,'open');
+ bindBack('more');$('#reportMonth').onchange=e=>{month=e.target.value;reportView()};const pdf=async m=>{try{Store.reportPdf(month,m,{...Theme.pdfColors(),logo:await Theme.pdfLogo()})}catch(err){toast(err.message,true)}};$('#downloadPdf').onclick=()=>pdf('download');$('#openPdf').onclick=()=>pdf('open');
 }
 
 // ---------- Verwaltung ----------
@@ -265,6 +265,11 @@ function settingsView(){
  $('#content').innerHTML=head('Verwaltung','Mannschaft, Katalog, PIN und Sicherungen.','','back')+
  `<div class="cols"><div>
  <section class="panel"><div class="panel-head"><h2>Mannschaft & Saison</h2></div><form id="settingsForm">${field('Mannschaft',`<input name="team" required maxlength="100" value="${esc(state.meta.team)}">`)}${field('Beginn der aktuellen Saison',`<input type="month" name="season" required value="${state.meta.season}">`)}<p class="muted small">Eine neue Saison ändert nur den angezeigten Zeitraum. Alte Buchungen bleiben erhalten, der Kassenbestand läuft weiter.</p><button class="btn primary">Speichern</button></form></section>
+ <section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
+  <div class="field"><label>Farbpalette</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
+  ${field('Hell oder dunkel','<div class="segmented">'+[['system','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([k,l])=>`<label><input type="radio" name="mode" value="${k}" ${Theme.get().mode===k?'checked':''}><span>${l}</span></label>`).join('')+'</div>')}
+  <div class="field"><label>Logo</label><div class="logo-edit"><img class="clublogo" src="${Theme.logoUrl()}" alt="Aktuelles Logo"><div class="muted small">Erscheint in der Kopfzeile, auf dem Sperrbildschirm und im PDF-Bericht. Das Symbol auf dem Startbildschirm bleibt das Vereinslogo.</div></div>
+  <div class="btnrow"><label class="btn">${icon('upload')}Eigenes Logo hochladen<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>${Theme.get().logo?'<button class="btn ghost" id="logoReset">Standardlogo</button>':''}</div></div></section>
  <section class="panel"><div class="panel-head"><h2>${icon('lock')}PIN-Sperre</h2></div><p class="muted" id="pinState">…</p><div class="btnrow" id="pinActions"></div></section>
  <section class="panel"><div class="panel-head"><h2>${icon('shield')}Sicherungen</h2></div><p class="muted">Die Daten liegen nur in diesem Browser. Wenn Website-Daten gelöscht werden oder du das Gerät wechselst, brauchst du eine Sicherungsdatei.</p>
   <div class="summary-box"><span>Letzte heruntergeladene Sicherung</span><b>${state.lastExport?esc(state.lastExport.replace('T',', ').slice(0,17))+' Uhr':'noch keine'}</b></div>
@@ -279,7 +284,11 @@ function settingsView(){
  bindBack('more');
  $('#newCatalog').onclick=()=>catalogDialog();$$('.editCatalog').forEach(b=>b.onclick=()=>catalogDialog(state.catalog.find(c=>c.id===+b.dataset.id)));
  $('#settingsForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await post('settings',{team:f.get('team'),season:f.get('season')});season=f.get('season');await load();render();toast('Einstellungen gespeichert')}catch(err){toast(err.message,true);b.disabled=false}};
- $('#downloadBackup').onclick=downloadBackup;pinSettings();$('#csvExport').onclick=()=>Store.csv();$('#restoreFile').onchange=e=>importFile(e.target.files[0]);
+ $('#downloadBackup').onclick=downloadBackup;pinSettings();
+ $$('input[name=palette]').forEach(i=>i.onchange=async()=>{await Theme.set({palette:i.value});toast('Farbpalette „'+Theme.PALETTES.find(p=>p.key===i.value).name+'“ aktiv')});
+ $$('input[name=mode]').forEach(i=>i.onchange=()=>Theme.set({mode:i.value}));
+ $('#logoFile').onchange=async e=>{try{const d=await Theme.readLogo(e.target.files[0]);await Theme.set({logo:d});settingsView();toast('Logo übernommen')}catch(err){toast(err.message,true)}};
+ if($('#logoReset'))$('#logoReset').onclick=async()=>{await Theme.set({logo:null});settingsView();toast('Standardlogo wiederhergestellt')};$('#csvExport').onclick=()=>Store.csv();$('#restoreFile').onchange=e=>importFile(e.target.files[0]);
  $('#localBackups').ontoggle=async()=>{if(!$('#localBackups').open)return;const list=await Store.backups();
   $('#backupList').innerHTML=list.length?list.map(b=>`<button class="row restoreLocal" data-i="${b.index}"><span class="row-main"><b>${esc(b.time.replace('T',', '))}</b><small>${b.entries} Buchungen</small></span><span class="textbtn">Wiederherstellen</span></button>`).join(''):empty('Noch keine automatischen Sicherungen.');
   $$('.restoreLocal').forEach(btn=>btn.onclick=()=>{const b=list[+btn.dataset.i];dialog(`<h2>Stand wiederherstellen?</h2><div class="summary-box"><b>${esc(b.time.replace('T',', '))}</b><span>${b.entries} Buchungen</span></div><p class="muted">Der aktuelle Stand wird vorher ebenfalls gesichert.</p>`,'Wiederherstellen',()=>({}));$('#modalForm').onsubmit=async e=>{e.preventDefault();try{await Store.restoreLocal(b.index);await load();season=state.meta.season;closeSheet();render();toast('Stand wiederhergestellt')}catch(err){$('#formError').textContent=err.message}}})};
@@ -300,11 +309,11 @@ function backupDue(){if(state.empty)return false;if(!state.lastExport)return tru
 async function unlock(){
  if(!(await Store.hasLock()))return;
  document.body.classList.add('locked');const box=document.createElement('div');box.id='lockscreen';
- box.innerHTML=`<form id="lockForm"><span class="logo big">MK</span><h2>Mannschaftskasse</h2><p class="muted">Bitte PIN eingeben</p><input id="lockPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" aria-label="PIN"><div id="lockError" class="error-text" role="alert"></div><button class="btn primary">Entsperren</button></form>`;
+ box.innerHTML=`<form id="lockForm"><img class="clublogo big" src="${Theme.logoUrl()}" alt="Vereinslogo"><h2>Mannschaftskasse</h2><p class="muted">Bitte PIN eingeben</p><input id="lockPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" aria-label="PIN"><div id="lockError" class="error-text" role="alert"></div><button class="btn primary">Entsperren</button></form>`;
  document.body.append(box);$('#lockPin').focus();
  await new Promise(res=>{$('#lockForm').onsubmit=async e=>{e.preventDefault();if(await Store.checkPin($('#lockPin').value)){box.remove();document.body.classList.remove('locked');res()}else{$('#lockError').textContent='Falsche PIN';$('#lockPin').value='';$('#lockPin').focus()}}});
 }
 let hiddenAt=0;document.addEventListener('visibilitychange',async()=>{if(document.hidden){hiddenAt=Date.now();return}if(hiddenAt&&Date.now()-hiddenAt>5*60e3&&!$('#lockscreen')){closeSheet();await unlock()}});
 shell();
-unlock().then(load).then(()=>{season=state.meta.season;month=today().slice(0,7);render()}).catch(e=>{$('#content').innerHTML=notice(esc(e.message),'warn')});
+Theme.init().then(unlock).then(load).then(()=>{season=state.meta.season;month=today().slice(0,7);render()}).catch(e=>{$('#content').innerHTML=notice(esc(e.message),'warn')});
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
