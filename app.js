@@ -28,6 +28,8 @@ const kindLabel=k=>({charge:'Belastung',payment:'Zahlung',income:'Einnahme',expe
 // ---------- Icons ----------
 const ICONS={
  home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>',
+ send:'<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4 18-7z"/>',
+ football:'<circle cx="12" cy="12" r="9"/><path d="m12 7.5 4 2.9-1.5 4.7h-5L8 10.4z"/><path d="M12 3v4.5M16 10.4l4.3-1.4M14.5 15.1l2.6 3.7M9.5 15.1l-2.6 3.7M8 10.4 3.7 9"/>',
  kit:'<path d="M8 3 3.5 5.5 2 10l3.2 1.3L6 10v11h12V10l.8 1.3L22 10l-1.5-4.5L16 3c-.6 1.5-2.1 2.5-4 2.5S8.6 4.5 8 3z"/>',
  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',
@@ -62,7 +64,7 @@ const icon=(n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden=
 
 // ---------- Grundgerüst ----------
 const NAV=[['overview','home','Übersicht'],['players','users','Spieler'],['charge','plus','Erfassen'],['cash','wallet','Kasse'],['more','more','Mehr']];
-const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['report','file','Monatsbericht'],['kit','kit','Kader & Größen'],['settings','settings','Verwaltung']];
+const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['report','file','Monatsbericht'],['kit','kit','Kader & Größen'],['games','football','Spiele & Tabelle'],['settings','settings','Verwaltung']];
 function shell(){
  $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${logoSrc()}" alt=""><div><b>Mannschaftskasse</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span>Daten nur auf diesem Gerät</span></div>`;
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
@@ -74,7 +76,7 @@ async function load(){state=await Store.load()}
 async function post(action,data){return Store.mutate(action,data)}
 async function save(action,data,button){if(button)button.disabled=true;try{await post(action,data);await load();closeSheet();render();toast('Gespeichert')}catch(e){const err=$('#formError');if(err)err.textContent=e.message;else toast(e.message,true)}finally{if(button)button.disabled=false}}
 function show(v){view=v;render();window.scrollTo(0,0)}
-const parentOf=v=>['recent','report','kit','settings'].includes(v)?'more':v;
+const parentOf=v=>['recent','report','kit','games','settings'].includes(v)?'more':v;
 function render(){
  $('#topTeam').textContent=state.meta.team;$('#sideTeam').textContent=state.meta.team;
  const seasons=new Set([state.meta.season,season]);const start=state.meta.season.slice(5);state.entries.forEach(e=>{let y=+e.date.slice(0,4);if(e.date.slice(5,7)<start)y--;seasons.add(y+'-'+start)});
@@ -83,7 +85,7 @@ function render(){
  $$('#tabbar [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===parentOf(view)));
  document.body.dataset.view=view;
  if(state.empty&&view==='overview')return welcomeView();
- ({overview,charge:chargeView,recent:recentView,players:playersView,cash:cashView,report:reportView,kit:kitView,settings:settingsView,more:moreView}[view])();
+ ({overview,charge:chargeView,recent:recentView,players:playersView,cash:cashView,report:reportView,games:gamesView,kit:kitView,settings:settingsView,more:moreView}[view])();
 }
 const head=(title,sub='',action='',back='')=>`<div class="pagehead">${back?`<button class="iconbtn back" id="backBtn" aria-label="Zurück">${icon('back')}</button>`:''}<div class="ph-text"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action?`<div class="ph-actions">${action}</div>`:''}</div>`;
 const empty=(text)=>`<div class="empty">${text}</div>`;
@@ -115,6 +117,15 @@ async function importFile(f){
 }
 
 // ---------- Übersicht ----------
+function upcomingBirthdays(days=30){
+ const t=new Date(today()+'T12:00:00');
+ return state.players.filter(p=>p.active&&p.birthday).map(p=>{const b=new Date(p.birthday+'T12:00:00');let n=new Date(t.getFullYear(),b.getMonth(),b.getDate(),12);if(n<t)n=new Date(t.getFullYear()+1,b.getMonth(),b.getDate(),12);return {p,date:n,inDays:Math.round((n-t)/864e5),turns:n.getFullYear()-b.getFullYear()}}).filter(x=>x.inDays<=days).sort((a,b)=>a.inDays-b.inDays);
+}
+function birthdayPanel(){
+ const list=upcomingBirthdays();if(!list.length)return '';
+ const when=x=>x.inDays===0?'Heute 🎉':x.inDays===1?'Morgen':`in ${x.inDays} Tagen`;
+ return `<section class="panel"><div class="panel-head"><h2>Nächste Geburtstage</h2><span class="muted small">30 Tage</span></div><div class="list">${list.slice(0,6).map(x=>`<button class="row account" data-id="${x.p.id}"><span class="badge-ico bday">${fi('cake-birthday')}</span><span class="row-main"><b>${esc(x.p.name)}</b><small>${x.date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'})} · wird ${x.turns}</small></span><span class="amount ${x.inDays===0?'warn':''}">${when(x)}</span></button>`).join('')}</div></section>`;
+}
 function overview(){
  const es=charges(),remaining=openAmount(es),payments=activeEntries().filter(e=>e.kind==='payment'&&inSeason(e));
  const cash=activeEntries().filter(e=>['opening','income','expense','payment'].includes(e.kind));const balance=cash.reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0),hasOpening=cash.some(e=>e.kind==='opening');
@@ -125,7 +136,7 @@ function overview(){
   <div class="hero-stats"><div><span>Eingezahlt</span><b>${eur(sum(payments))}</b></div><div><span>${hasOpening?'Kassenbestand':'Geldbewegungen'}</span><b>${eur(balance)}</b></div></div></section>`+
  (backupDue()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
  (!hasOpening?notice('Für den echten Kassenbestand fehlt noch der Anfangsbestand. <button class="textbtn" id="setOpening">Anfangsbestand eintragen</button>'):'')+
- `<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer hat noch offen?</h2><button class="textbtn" id="allPlayers">Alle</button></div>
+ birthdayPanel()+`<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer hat noch offen?</h2><button class="textbtn" id="allPlayers">Alle</button></div>
   <div class="list">${debtors.slice(0,8).map(p=>`<button class="row account" data-id="${p.id}">${avatar(p.name)}<span class="row-main"><b>${esc(p.name)}</b></span><span class="amount warn">${eur(p.open)}</span>${icon('chevron','chev')}</button>`).join('')||empty('Alles ausgeglichen. Niemand hat etwas offen.')}</div></section>
  <section class="panel"><div class="panel-head"><h2>Zuletzt erfasst</h2><button class="textbtn" id="goRecent">Alle</button></div><div class="list">${recent.map(entryRow).join('')||empty('Noch keine Buchungen.')}</div></section></div>
  <button class="report-link" id="goReport">${icon('file')}<span><b>Monatsbericht für die Kabine</b><small>A4-Übersicht als PDF zum Ausdrucken</small></span>${icon('chevron','chev')}</button>`;
@@ -221,9 +232,20 @@ function playerView(p){
  const es=charges(p.id),entries=state.entries.filter(e=>e.player===p.id&&inSeason(e)),open=openAmount(es);
  $('#content').innerHTML=head(esc(p.name),p.active?'Spielerkonto · ausgewählte Saison':'Inaktiv · Buchungen bleiben erhalten',`<button class="iconbtn" id="editPlayer" aria-label="Spieler bearbeiten">${icon('edit')}</button>`,'back')+
  profileChips(p)+`<section class="hero small"><div class="hero-label">Noch offen</div><div class="hero-value">${eur(open)}</div><div class="hero-stats"><div><span>Strafen</span><b>${eur(sum(es.filter(e=>e.category==='Strafen')))}</b></div><div><span>Getränke</span><b>${eur(sum(es.filter(e=>e.category==='Getränke')))}</b></div></div>
-  <button class="btn light" id="pay">${icon('wallet')}Zahlung erfassen</button></section>
+  <div class="duo"><button class="btn light" id="pay">${icon('wallet')}Zahlung erfassen</button>${open>0?`<button class="btn light" id="remind">${icon('send')}Erinnern</button>`:''}</div></section>
  <section class="panel"><div class="panel-head"><h2>Buchungen</h2><span class="muted small">Tippen zum Bearbeiten</span></div><div class="list">${entries.map(e=>entryRow(e,{account:true})).join('')||empty('Keine Buchungen in dieser Saison.')}</div></section>`;
- $('#backBtn').onclick=()=>{playerId=null;render()};$('#editPlayer').onclick=()=>playerDialog(p);if($('#addProfile'))$('#addProfile').onclick=()=>playerDialog(p);$('#pay').onclick=()=>paymentDialog(p);bindEntries();
+ $('#backBtn').onclick=()=>{playerId=null;render()};$('#editPlayer').onclick=()=>playerDialog(p);if($('#addProfile'))$('#addProfile').onclick=()=>playerDialog(p);$('#pay').onclick=()=>paymentDialog(p);if($('#remind'))$('#remind').onclick=()=>remindDialog(p,es);bindEntries();
+}
+function reminderText(p,es){
+ const open=openAmount(es),ms=[...new Set(es.filter(e=>e.cents-paid(e.id)>0).map(e=>e.date.slice(0,7)))].sort().map(monthLabel);
+ const first=p.name.split(' ')[0],pp=state.meta.paypal;
+ const ppLink=pp?(/paypal\.me\//i.test(pp)?pp.replace(/\/+$/,'')+'/'+(open/100).toFixed(2)+'EUR':pp):'';
+ return `Hi ${first}, kurze Erinnerung von der Mannschaftskasse ${state.meta.team}: Bei dir sind noch ${eur(open)} offen${ms.length?` (${ms.join(', ')})`:''}.`+(ppLink?`\n\nDu kannst bequem per PayPal zahlen: ${ppLink}`:'\n\nBitte beim nächsten Training bezahlen.')+`\n\nDanke! 🙌`;
+}
+function remindDialog(p,es){
+ const text=reminderText(p,es);
+ dialog(`<h2>Zahlungserinnerung</h2><p class="muted small">Prüfe den Text und passe ihn bei Bedarf an. „WhatsApp öffnen“ startet WhatsApp, dort wählst du ${esc(p.name.split(' ')[0])} als Kontakt aus.</p>${field('Nachricht',`<textarea name="msg" rows="8">${esc(text)}</textarea>`)}${state.meta.paypal?'':`<p class="muted small">Tipp: Unter „Mehr“ → „Verwaltung“ kannst du einen PayPal-Link hinterlegen, der dann automatisch mit Betrag eingefügt wird.</p>`}<button type="button" class="btn ghost" id="copyMsg" style="width:100%">Text kopieren</button>`,'WhatsApp öffnen',f=>{window.open('https://wa.me/?text='+encodeURIComponent(f.get('msg')),'_blank');closeSheet();return null});
+ $('#copyMsg').onclick=async()=>{try{await navigator.clipboard.writeText($('#modalForm').msg.value);toast('Text kopiert')}catch{toast('Kopieren nicht möglich',true)}};
 }
 function profileChips(p){
  const bd=p.birthday?`${new Date(p.birthday+'T12:00:00').toLocaleDateString('de-DE',{day:'numeric',month:'long'})} · ${age(p.birthday)} Jahre`:'';
@@ -268,7 +290,7 @@ function cashDialog(kind){dialog(`<h2>${kindLabel(kind)}</h2>${kind==='opening'?
 // ---------- Mehr ----------
 function moreView(){
  const item=(k,i,t,s)=>`<button class="row nav-row" data-go="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${s}</small></span>${icon('chevron','chev')}</button>`;
- $('#content').innerHTML=head('Mehr')+`<section class="panel"><div class="list">${item('recent','clock','Letzte Einträge','Bearbeiten und stornieren')}${item('report','file','Monatsbericht','PDF für die Kabine')}${item('kit','kit','Kader & Größen','Nummern und Größen für Bestellungen')}${item('settings','settings','Verwaltung','Katalog, Saison, PIN, Sicherungen')}</div></section>
+ $('#content').innerHTML=head('Mehr')+`<section class="panel"><div class="list">${item('recent','clock','Letzte Einträge','Bearbeiten und stornieren')}${item('report','file','Monatsbericht','PDF für die Kabine')}${item('kit','kit','Kader & Größen','Nummern und Größen für Bestellungen')}${item('games','football','Spiele & Tabelle','Von fussball.de')}${item('settings','settings','Verwaltung','Katalog, Saison, PIN, Sicherungen')}</div></section>
  <div class="notice">${icon('shield')}<div>Alle Daten liegen nur in diesem Browser auf diesem Gerät. Lade regelmäßig unter „Verwaltung“ eine Sicherung herunter.</div></div>`;
  $$('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
 }
@@ -304,13 +326,56 @@ function kitView(){
  const pdf=async m=>{try{Store.kitPdf(m,{...Theme.pdfColors(),logo:await Theme.pdfLogo()},kitAll)}catch(err){toast(err.message,true)}};$('#kitPdf').onclick=()=>pdf('download');$('#kitOpen').onclick=()=>pdf('open');
 }
 
+// ---------- Spiele & Tabelle (fussball.de-Widget) ----------
+// Nur Inhalte von fussball.de werden übernommen: Skripte müssen von fussball.de kommen,
+// eingebettete Skripte dürfen nur die bekannten fussball.de-Widget-Befehle enthalten.
+const FB_HOST=/^(https?:)?\/\/([a-z0-9-]+\.)*fussball\.de\//i;
+const FB_INLINE=/^\s*(var\s+[A-Za-z_]\w*\s*=\s*new\s+fussballdeAPI\(\s*\)|[A-Za-z_]\w*\.(setze|zeige)[A-Za-z]+\(\s*('[\w.-]*'|"[\w.-]*")?\s*\))\s*;?\s*$/;
+function widgetParts(code){
+ const doc=new DOMParser().parseFromString(`<!doctype html><html><head></head><body>${code}</body></html>`,'text/html'),out=[];
+ const walk=n=>{for(const el of [...n.children]){const tag=el.tagName.toLowerCase();
+  if(tag==='script'){const src=el.getAttribute('src');
+   if(src){if(!FB_HOST.test(src))throw Error('Der Code enthält ein Skript, das nicht von fussball.de kommt.');out.push({script:src.replace(/^(https?:)?\/\//i,'https://')})}
+   else{const lines=el.textContent.split(/;|\n/).map(x=>x.trim()).filter(Boolean);if(!lines.every(l=>FB_INLINE.test(l)))throw Error('Der Code enthält Befehle, die nicht zum fussball.de-Widget gehören.');out.push({inline:el.textContent})}}
+  else if(['div','span','p','iframe'].includes(tag)||tag.startsWith('fussballde')){
+   if(tag==='iframe'&&!FB_HOST.test(el.getAttribute('src')||''))throw Error('Der Code bindet eine fremde Seite ein.');
+   const c=document.createElement(tag);for(const a of el.attributes)if(!/^on/i.test(a.name)&&!(/^(href|src)$/i.test(a.name)&&/^\s*javascript:/i.test(a.value)))c.setAttribute(a.name,a.value);c.innerHTML='';out.push({el:c});if(el.children.length&&tag!=='iframe')walk(el)}
+  else if(['link','meta','style','noscript','br'].includes(tag)){}else throw Error(`Unerwartetes Element im Code: <${tag}>.`)}};
+ walk(doc.head);walk(doc.body);
+ if(!out.some(x=>x.script||x.el?.tagName==='IFRAME'))throw Error('Im Code fehlt das Skript von fussball.de.');
+ return out;
+}
+async function mountWidget(box,code){
+ const parts=widgetParts(code);box.innerHTML='';
+ for(const x of parts)if(x.el)box.append(x.el);
+ for(const x of parts){
+  if(x.script){if(document.querySelector(`script[data-fb="${CSS.escape(x.script)}"]`))continue;await new Promise((ok,bad)=>{const sc=document.createElement('script');sc.src=x.script;sc.dataset.fb=x.script;sc.async=false;sc.onload=ok;sc.onerror=()=>bad(Error('fussball.de ist gerade nicht erreichbar. Bist du online?'));document.head.append(sc)})}
+  else if(x.inline){const sc=document.createElement('script');sc.textContent=x.inline;box.append(sc)}}
+}
+function gamesView(){
+ const code=state.meta.fbWidget||'';
+ $('#content').innerHTML=head('Spiele & Tabelle','Spielplan und Tabelle direkt von fussball.de.',code?`<button class="iconbtn" id="editWidget" aria-label="Widget ändern">${icon('edit')}</button>`:'','back')+
+ (code?`<section class="panel fbwidget"><div id="fbBox"><p class="muted">Lade Daten von fussball.de …</p></div></section><p class="muted small">Daten und Darstellung: fussball.de. Dabei wird nur das Widget geladen, keine Daten aus der Kasse verlassen das Gerät.</p>`:
+ `<section class="panel"><h2>So richtest du es einmal ein</h2><ol class="steps">
+  <li>Auf <b>fussball.de</b> als Fan registrieren und anmelden.</li>
+  <li>Oben rechts <b>Profil</b> → Menü (…) → <b>Meine Widgets</b> → <b>Neues Widget erstellen</b>.</li>
+  <li>Widget-Art wählen, z. B. „Spiele deiner Mannschaft“ oder „Tabelle“, und eure Mannschaft bzw. Liga suchen.</li>
+  <li>Als Webseite <code>${esc(location.host||'damianhesus.github.io')}</code> angeben, falls danach gefragt wird.</li>
+  <li>Den <b>Widget-Code kopieren</b> und hier einfügen. Du kannst auch mehrere Codes (Spiele und Tabelle) untereinander einfügen.</li></ol>
+  <button class="btn primary" id="addWidget">${icon('plus')}Widget-Code einfügen</button></section>`);
+ bindBack('more');
+ const edit=()=>dialog(`<h2>Widget von fussball.de</h2>${field('Widget-Code',`<textarea name="code" rows="9" spellcheck="false" placeholder="Code aus dem Widget-Center von fussball.de">${esc(code)}</textarea>`)}<p class="muted small">Es werden nur Inhalte von fussball.de angezeigt. Leer lassen und speichern entfernt das Widget.</p>`,'Speichern',f=>{const v=String(f.get('code')||'').trim();if(v)try{widgetParts(v)}catch(e){$('#formError').textContent=e.message;return null}return {action:'widget',data:{code:v}}});
+ if($('#addWidget'))$('#addWidget').onclick=edit;if($('#editWidget'))$('#editWidget').onclick=edit;
+ if(code)mountWidget($('#fbBox'),code).catch(e=>{const b=$('#fbBox');if(b)b.innerHTML=notice(esc(e.message),'warn')});
+}
+
 // ---------- Verwaltung ----------
 function settingsView(){
  const imported=state.entries.filter(e=>e.source).length;
  const catRow=c=>`<button class="row editCatalog" data-id="${c.id}"><span class="badge-ico ${c.unit==='Getränke'?'drink':'fine'}">${fi(catIcon(c))}</span><span class="row-main"><b>${esc(c.name)}</b><small>${esc(({'fix':'je Vorkommnis','Anzahl':'je Einheit','Getränke':'je Getränk'})[c.unit]||c.unit)}${c.active?'':' · inaktiv'}${c.note?' · '+esc(c.note):''}</small></span><span class="amount">${eur(c.cents)}</span>${icon('chevron','chev')}</button>`;
  $('#content').innerHTML=head('Verwaltung','Mannschaft, Katalog, PIN und Sicherungen.','','back')+
  `<div class="cols"><div>
- <section class="panel"><div class="panel-head"><h2>Mannschaft & Saison</h2></div><form id="settingsForm">${field('Mannschaft',`<input name="team" required maxlength="100" value="${esc(state.meta.team)}">`)}${field('Beginn der aktuellen Saison',`<input type="month" name="season" required value="${state.meta.season}">`)}<p class="muted small">Eine neue Saison ändert nur den angezeigten Zeitraum. Alte Buchungen bleiben erhalten, der Kassenbestand läuft weiter.</p><button class="btn primary">Speichern</button></form></section>
+ <section class="panel"><div class="panel-head"><h2>Mannschaft & Saison</h2></div><form id="settingsForm">${field('Mannschaft',`<input name="team" required maxlength="100" value="${esc(state.meta.team)}">`)}${field('Beginn der aktuellen Saison',`<input type="month" name="season" required value="${state.meta.season}">`)}${field('PayPal-Link für Zahlungen (optional)',`<input name="paypal" maxlength="200" inputmode="url" autocomplete="off" placeholder="paypal.me/deinname" value="${esc(state.meta.paypal||'')}">`)}<p class="muted small">Eine neue Saison ändert nur den angezeigten Zeitraum. Alte Buchungen bleiben erhalten, der Kassenbestand läuft weiter.</p><button class="btn primary">Speichern</button></form></section>
  <section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
   <div class="field"><label>Farbpalette</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
   ${field('Hell oder dunkel','<div class="segmented">'+[['system','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([k,l])=>`<label><input type="radio" name="mode" value="${k}" ${Theme.get().mode===k?'checked':''}><span>${l}</span></label>`).join('')+'</div>')}
@@ -326,11 +391,11 @@ function settingsView(){
  <section class="panel"><div class="panel-head"><h2>Strafen & Getränke</h2><button class="btn small" id="newCatalog">${icon('plus')}Eintrag</button></div><p class="muted small">Preisänderungen gelten nur für neue Buchungen.</p><div class="list">${state.catalog.map(catRow).join('')||empty('Noch keine Einträge.')}</div></section>
  ${imported?`<section class="panel"><div class="panel-head"><h2>Übernahme aus Excel</h2></div><p class="muted small">${imported} Buchungen stammen aus der ursprünglichen Excel-Datei. „Bezahlt“-Haken für leere Monate wurden nicht als Zahlung übernommen. Zusätzliche Kisten aus dem Katalog sind nur Hinweise und werden nicht berechnet.</p></section>`:''}
  <p class="muted small credits">Symbole im Strafenkatalog: <a href="https://www.flaticon.com/uicons" target="_blank" rel="noopener">Uicons von Flaticon</a>. Bibliotheken: jsPDF, jsPDF-AutoTable, sql.js.</p>
- <section class="panel"><details><summary>Änderungsverlauf (letzte 200)</summary><div class="audit">${state.audit.map(a=>`<div><small>${esc(a.time.replace('T',' '))} · ${esc(({charge:'Buchung',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',player_delete:'Spieler gelöscht',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',import:'Excel-Übernahme'})[a.action]||a.action)}</small><code>${esc(a.details)}</code></div>`).join('')||empty('Noch keine Änderungen.')}</div></details></section>
+ <section class="panel"><details><summary>Änderungsverlauf (letzte 200)</summary><div class="audit">${state.audit.map(a=>`<div><small>${esc(a.time.replace('T',' '))} · ${esc(({charge:'Buchung',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',player_delete:'Spieler gelöscht',widget:'fussball.de-Widget',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',import:'Excel-Übernahme'})[a.action]||a.action)}</small><code>${esc(a.details)}</code></div>`).join('')||empty('Noch keine Änderungen.')}</div></details></section>
  </div></div>`;
  bindBack('more');
  $('#newCatalog').onclick=()=>catalogDialog();$$('.editCatalog').forEach(b=>b.onclick=()=>catalogDialog(state.catalog.find(c=>c.id===+b.dataset.id)));
- $('#settingsForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await post('settings',{team:f.get('team'),season:f.get('season')});season=f.get('season');await load();render();toast('Einstellungen gespeichert')}catch(err){toast(err.message,true);b.disabled=false}};
+ $('#settingsForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await post('settings',{team:f.get('team'),season:f.get('season'),paypal:f.get('paypal')});season=f.get('season');await load();render();toast('Einstellungen gespeichert')}catch(err){toast(err.message,true);b.disabled=false}};
  $('#downloadBackup').onclick=downloadBackup;pinSettings();
  $$('input[name=palette]').forEach(i=>i.onchange=async()=>{await Theme.set({palette:i.value});toast('Farbpalette „'+Theme.PALETTES.find(p=>p.key===i.value).name+'“ aktiv')});
  $$('input[name=mode]').forEach(i=>i.onchange=()=>Theme.set({mode:i.value}));
