@@ -3,7 +3,8 @@
 const Store=(()=>{
   const DB_NAME='mannschaftskasse',KV='kv',KEEP_BACKUPS=30,FORMAT='mannschaftskasse',VERSION=1;
   const MONTHS=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
-  let data=null,dbp=null;
+  let data=null,dbp=null,logo=null;
+  fetch('icons/logo.png').then(r=>r.ok?r.blob():null).then(b=>b&&new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b)})).then(d=>{logo=d||null}).catch(()=>{});
 
   // ---------- IndexedDB ----------
   function db(){
@@ -201,20 +202,21 @@ const Store=(()=>{
     const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});
     doc.setProperties({title:'Mannschaftskasse – '+title,author:s.meta.team});
     const now=new Date(),when=now.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})+', '+now.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
-    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor('#245747');doc.text(s.meta.team,30,40);
-    doc.setFontSize(22);doc.setTextColor('#202d28');doc.text('Monatsbericht · '+title,30,70);
+    if(logo){try{doc.addImage(logo,'PNG',565-46,26,46,54)}catch{}}
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor('#2a166f');doc.text(s.meta.team,30,40);
+    doc.setFontSize(22);doc.setTextColor('#14122b');doc.text('Monatsbericht · '+title,30,70);
     doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text('Buchungen des Monats · Zahlungsstand: '+when,30,88);
     doc.text('„Offen“ bezieht sich nur auf diesen Monat. Frühere Rückstände sind nicht enthalten.',30,99);
     const totals=[1,2,3,4,5].map(i=>rows.reduce((x,r)=>x+r[i],0));
     doc.autoTable({startY:112,margin:{left:30,right:30,bottom:40},head:[['Spieler','Strafen','Getränke','Gesamt','Bezahlt','Offen']],
       body:rows.map(r=>[r[0],...r.slice(1).map(euro)]),foot:[['SUMME',...totals.map(euro)]],showFoot:'lastPage',
-      styles:{font:'helvetica',fontSize:8.2,cellPadding:{top:2.4,bottom:2.4,left:4,right:4},textColor:'#202d28',lineWidth:0},
-      headStyles:{fillColor:'#203e34',textColor:'#ffffff',fontStyle:'bold'},footStyles:{fillColor:'#e0ebe4',textColor:'#202d28',fontStyle:'bold'},
-      alternateRowStyles:{fillColor:'#f1f5f2'},columnStyles:{0:{cellWidth:185},1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'}},
+      styles:{font:'helvetica',fontSize:8.2,cellPadding:{top:2.4,bottom:2.4,left:4,right:4},textColor:'#14122b',lineWidth:0},
+      headStyles:{fillColor:'#2a166f',textColor:'#ffffff',fontStyle:'bold'},footStyles:{fillColor:'#e6e2f6',textColor:'#14122b',fontStyle:'bold'},
+      alternateRowStyles:{fillColor:'#f4f3fb'},columnStyles:{0:{cellWidth:185},1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'}},
       didParseCell:c=>{if(c.section!=='body'&&c.column.index>0)c.cell.styles.halign='right'}});
     doc.setFontSize(8);doc.text('Bitte offene Beträge bei der Mannschaftskasse begleichen. Bei Fragen zu einer Buchung bitte direkt melden.',30,doc.lastAutoTable.finalY+18);
     const pages=doc.getNumberOfPages();
-    for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor('#69756e');doc.text('Mannschaftskasse · '+title,30,822);doc.text('Seite '+i,565,822,{align:'right'})}
+    for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor('#6a6884');doc.text('Mannschaftskasse · '+title,30,822);doc.text('Seite '+i,565,822,{align:'right'})}
     const name=`Monatsbericht_${month}.pdf`;
     if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
   }

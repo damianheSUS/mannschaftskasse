@@ -1,8 +1,8 @@
 /* Mannschaftskasse – modernes, mobiles Design */
 :root{
- --bg:#f3f5f1;--surface:#ffffff;--surface-2:#f7f9f5;--ink:#111a15;--muted:#66736b;--line:#e4e9e2;
- --brand:#1d5b43;--brand-ink:#ffffff;--brand-soft:#e3efe7;--accent:#c6ef5e;--accent-ink:#173d2c;
- --hero-a:#173f2f;--hero-b:#25694e;
+ --bg:#f4f5fa;--surface:#ffffff;--surface-2:#f6f7fb;--ink:#14122b;--muted:#6a6884;--line:#e5e6f0;
+ --brand:#2a166f;--brand-ink:#ffffff;--brand-soft:#ebe8f8;--accent:#ffffff;--accent-ink:#2a166f;
+ --hero-a:#1c0e52;--hero-b:#3b2aa8;
  --warn:#b45309;--warn-soft:#fdf3e2;--ok:#1f7a4d;--danger:#c0392b;--danger-soft:#fbeceb;
  --fine:#fff1e6;--fine-ink:#c2560c;--drink:#e8f1ff;--drink-ink:#2b62c4;--in:#e5f5ec;--in-ink:#1f7a4d;--out:#fdecea;--out-ink:#c0392b;
  --radius:20px;--radius-sm:14px;--shadow:0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06);
@@ -10,9 +10,9 @@
  color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
- --bg:#0d1411;--surface:#151e1a;--surface-2:#1b2621;--ink:#e9f0eb;--muted:#93a39a;--line:#26332d;
- --brand:#5fd39b;--brand-ink:#0b1a13;--brand-soft:#1d3329;--accent:#c6ef5e;--accent-ink:#173d2c;
- --hero-a:#173a2c;--hero-b:#1f5641;--warn:#f0a548;--warn-soft:#2c2214;--ok:#5fd39b;--danger:#f07b6d;--danger-soft:#2e1a18;
+ --bg:#0e0d1a;--surface:#171628;--surface-2:#1e1c33;--ink:#ecebf7;--muted:#9a98b5;--line:#2a2843;
+ --brand:#a99bff;--brand-ink:#14102e;--brand-soft:#26224a;--accent:#ffffff;--accent-ink:#2a166f;
+ --hero-a:#1d1450;--hero-b:#33268f;--warn:#f0a548;--warn-soft:#2c2214;--ok:#5fd39b;--danger:#f07b6d;--danger-soft:#2e1a18;
  --fine:#2d2117;--fine-ink:#f3a46b;--drink:#17233a;--drink-ink:#8db4f5;--in:#16291f;--in-ink:#6fdba5;--out:#2e1a18;--out-ink:#f07b6d;
  --shadow:0 1px 2px rgba(0,0,0,.3);color-scheme:dark}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -57,8 +57,8 @@ p{margin:0 0 12px}.muted{color:var(--muted)}.small{font-size:13px}
 button:focus-visible,input:focus-visible,select:focus-visible,.chip:focus-within,.segmented label:focus-within{outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent);outline-offset:2px}
 
 /* Hero & Kennzahlen */
-.hero{position:relative;overflow:hidden;border-radius:24px;padding:22px;color:#fff;background:linear-gradient(140deg,var(--hero-a),var(--hero-b));margin-bottom:16px;box-shadow:0 10px 30px rgba(23,63,47,.18)}
-.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,rgba(198,239,94,.35),transparent 70%)}
+.hero{position:relative;overflow:hidden;border-radius:24px;padding:22px;color:#fff;background:linear-gradient(140deg,var(--hero-a),var(--hero-b));margin-bottom:16px;box-shadow:0 10px 30px rgba(42,22,111,.22)}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,rgba(140,170,255,.4),transparent 70%)}
 .hero-label{font-size:13px;opacity:.8;font-weight:600}.hero-value{font-size:42px;font-weight:800;letter-spacing:-.03em;margin:4px 0 2px;font-variant-numeric:tabular-nums}.hero.small .hero-value{font-size:36px}
 .hero-sub{font-size:13px;opacity:.75}
 .hero-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.hero-stats div{background:rgba(255,255,255,.1);border-radius:14px;padding:10px 12px}.hero-stats span{display:block;font-size:12px;opacity:.75}.hero-stats b{font-size:17px;font-variant-numeric:tabular-nums}
@@ -162,7 +162,7 @@ td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.num{t
  .side-foot{margin-top:auto;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:12px;padding:12px;border-radius:12px;background:var(--surface-2)}.side-foot .ico{color:var(--brand)}
  #tabbar{display:none}
  .app{width:100%;padding:0 36px 48px}
- .topbar .logo{display:none}
+ .topbar .logo,.topbar .clublogo{display:none}
  h1{font-size:32px}.pagehead{margin:18px 0 24px}
  .cols{grid-template-columns:1fr 1fr}
  .desk-only{display:inline-flex}
@@ -194,3 +194,11 @@ td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.num{t
  .season{max-width:44vw}
 }
 .cols>*{min-width:0}.panel{min-width:0}
+
+/* Vereinslogo */
+.clublogo{display:block;width:40px;height:40px;object-fit:contain;flex:none}
+.clublogo.sm{width:30px;height:30px}.clublogo.big{width:88px;height:88px;margin:0 auto}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .clublogo{background:#fff;border-radius:12px;padding:4px}:root:not([data-theme="light"]) .clublogo.big{border-radius:24px;padding:10px}}
+.hero::before{content:"";position:absolute;right:14px;top:14px;width:96px;height:112px;background:url(icons/logo.png) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.08;pointer-events:none}
+.savebar .btn.primary{background:#fff;border-color:#fff;color:#2a166f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .savebar{background:#2a166f;color:#fff}}
