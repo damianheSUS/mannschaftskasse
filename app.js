@@ -227,7 +227,7 @@ function playerView(p){
 }
 function profileChips(p){
  const bd=p.birthday?`${new Date(p.birthday+'T12:00:00').toLocaleDateString('de-DE',{day:'numeric',month:'long'})} · ${age(p.birthday)} Jahre`:'';
- const items=[p.number?['shirt-running','Nr. '+p.number]:null,bd?['cake-birthday',bd]:null,p.shirt?['shirt','Trikot '+p.shirt]:null,p.shorts?['socks','Hose '+p.shorts]:null,p.shoes?['shoe-prints','Schuhe '+p.shoes]:null].filter(Boolean);
+ const items=[p.number?['shirt-running','Nr. '+p.number]:null,bd?['cake-birthday',bd]:null,p.shirt?['shirt','Trikot '+p.shirt]:null,p.jacket?['shirt-running','Jacke/Pulli '+p.jacket]:null,p.shorts?['socks','Hose '+p.shorts]:null].filter(Boolean);
  return items.length?`<div class="profile-chips">${items.map(([i,t])=>`<span class="pchip">${fi(i)}${esc(t)}</span>`).join('')}</div>`:`<button class="profile-empty textbtn" id="addProfile">＋ Trikotnummer, Geburtstag und Größen eintragen</button>`;
 }
 function paymentDialog(p){
@@ -242,9 +242,9 @@ const hasEntries=p=>state.entries.some(e=>e.player===p.id);
 function playerDialog(p){
  dialog(`<h2>${p?'Spieler bearbeiten':'Neuer Spieler'}</h2>${field('Name',`<input name="name" value="${esc(p?.name||'')}" maxlength="100" required autocomplete="off">`)}
  <div class="formgrid">${field('Trikotnummer',`<input name="number" value="${esc(p?.number||'')}" inputmode="numeric" maxlength="3" placeholder="z. B. 10">`)}${field('Geburtstag',`<input type="date" name="birthday" value="${esc(p?.birthday||'')}" min="1900-01-01" max="${today()}">`)}</div>
- <div class="formgrid three">${field('Trikot',sizeSelect('shirt',p?.shirt))}${field('Hose',sizeSelect('shorts',p?.shorts))}${field('Schuhe',`<input name="shoes" value="${esc(p?.shoes||'')}" maxlength="12" inputmode="decimal" placeholder="z. B. 43">`)}</div>
+ <div class="formgrid three">${field('Trikot',sizeSelect('shirt',p?.shirt))}${field('Jacke/Pullover',sizeSelect('jacket',p?.jacket))}${field('Hose',sizeSelect('shorts',p?.shorts))}</div>
  ${p?field('Status','<div class="segmented">'+`<label><input type="radio" name="active" value="1" ${p.active?'checked':''}><span>Aktiv</span></label><label><input type="radio" name="active" value="0" ${!p.active?'checked':''}><span>Inaktiv</span></label>`+'</div><p class="muted small">Inaktive Spieler behalten ihre Buchungen.</p>'):''}
- ${p?`<button type="button" class="btn ghost danger" id="deletePlayer" style="width:100%">Spieler löschen</button>`:''}`,'Speichern',f=>({action:'player',data:{id:p?.id,name:f.get('name'),active:f.get('active')!=='0',number:f.get('number'),birthday:f.get('birthday'),shirt:f.get('shirt'),shorts:f.get('shorts'),shoes:f.get('shoes')}}));
+ ${p?`<button type="button" class="btn ghost danger" id="deletePlayer" style="width:100%">Spieler löschen</button>`:''}`,'Speichern',f=>({action:'player',data:{id:p?.id,name:f.get('name'),active:f.get('active')!=='0',number:f.get('number'),birthday:f.get('birthday'),shirt:f.get('shirt'),jacket:f.get('jacket'),shorts:f.get('shorts')}}));
  if(p)$('#deletePlayer').onclick=()=>deletePlayerDialog(p);
 }
 function deletePlayerDialog(p){
@@ -295,9 +295,9 @@ function kitView(){
  $('#content').innerHTML=head('Kader & Größen','Trikotnummern und Größen, z. B. für eine Bestellung.','','back')+
  `<div class="toolbar"><div class="segmented"><label><input type="radio" name="kitAll" value="0" ${kitAll?'':'checked'}><span>Aktive</span></label><label><input type="radio" name="kitAll" value="1" ${kitAll?'checked':''}><span>Alle</span></label></div></div>
  <div class="duo"><button class="btn primary" id="kitPdf">${icon('download')}PDF laden</button><button class="btn" id="kitOpen">${icon('printer')}Drucken</button></div>
- <section class="panel"><div class="panel-head"><h2>Anzahl pro Größe</h2></div>${counts('Trikot','shirt')}${counts('Hose','shorts')}${counts('Schuhe','shoes')}</section>
+ <section class="panel"><div class="panel-head"><h2>Anzahl pro Größe</h2></div>${counts('Trikot','shirt')}${counts('Jacke/Pullover','jacket')}${counts('Hose','shorts')}</section>
  ${missing?`<div class="notice">${icon('alert')}<div>Bei ${missing} ${missing===1?'Spieler fehlt':'Spielern fehlen'} noch Nummer oder Größe. Tippe auf einen Namen, um es zu ergänzen.</div></div>`:''}
- <section class="panel"><div class="tablewrap"><table class="kit"><thead><tr><th class="num">Nr.</th><th>Spieler</th><th>Trikot</th><th>Hose</th><th>Schuhe</th></tr></thead><tbody>${rows.map(r=>{const p=state.players.find(x=>x.name===r.name);return `<tr class="kitrow" data-id="${p?.id}"><td class="num">${esc(r.number)||'–'}</td><td>${esc(r.name)}${r.active?'':' <small class="muted">inaktiv</small>'}</td><td>${esc(r.shirt)||'–'}</td><td>${esc(r.shorts)||'–'}</td><td>${esc(r.shoes)||'–'}</td></tr>`}).join('')||`<tr><td colspan="5">${empty('Noch keine Spieler.')}</td></tr>`}</tbody></table></div></section>`;
+ <section class="panel"><div class="tablewrap"><table class="kit"><thead><tr><th class="num">Nr.</th><th>Spieler</th><th>Trikot</th><th>Jacke/Pulli</th><th>Hose</th></tr></thead><tbody>${rows.map(r=>{const p=state.players.find(x=>x.name===r.name);return `<tr class="kitrow" data-id="${p?.id}"><td class="num">${esc(r.number)||'–'}</td><td>${esc(r.name)}${r.active?'':' <small class="muted">inaktiv</small>'}</td><td>${esc(r.shirt)||'–'}</td><td>${esc(r.jacket)||'–'}</td><td>${esc(r.shorts)||'–'}</td></tr>`}).join('')||`<tr><td colspan="5">${empty('Noch keine Spieler.')}</td></tr>`}</tbody></table></div></section>`;
  bindBack('more');
  $$('input[name=kitAll]').forEach(i=>i.onchange=()=>{kitAll=i.value==='1';kitView()});
  $$('.kitrow').forEach(tr=>tr.onclick=()=>{const p=state.players.find(x=>x.id===+tr.dataset.id);if(p)playerDialog(p)});

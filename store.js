@@ -133,7 +133,7 @@ const Store=(()=>{
       const prof={};
       if('birthday' in b){const v=String(b.birthday||'').trim();if(v){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v),dt=m&&new Date(v+'T12:00:00');if(!m||isNaN(dt)||dt.toISOString().slice(0,10)!==v||+m[1]<1900||dt>new Date())throw Error('Bitte einen gültigen Geburtstag eingeben.')}prof.birthday=v}
       if('number' in b){const v=String(b.number??'').trim();if(v&&!/^\d{1,3}$/.test(v))throw Error('Die Trikotnummer muss eine Zahl von 0 bis 999 sein.');prof.number=v}
-      for(const k of ['shirt','shorts','shoes'])if(k in b)prof[k]=clean(b[k],12);
+      for(const k of ['shirt','jacket','shorts'])if(k in b)prof[k]=clean(b[k],12);
       if(b.id){const p=d.players.find(p=>p.id===+b.id);if(!p)throw Error('Spieler nicht gefunden.');p.name=name;p.active=b.active===false?0:1;Object.assign(p,prof)}
       else d.players.push({id:nextId(d,'players'),name,active:1,...prof});
     }else if(action==='player_delete'){
@@ -237,7 +237,7 @@ const Store=(()=>{
   // ---------- Kader & Größen (für Bestellungen) ----------
   const SIZE_ORDER=['XS','S','M','L','XL','XXL','3XL','4XL'];
   function kitRows(all){
-    return data.players.filter(p=>all||p.active).map(p=>({name:p.name,number:p.number||'',shirt:p.shirt||'',shorts:p.shorts||'',shoes:p.shoes||'',birthday:p.birthday||'',active:p.active}))
+    return data.players.filter(p=>all||p.active).map(p=>({name:p.name,number:p.number||'',shirt:p.shirt||'',jacket:p.jacket||'',shorts:p.shorts||'',birthday:p.birthday||'',active:p.active}))
       .sort((a,b)=>(a.number===''?1e4:+a.number)-(b.number===''?1e4:+b.number)||a.name.localeCompare(b.name,'de'));
   }
   function sizeCounts(rows,k){const c={};for(const r of rows)if(r[k])c[r[k]]=(c[r[k]]||0)+1;
@@ -255,11 +255,11 @@ const Store=(()=>{
     const st={font:'helvetica',fontSize:9,cellPadding:{top:3,bottom:3,left:5,right:5},textColor:'#14122b',lineWidth:0};
     const block=(title,k)=>{const c=sizeCounts(rows,k),missing=rows.filter(r=>!r[k]).length;return [title,c.map(([x,n])=>x+': '+n).join('   ')||'–',missing?missing+' ohne Angabe':'']};
     doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Anzahl pro Größe',30,114);
-    doc.autoTable({startY:122,margin:{left:30,right:30,bottom:40},body:[block('Trikot','shirt'),block('Hose','shorts'),block('Schuhe','shoes')],styles:st,
-      alternateRowStyles:{fillColor:zebra},columnStyles:{0:{cellWidth:60,fontStyle:'bold'},2:{cellWidth:90,textColor:'#6a6884'}}});
+    doc.autoTable({startY:122,margin:{left:30,right:30,bottom:40},body:[block('Trikot','shirt'),block('Jacke/Pullover','jacket'),block('Hose','shorts')],styles:st,
+      alternateRowStyles:{fillColor:zebra},columnStyles:{0:{cellWidth:80,fontStyle:'bold'},2:{cellWidth:90,textColor:'#6a6884'}}});
     const y=doc.lastAutoTable.finalY+28;doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Spieler',30,y);
-    doc.autoTable({startY:y+8,margin:{left:30,right:30,bottom:40},head:[['Nr.','Spieler','Trikot','Hose','Schuhe','Geburtstag']],
-      body:rows.map(r=>[r.number,r.name+(r.active?'':' (inaktiv)'),r.shirt,r.shorts,r.shoes,bdLabel(r.birthday)]),styles:st,
+    doc.autoTable({startY:y+8,margin:{left:30,right:30,bottom:40},head:[['Nr.','Spieler','Trikot','Jacke/Pullover','Hose','Geburtstag']],
+      body:rows.map(r=>[r.number,r.name+(r.active?'':' (inaktiv)'),r.shirt,r.jacket,r.shorts,bdLabel(r.birthday)]),styles:st,
       headStyles:{fillColor:brand,textColor:'#ffffff',fontStyle:'bold'},alternateRowStyles:{fillColor:zebra},
       columnStyles:{0:{cellWidth:36,halign:'right'},1:{cellWidth:200},5:{halign:'right'}}});
     const pages=doc.getNumberOfPages();
