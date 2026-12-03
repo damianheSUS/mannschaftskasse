@@ -147,11 +147,11 @@ function overview(){
   <div class="hero-stats"><div><span>Eingezahlt</span><b>${eur(sum(payments))}</b></div><div><span>${hasOpening?'Kassenbestand':'Geldbewegungen'}</span><b>${eur(balance)}</b></div></div></section>`+
  (backupDue()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
  (!hasOpening?notice('Für den echten Kassenbestand fehlt noch der Anfangsbestand. <button class="textbtn" id="setOpening">Anfangsbestand eintragen</button>'):'')+
- birthdayPanel()+`<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer hat noch offen?</h2><button class="textbtn" id="allPlayers">Alle</button></div>
+ birthdayPanel()+`<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer hat noch offen?</h2><button class="textbtn" id="allPlayers">Alle</button></div>${debtors.length?`<button class="btn primary bulkbtn" id="bulkRemind">${icon('send')}Alle erinnern (${debtors.length})</button>`:''}
   <div class="list">${debtors.slice(0,8).map(p=>`<button class="row account" data-id="${p.id}">${avatar(p.name,p.photo||photoOf(p.id))}<span class="row-main"><b>${esc(p.name)}</b></span><span class="amount warn">${eur(p.open)}</span>${icon('chevron','chev')}</button>`).join('')||empty('Alles ausgeglichen. Niemand hat etwas offen.')}</div></section>
  <section class="panel"><div class="panel-head"><h2>Zuletzt erfasst</h2><button class="textbtn" id="goRecent">Alle</button></div><div class="list">${recent.map(entryRow).join('')||empty('Noch keine Buchungen.')}</div></section></div>
  <button class="report-link" id="goReport">${icon('file')}<span><b>Monatsbericht für die Kabine</b><small>A4-Übersicht als PDF zum Ausdrucken</small></span>${icon('chevron','chev')}</button>`;
- $('#newCharge').onclick=()=>show('charge');$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goReport').onclick=()=>show('report');$('#goRecent').onclick=()=>show('recent');
+ if($('#bulkRemind'))$('#bulkRemind').onclick=()=>bulkRemind();$('#newCharge').onclick=()=>show('charge');$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goReport').onclick=()=>show('report');$('#goRecent').onclick=()=>show('recent');
  if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;
  $$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;show('players')});bindEntries();
 }
@@ -283,11 +283,35 @@ function reminderData(p,es){
   link:pp?(/paypal\.me\//i.test(pp)?pp.replace(/\/+$/,'')+'/'+(open/100).toFixed(2)+'EUR':pp):''};
 }
 function fillTemplate(tpl,data){
+ if(!data.link)tpl=tpl.replace(/[^\n]*:[ \t]*\n+[ \t]*\{link\}/g,'').replace(/\{link\}/g,'');
  let t=tpl.replace(/\{(\w+)\}/g,(m,k)=>k in data?data[k]:m);
  if(!data.link)t=t.replace(/\n{3,}/g,'\n\n');
  return t.trim();
 }
 function reminderTemplates(){return state.meta.reminderTpl?[['Eigene',state.meta.reminderTpl],...REMINDER_TPLS]:REMINDER_TPLS}
+// ---------- Monatsabrechnung: alle Spieler mit offenem Betrag nacheinander erinnern ----------
+const sentKey=()=>'mk-sent-'+today().slice(0,7);
+const getSent=()=>{try{return JSON.parse(localStorage.getItem(sentKey())||'[]')}catch{return []}};
+const setSent=a=>{try{localStorage.setItem(sentKey(),JSON.stringify(a))}catch{}};
+const skipKey=()=>sentKey()+'-skip';const getSkip=()=>{try{return JSON.parse(localStorage.getItem(skipKey())||'[]')}catch{return []}};const setSkip=a=>{try{localStorage.setItem(skipKey(),JSON.stringify(a))}catch{}};
+let bulkTpl=0;
+function bulkRemind(){
+ const list=state.players.map(p=>{const es=charges(p.id);return {p,es,open:openAmount(es)}}).filter(x=>x.open>0).sort((a,b)=>a.p.name.localeCompare(b.p.name,'de'));
+ const tpls=reminderTemplates();if(bulkTpl>=tpls.length)bulkTpl=0;
+ const sent=getSent(),skip=getSkip(),next=list.find(x=>!sent.includes(x.p.id)&&!skip.includes(x.p.id)),done=list.filter(x=>sent.includes(x.p.id)||skip.includes(x.p.id)).length;
+ const msg=next?fillTemplate(tpls[bulkTpl][1],reminderData(next.p,next.es)):'';
+ dialog(`<h2>Monatsabrechnung</h2><div class="bulkprog"><div style="width:${list.length?Math.round(done/list.length*100):0}%"></div></div><p class="muted small">${done} von ${list.length} erinnert${state.meta.paypal?'':' · Tipp: PayPal-Link in der Verwaltung hinterlegen'}</p>
+ <div class="chips tplchips">${tpls.map(([n],i)=>`<button type="button" class="chip ${i===bulkTpl?'checked':''}" data-btpl="${i}">${esc(n)}</button>`).join('')}</div>
+ ${next?`<div class="bulknext">${avatar(next.p.name,next.p.photo)}<div><b>${esc(next.p.name)}</b><small>${eur(next.open)} offen</small></div><button type="button" class="textbtn" id="bulkSkip">Überspringen</button></div>${field('Nachricht',`<textarea name="msg" rows="7">${esc(msg)}</textarea>`)}`:`<div class="summary-box"><b>Alle erinnert 🎉</b><span>Für diesen Monat ist niemand mehr übrig.</span></div>`}
+ <div class="bulklist">${list.map(x=>`<div><span>${esc(x.p.name)}</span><span class="amount ${sent.includes(x.p.id)?'ok':skip.includes(x.p.id)?'':'warn'}">${sent.includes(x.p.id)?'✓ erinnert':skip.includes(x.p.id)?'übersprungen':eur(x.open)}</span></div>`).join('')}</div>
+ ${done?'<button type="button" class="textbtn" id="bulkReset">Liste zurücksetzen</button>':''}`,
+ next?`WhatsApp an ${esc(next.p.name.split(' ')[0])}`:'Fertig',f=>{
+  if(!next){closeSheet();return null}
+  window.open('https://wa.me/?text='+encodeURIComponent(f.get('msg')),'_blank');setSent([...getSent(),next.p.id]);bulkRemind();return null});
+ $$('[data-btpl]').forEach(b=>b.onclick=()=>{bulkTpl=+b.dataset.btpl;bulkRemind()});
+ if($('#bulkSkip'))$('#bulkSkip').onclick=()=>{setSkip([...getSkip(),next.p.id]);bulkRemind()};
+ if($('#bulkReset'))$('#bulkReset').onclick=()=>{setSent([]);setSkip([]);bulkRemind()};
+}
 function confirmReplace(t){t.select();toast('Feld ist nicht leer – erst leeren, dann übernehmen.');return false}
 function remindDialog(p,es,idx=0){
  const tpls=reminderTemplates(),data=reminderData(p,es),text=fillTemplate(tpls[idx][1],data);
