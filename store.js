@@ -136,7 +136,8 @@ const Store=(()=>{
       const name=clean(b.name,180),amount=money(b.amount),unit=b.unit,context=clean(b.context,30);
       if(!name||!['fix','Anzahl','Getränke'].includes(unit))throw Error('Bitte Name und gültige Berechnungsart angeben.');
       if(d.catalog.find(c=>c.name.toLowerCase()===name.toLowerCase()&&c.id!==+b.id))throw Error('Dieser Name existiert bereits.');
-      const v={name,cents:amount,unit,context,note:clean(b.note),active:b.active===false?0:1};
+      const icon=clean(b.icon,40);if(icon&&!/^[a-z0-9-]+$/.test(icon))throw Error('Ungültiges Symbol.');
+      const v={name,cents:amount,unit,context,note:clean(b.note),active:b.active===false?0:1,icon};
       if(b.id){const c=d.catalog.find(c=>c.id===+b.id);if(!c)throw Error('Katalogeintrag nicht gefunden.');Object.assign(c,v)}
       else d.catalog.push({id:nextId(d,'catalog'),...v});
     }else if(action==='settings'){

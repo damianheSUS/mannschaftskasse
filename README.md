@@ -11,3 +11,5 @@ Web-App für die Mannschaftskasse: Strafen, Getränke, Zahlungen, Kassenbuch und
 Nach Änderungen an den Dateien in `sw.js` die `VERSION` erhöhen, damit installierte Apps das Update laden.
 
 Verwendete Bibliotheken (im Ordner `vendor/`, mit Lizenzen): jsPDF, jsPDF-AutoTable, sql.js.
+
+Symbole im Strafenkatalog: [Uicons by Flaticon](https://www.flaticon.com/uicons) (Auswahl als Schriftdatei in `vendor/uicons/`). Die Flaticon-Lizenz verlangt eine Nennung; sie steht in der App unter „Verwaltung“ und hier.
