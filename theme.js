@@ -10,7 +10,7 @@ const Theme=(()=>{
     {key:'rose',name:'Rosé',h:340,h2:285,s:50,l:54},
     {key:'minze',name:'Minze',h:165,h2:100,s:45,l:38},
     {key:'sand',name:'Sand',h:36,h2:15,s:30,l:44},
-    {key:'verein',name:'Vereinsblau',h:252,h2:240,s:67,l:26,bold:true}
+    {key:'verein',name:'Vereinsfarbe',h:252,h2:240,s:67,l:26,bold:true}
   ];
   const DEFAULT='lavendel',DEFAULT_LOGO='icons/logo.png';
   let current={palette:DEFAULT,mode:'system',logo:null};
@@ -42,13 +42,30 @@ const Theme=(()=>{
     document.querySelectorAll('img.clublogo').forEach(i=>{i.src=logoUrl()});
   }
   const logoUrl=()=>current.logo||DEFAULT_LOGO;
+  // Vereinsfarbe = Hauptfarbe des Logos
+  function setClubColor(c){const v=PALETTES.find(p=>p.key==='verein');if(!c)return;v.h=c.h;v.h2=(c.h+348)%360;v.s=c.s;v.l=c.l}
+  async function logoColor(src){
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
+    const N=64,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');x.drawImage(img,0,0,N,N);
+    const d=x.getImageData(0,0,N,N).data,bins=new Array(36).fill(0).map(()=>({w:0,h:0,s:0,l:0}));
+    for(let k=0;k<d.length;k+=4){if(d[k+3]<128)continue;const r=d[k]/255,g=d[k+1]/255,b=d[k+2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,dl=mx-mn;
+      if(dl<0.08||l>0.94||l<0.05)continue;const sat=dl/(1-Math.abs(2*l-1));if(sat<0.2)continue;
+      let h=mx===r?((g-b)/dl)%6:mx===g?(b-r)/dl+2:(r-g)/dl+4;h=(h*60+360)%360;const w=sat,bin=bins[Math.floor(h/10)%36];
+      bin.w+=w;bin.h+=h*w;bin.s+=sat*w;bin.l+=l*w}
+    let best=null;for(let i=0;i<36;i++){const w=bins[i].w+bins[(i+1)%36].w*0.5+bins[(i+35)%36].w*0.5;if(!best||w>best.w)best={w,i}}
+    const b=bins[best.i];if(!b.w)return {h:220,s:18,l:26};
+    return {h:Math.round(b.h/b.w),s:Math.round(Math.min(78,Math.max(40,b.s/b.w*100))),l:Math.round(Math.min(42,Math.max(22,b.l/b.w*100)))};
+  }
+  async function refreshClubColor(){try{const c=await logoColor(logoUrl());setClubColor(c);try{localStorage.setItem('mk-club',JSON.stringify(c))}catch{}apply()}catch{}}
+  try{setClubColor(JSON.parse(localStorage.getItem('mk-club')||'null'))}catch{}
   function cache(){try{localStorage.setItem('mk-theme',JSON.stringify({palette:current.palette,mode:current.mode}))}catch{}}
   // Sofort mit der zuletzt bekannten Palette starten (verhindert Aufblitzen), dann echte Einstellungen laden.
   try{const c=JSON.parse(localStorage.getItem('mk-theme')||'null');if(c)Object.assign(current,c)}catch{}
   apply();mq?.addEventListener?.('change',()=>current.mode==='system'&&apply());
   async function init(){try{const p=await Store.getPrefs();current={palette:p.palette||DEFAULT,mode:p.mode||'system',logo:p.logo||null};cache();apply();
-    if(current.logo&&!p.logoFixed){try{const f=await fixLogo(current.logo);if(f)current.logo=f;await Store.setPrefs({logo:current.logo,logoFixed:1});apply()}catch{}}}catch{}}
-  async function set(p){current={...current,...p};await Store.setPrefs({palette:current.palette,mode:current.mode,logo:current.logo});cache();apply()}
+    if(current.logo&&!p.logoFixed){try{const f=await fixLogo(current.logo);if(f)current.logo=f;await Store.setPrefs({logo:current.logo,logoFixed:1});apply()}catch{}}
+    await refreshClubColor()}catch{}}
+  async function set(p){const logoChanged='logo' in p&&p.logo!==current.logo;current={...current,...p};await Store.setPrefs({palette:current.palette,mode:current.mode,logo:current.logo});cache();apply();if(logoChanged)await refreshClubColor()}
   // Entfernt einen einfarbigen hellen Hintergrund (z. B. weißes JPG), damit das Logo überall sauber aussieht.
   function cutout(c){
     const w=c.width,h=c.height,x=c.getContext('2d'),im=x.getImageData(0,0,w,h),d=im.data,at=(i,j)=>(j*w+i)*4;
