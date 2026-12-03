@@ -60,7 +60,9 @@ const Store=(()=>{
     try{navigator.storage?.persist?.()}catch{}
     return view();
   }
-  const isEmpty=()=>!data.players.length&&!data.entries.length&&!data.catalog.length;
+  // Beispiel-Katalog für neue Mannschaften (frei änderbar)
+  const STARTER=[['Zu spät zum Training',2,'fix','alarm-clock'],['Zu spät zum Spiel',5,'fix','clock'],['Training unentschuldigt verpasst',5,'fix','calendar-xmark'],['Gelbe Karte (Meckern)',5,'fix','rectangle-vertical'],['Rote Karte',15,'fix','ban'],['Handy in der Kabine',2,'fix','smartphone'],['Trikot vergessen',3,'fix','shirt-running'],['Getränk',1,'Getränke','beer']];
+  const isEmpty=()=>!data.meta.setup&&!data.players.length&&!data.entries.length&&!data.catalog.length;
   async function commit(next,before){
     const backups=(await get('backups'))||[];
     if(before)backups.unshift({time:stamp(),data:before});
@@ -127,6 +129,17 @@ const Store=(()=>{
       const e=d.entries.find(x=>x.id===+b.id&&!x.cancelled);if(!e)throw Error('Diese Buchung ist nicht mehr aktiv.');
       if(e.kind==='charge'&&allocatedTo(d,e.id))throw Error('Diese Buchung wurde bereits ganz oder teilweise bezahlt. Bitte zuerst die zugehörige Zahlung stornieren.');
       e.cancelled=1;b={id:e.id,reason};
+    }else if(action==='delete'){
+      const e=d.entries.find(x=>x.id===+b.id);if(!e)throw Error('Buchung nicht gefunden.');
+      if(e.kind==='charge'&&!e.cancelled&&allocatedTo(d,e.id))throw Error('Diese Buchung wurde bereits ganz oder teilweise bezahlt. Bitte zuerst die zugehörige Zahlung löschen oder stornieren.');
+      d.entries=d.entries.filter(x=>x.id!==e.id);
+      d.allocations=d.allocations.filter(a=>a.payment!==e.id&&a.charge!==e.id);
+      b={id:e.id,kind:e.kind,date:e.date,label:e.label||e.category,cents:e.cents,player:e.player||null};
+    }else if(action==='setup'){
+      const team=clean(b.team,100),season=validMonth(b.season);if(!team)throw Error('Bitte den Mannschaftsnamen eingeben.');
+      d.meta.team=team;d.meta.season=season;d.meta.setup=1;
+      if(b.starter&&!d.catalog.length){for(const [name,eur,unit,icon] of STARTER)d.catalog.push({id:nextId(d,'catalog'),name,cents:Math.round(eur*100),unit,context:'',note:'',active:1,icon})}
+      b={team,season,starter:!!b.starter};
     }else if(action==='player'){
       const name=clean(b.name,100);if(!name)throw Error('Bitte einen Spielernamen eingeben.');
       const dup=d.players.find(p=>p.name.toLowerCase()===name.toLowerCase()&&p.id!==+b.id);if(dup)throw Error('Dieser Name existiert bereits.');
@@ -152,6 +165,8 @@ const Store=(()=>{
       const team=clean(b.team,100),season=validMonth(b.season);if(!team)throw Error('Bitte den Mannschaftsnamen eingeben.');
       d.meta.team=team;d.meta.season=season;
       if('paypal' in b){let v=clean(b.paypal,200);if(v&&!/^https?:\/\//i.test(v))v='https://'+v;if(v&&!/^https:\/\/[^\s/]+\.[^\s]+$/i.test(v))throw Error('Bitte einen gültigen PayPal-Link eingeben, z. B. paypal.me/deinname.');d.meta.paypal=v}
+    }else if(action==='reminder'){
+      d.meta.reminderTpl=clean(b.template,3000);b={length:d.meta.reminderTpl.length};
     }else if(action==='widget'){
       const v=String(b.code||'').trim();if(v.length>8000)throw Error('Der Widget-Code ist zu lang.');
       if(v&&!/fussball\.de/i.test(v))throw Error('Das sieht nicht nach einem Widget-Code von fussball.de aus.');
