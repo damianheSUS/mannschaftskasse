@@ -247,15 +247,51 @@ function playerView(p){
  <section class="panel"><div class="panel-head"><h2>Buchungen</h2><span class="muted small">Tippen zum Bearbeiten</span></div><div class="list">${entries.map(e=>entryRow(e,{account:true})).join('')||empty('Keine Buchungen in dieser Saison.')}</div></section>`;
  $('#backBtn').onclick=()=>{playerId=null;render()};$('#editPlayer').onclick=()=>playerDialog(p);if($('#addProfile'))$('#addProfile').onclick=()=>playerDialog(p);$('#pay').onclick=()=>paymentDialog(p);if($('#remind'))$('#remind').onclick=()=>remindDialog(p,es);bindEntries();
 }
-function reminderText(p,es){
- const open=openAmount(es),ms=[...new Set(es.filter(e=>e.cents-paid(e.id)>0).map(e=>e.date.slice(0,7)))].sort().map(monthLabel);
- const first=p.name.split(' ')[0],pp=state.meta.paypal;
- const ppLink=pp?(/paypal\.me\//i.test(pp)?pp.replace(/\/+$/,'')+'/'+(open/100).toFixed(2)+'EUR':pp):'';
- return `Hi ${first}, kurze Erinnerung von der Mannschaftskasse ${state.meta.team}: Bei dir sind noch ${eur(open)} offen${ms.length?` (${ms.join(', ')})`:''}.`+(ppLink?`\n\nDu kannst bequem per PayPal zahlen: ${ppLink}`:'\n\nBitte beim nächsten Training bezahlen.')+`\n\nDanke! 🙌`;
+// Vorlagen für die Zahlungserinnerung. Platzhalter: {vorname} {name} {betrag} {monate} {monat} {link} {mannschaft}
+const REMINDER_TPLS=[
+ ['Klassisch',`‼ AUFGEPASST, AUFGEPASST! ‼
+Ich wünsche dir einen wunderschönen Abend, {vorname}!
+
+Es ist mal wieder Zeit: Die Strafen wollen abgerechnet werden. Offen ist bei dir noch etwas aus {monate}. Sollte es Fragen zu einzelnen Strafen geben, melde dich!
+
+Deine Strafen inkl. Getränke betragen: *{betrag}*
+
+Damit eine Mannschaft funktioniert, sollten solche Dinge einfach laufen. Damit es jetzt direkt gemacht werden kann, hier nochmal der Link. Einfach schnell überweisen:
+
+{link}
+
+Bis gleich! ‼`],
+ ['Kurz',`Hi {vorname} 👋
+Kurze Erinnerung von der Mannschaftskasse: Bei dir sind noch *{betrag}* offen ({monate}).
+
+Bitte schnell überweisen:
+{link}
+
+Danke dir! ⚽`],
+ ['Dringend',`‼ LETZTE ERINNERUNG ‼
+{vorname}, bei dir sind immer noch *{betrag}* offen ({monate}).
+
+BITTE JETZT ÜBERWEISEN, wir müssen das Geld weitergeben. Wenn etwas ist, komm einfach auf uns zu. Wir regeln alles!
+
+{link}
+
+Danke! ‼`]];
+function reminderData(p,es){
+ const open=openAmount(es),months=[...new Set(es.filter(e=>e.cents-paid(e.id)>0).map(e=>e.date.slice(0,7)))].sort(),pp=state.meta.paypal||'';
+ return {vorname:p.name.split(' ')[0],name:p.name,betrag:eur(open),monate:months.map(monthLabel).join(', ').replace(/, ([^,]*)$/,' und $1')||'dieser Saison',monat:months.length?monthLabel(months[months.length-1]):'',mannschaft:state.meta.team,
+  link:pp?(/paypal\.me\//i.test(pp)?pp.replace(/\/+$/,'')+'/'+(open/100).toFixed(2)+'EUR':pp):''};
 }
-function remindDialog(p,es){
- const text=reminderText(p,es);
- dialog(`<h2>Zahlungserinnerung</h2><p class="muted small">Prüfe den Text und passe ihn bei Bedarf an. „WhatsApp öffnen“ startet WhatsApp, dort wählst du ${esc(p.name.split(' ')[0])} als Kontakt aus.</p>${field('Nachricht',`<textarea name="msg" rows="8">${esc(text)}</textarea>`)}${state.meta.paypal?'':`<p class="muted small">Tipp: Unter „Mehr“ → „Verwaltung“ kannst du einen PayPal-Link hinterlegen, der dann automatisch mit Betrag eingefügt wird.</p>`}<button type="button" class="btn ghost" id="copyMsg" style="width:100%">Text kopieren</button>`,'WhatsApp öffnen',f=>{window.open('https://wa.me/?text='+encodeURIComponent(f.get('msg')),'_blank');closeSheet();return null});
+function fillTemplate(tpl,data){
+ let t=tpl.replace(/\{(\w+)\}/g,(m,k)=>k in data?data[k]:m);
+ if(!data.link)t=t.replace(/\n{3,}/g,'\n\n');
+ return t.trim();
+}
+function reminderTemplates(){return state.meta.reminderTpl?[['Eigene',state.meta.reminderTpl],...REMINDER_TPLS]:REMINDER_TPLS}
+function confirmReplace(t){t.select();toast('Feld ist nicht leer – erst leeren, dann übernehmen.');return false}
+function remindDialog(p,es,idx=0){
+ const tpls=reminderTemplates(),data=reminderData(p,es),text=fillTemplate(tpls[idx][1],data);
+ dialog(`<h2>Zahlungserinnerung</h2><div class="chips tplchips">${tpls.map(([n],i)=>`<button type="button" class="chip ${i===idx?'checked':''}" data-tpl="${i}">${esc(n)}</button>`).join('')}</div>${field('Nachricht',`<textarea name="msg" rows="11">${esc(text)}</textarea>`)}<p class="muted small">„WhatsApp öffnen“ startet WhatsApp, dort wählst du ${esc(data.vorname)} aus.${state.meta.paypal?'':' Tipp: In der Verwaltung kannst du einen PayPal-Link hinterlegen.'} Eigene Vorlage: Verwaltung → Zahlungserinnerung.</p><button type="button" class="btn ghost" id="copyMsg" style="width:100%">Text kopieren</button>`,'WhatsApp öffnen',f=>{window.open('https://wa.me/?text='+encodeURIComponent(f.get('msg')),'_blank');closeSheet();return null});
+ $$('[data-tpl]').forEach(b=>b.onclick=()=>remindDialog(p,es,+b.dataset.tpl));
  $('#copyMsg').onclick=async()=>{try{await navigator.clipboard.writeText($('#modalForm').msg.value);toast('Text kopiert')}catch{toast('Kopieren nicht möglich',true)}};
 }
 function profileChips(p){
@@ -387,6 +423,7 @@ function settingsView(){
  $('#content').innerHTML=head('Verwaltung','Mannschaft, Katalog, PIN und Sicherungen.','','back')+
  `<div class="cols"><div>
  <section class="panel"><div class="panel-head"><h2>Mannschaft & Saison</h2></div><form id="settingsForm">${field('Mannschaft',`<input name="team" required maxlength="100" value="${esc(state.meta.team)}">`)}${field('Beginn der aktuellen Saison',`<input type="month" name="season" required value="${state.meta.season}">`)}${field('PayPal-Link für Zahlungen (optional)',`<input name="paypal" maxlength="200" inputmode="url" autocomplete="off" placeholder="paypal.me/deinname" value="${esc(state.meta.paypal||'')}">`)}<p class="muted small">Eine neue Saison ändert nur den angezeigten Zeitraum. Alte Buchungen bleiben erhalten, der Kassenbestand läuft weiter.</p><button class="btn primary">Speichern</button></form></section>
+ <section class="panel" id="reminderPanel"><div class="panel-head"><h2>Zahlungserinnerung</h2></div><form id="reminderForm">${field('Eigene Vorlage (optional)',`<textarea name="template" rows="10" maxlength="3000" placeholder="Leer lassen, um nur die mitgelieferten Vorlagen zu nutzen.">${esc(state.meta.reminderTpl||'')}</textarea>`)}<p class="muted small">Platzhalter: <code>{vorname}</code> <code>{name}</code> <code>{betrag}</code> <code>{monate}</code> <code>{monat}</code> <code>{link}</code> <code>{mannschaft}</code>. Mit *Sternchen* wird Text in WhatsApp fett.</p><div class="btnrow"><button class="btn primary">Speichern</button><button type="button" class="btn ghost" id="tplFromDefault">„Klassisch“ als Start übernehmen</button></div></form></section>
  <section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
   <div class="field"><label>Farbpalette</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
   ${field('Hell oder dunkel','<div class="segmented">'+[['system','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([k,l])=>`<label><input type="radio" name="mode" value="${k}" ${Theme.get().mode===k?'checked':''}><span>${l}</span></label>`).join('')+'</div>')}
@@ -402,10 +439,12 @@ function settingsView(){
  <section class="panel"><div class="panel-head"><h2>Strafen & Getränke</h2><button class="btn small" id="newCatalog">${icon('plus')}Eintrag</button></div><p class="muted small">Preisänderungen gelten nur für neue Buchungen.</p><div class="list">${state.catalog.map(catRow).join('')||empty('Noch keine Einträge.')}</div></section>
  ${imported?`<section class="panel"><div class="panel-head"><h2>Übernahme aus Excel</h2></div><p class="muted small">${imported} Buchungen stammen aus der ursprünglichen Excel-Datei. „Bezahlt“-Haken für leere Monate wurden nicht als Zahlung übernommen. Zusätzliche Kisten aus dem Katalog sind nur Hinweise und werden nicht berechnet.</p></section>`:''}
  <p class="muted small credits">Symbole im Strafenkatalog: <a href="https://www.flaticon.com/uicons" target="_blank" rel="noopener">Uicons von Flaticon</a>. Bibliotheken: jsPDF, jsPDF-AutoTable, sql.js.</p>
- <section class="panel"><details><summary>Änderungsverlauf (letzte 200)</summary><div class="audit">${state.audit.map(a=>`<div><small>${esc(a.time.replace('T',' '))} · ${esc(({charge:'Buchung',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',player_delete:'Spieler gelöscht',delete:'Buchung gelöscht',setup:'Einrichtung',widget:'fussball.de-Widget',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',import:'Excel-Übernahme'})[a.action]||a.action)}</small><code>${esc(a.details)}</code></div>`).join('')||empty('Noch keine Änderungen.')}</div></details></section>
+ <section class="panel"><details><summary>Änderungsverlauf (letzte 200)</summary><div class="audit">${state.audit.map(a=>`<div><small>${esc(a.time.replace('T',' '))} · ${esc(({charge:'Buchung',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',player_delete:'Spieler gelöscht',reminder:'Erinnerungsvorlage',delete:'Buchung gelöscht',setup:'Einrichtung',widget:'fussball.de-Widget',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',import:'Excel-Übernahme'})[a.action]||a.action)}</small><code>${esc(a.details)}</code></div>`).join('')||empty('Noch keine Änderungen.')}</div></details></section>
  </div></div>`;
  bindBack('more');
  $('#newCatalog').onclick=()=>catalogDialog();$$('.editCatalog').forEach(b=>b.onclick=()=>catalogDialog(state.catalog.find(c=>c.id===+b.dataset.id)));
+ $('#reminderForm').onsubmit=async e=>{e.preventDefault();try{await post('reminder',{template:new FormData(e.target).get('template')});await load();render();toast('Vorlage gespeichert')}catch(err){toast(err.message,true)}};
+ $('#tplFromDefault').onclick=()=>{const t=$('#reminderForm').template;if(!t.value.trim()||confirmReplace(t))t.value=REMINDER_TPLS[0][1]};
  $('#settingsForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await post('settings',{team:f.get('team'),season:f.get('season'),paypal:f.get('paypal')});season=f.get('season');await load();render();toast('Einstellungen gespeichert')}catch(err){toast(err.message,true);b.disabled=false}};
  $('#downloadBackup').onclick=downloadBackup;pinSettings();
  $$('input[name=palette]').forEach(i=>i.onchange=async()=>{await Theme.set({palette:i.value});toast('Farbpalette „'+Theme.PALETTES.find(p=>p.key===i.value).name+'“ aktiv')});

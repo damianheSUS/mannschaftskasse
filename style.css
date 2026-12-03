@@ -246,3 +246,4 @@ textarea{resize:vertical;line-height:1.45}
 #sheetDelete{display:block;margin:12px auto 0}
 .danger-text{color:var(--bad,#c0392b)!important}
 .checkline{display:flex;gap:10px;align-items:flex-start;margin:6px 0 4px;font-size:14px;line-height:1.4}.checkline input{width:20px;height:20px;min-height:0;flex:none;margin-top:1px}
+.tplchips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
