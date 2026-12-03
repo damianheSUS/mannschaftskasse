@@ -3,8 +3,7 @@
 const Store=(()=>{
   const DB_NAME='mannschaftskasse',KV='kv',KEEP_BACKUPS=30,FORMAT='mannschaftskasse',VERSION=1;
   const MONTHS=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
-  let data=null,dbp=null,logo=null;
-  fetch('icons/logo.png').then(r=>r.ok?r.blob():null).then(b=>b&&new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b)})).then(d=>{logo=d||null}).catch(()=>{});
+  let data=null,dbp=null;
 
   // ---------- IndexedDB ----------
   function db(){
@@ -48,6 +47,10 @@ const Store=(()=>{
     d.seq=d.seq||{};for(const t of ['players','catalog','entries','audit'])d.seq[t]=Math.max(d.seq[t]||0,...d[t].map(x=>x.id||0),0);
     return d;
   }
+
+  // ---------- Darstellung (Theme, eigenes Logo) ----------
+  async function getPrefs(){return (await get('prefs'))||{}}
+  async function setPrefs(p){const cur=await getPrefs();const next={...cur,...p};for(const k in next)if(next[k]==null)delete next[k];await putMany([['prefs',next]]);return next}
 
   // ---------- Laden / Speichern ----------
   async function load(){
@@ -148,7 +151,7 @@ const Store=(()=>{
   // ---------- Sicherung, Übernahme, Export ----------
   function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
   async function exportBackup(){
-    const d=clone(data);d.exported=stamp();
+    const d=clone(data);d.exported=stamp();d.prefs=await getPrefs();
     download(`Mannschaftskasse_Sicherung_${d.exported.slice(0,10)}.json`,new Blob([JSON.stringify(d,null,1)],{type:'application/json'}));
     data.lastExport=d.exported;await putMany([['data',data]]);
   }
@@ -177,7 +180,7 @@ const Store=(()=>{
     return d;
   }
   function summarize(d){const live=d.entries.filter(e=>!e.cancelled);return {team:d.meta.team,players:d.players.length,catalog:d.catalog.length,entries:d.entries.length,charges:live.filter(e=>e.kind==='charge').reduce((s,e)=>s+e.cents,0)}}
-  async function restore(d){const before=isEmpty()?null:clone(data);audit(d,'restore',{note:'Sicherung wiederhergestellt'});await commit(d,before)}
+  async function restore(d){if(d.prefs&&typeof d.prefs==='object'){const p={};if(typeof d.prefs.palette==='string')p.palette=d.prefs.palette;if(typeof d.prefs.mode==='string')p.mode=d.prefs.mode;if(typeof d.prefs.logo==='string'&&d.prefs.logo.startsWith('data:image/'))p.logo=d.prefs.logo;await setPrefs(p)}delete d.prefs;const before=isEmpty()?null:clone(data);audit(d,'restore',{note:'Sicherung wiederhergestellt'});await commit(d,before)}
   async function backups(){return ((await get('backups'))||[]).map((b,i)=>({index:i,time:b.time,...summarize(b.data)}))}
   async function restoreLocal(i){const list=(await get('backups'))||[];if(!list[i])throw Error('Diese Sicherung gibt es nicht mehr.');await restore(check(clone(list[i].data)))}
 
@@ -197,13 +200,14 @@ const Store=(()=>{
       return [p.name,fine,drinks,fine+drinks,pd,fine+drinks-pd]}).filter(Boolean);
   }
   const euro=c=>(c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
-  function reportPdf(month,mode='download'){
+  function reportPdf(month,mode='download',opt={}){
+    const brand=opt.brand||'#2a166f',soft=opt.soft||'#e6e2f6',zebra=opt.zebra||'#f4f3fb',logo=opt.logo||null;
     const s=view(),rows=reportRows(s,month),title=MONTHS[+month.slice(5)-1]+' '+month.slice(0,4);
     const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});
     doc.setProperties({title:'Mannschaftskasse – '+title,author:s.meta.team});
     const now=new Date(),when=now.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})+', '+now.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
-    if(logo){try{doc.addImage(logo,'PNG',565-46,26,46,54)}catch{}}
-    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor('#2a166f');doc.text(s.meta.team,30,40);
+    if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(brand);doc.text(s.meta.team,30,40);
     doc.setFontSize(22);doc.setTextColor('#14122b');doc.text('Monatsbericht · '+title,30,70);
     doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text('Buchungen des Monats · Zahlungsstand: '+when,30,88);
     doc.text('„Offen“ bezieht sich nur auf diesen Monat. Frühere Rückstände sind nicht enthalten.',30,99);
@@ -211,8 +215,8 @@ const Store=(()=>{
     doc.autoTable({startY:112,margin:{left:30,right:30,bottom:40},head:[['Spieler','Strafen','Getränke','Gesamt','Bezahlt','Offen']],
       body:rows.map(r=>[r[0],...r.slice(1).map(euro)]),foot:[['SUMME',...totals.map(euro)]],showFoot:'lastPage',
       styles:{font:'helvetica',fontSize:8.2,cellPadding:{top:2.4,bottom:2.4,left:4,right:4},textColor:'#14122b',lineWidth:0},
-      headStyles:{fillColor:'#2a166f',textColor:'#ffffff',fontStyle:'bold'},footStyles:{fillColor:'#e6e2f6',textColor:'#14122b',fontStyle:'bold'},
-      alternateRowStyles:{fillColor:'#f4f3fb'},columnStyles:{0:{cellWidth:185},1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'}},
+      headStyles:{fillColor:brand,textColor:'#ffffff',fontStyle:'bold'},footStyles:{fillColor:soft,textColor:'#14122b',fontStyle:'bold'},
+      alternateRowStyles:{fillColor:zebra},columnStyles:{0:{cellWidth:185},1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'}},
       didParseCell:c=>{if(c.section!=='body'&&c.column.index>0)c.cell.styles.halign='right'}});
     doc.setFontSize(8);doc.text('Bitte offene Beträge bei der Mannschaftskasse begleichen. Bei Fragen zu einer Buchung bitte direkt melden.',30,doc.lastAutoTable.finalY+18);
     const pages=doc.getNumberOfPages();
@@ -233,5 +237,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,MONTHS};
+  return {getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,MONTHS};
 })();
