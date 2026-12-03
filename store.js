@@ -1,0 +1,223 @@
+'use strict';
+// Datenhaltung nur auf diesem Gerät (IndexedDB im Browser). Kein Server, kein Konto.
+const Store=(()=>{
+  const DB_NAME='mannschaftskasse',KV='kv',KEEP_BACKUPS=30,FORMAT='mannschaftskasse',VERSION=1;
+  const MONTHS=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+  let data=null,dbp=null;
+
+  // ---------- IndexedDB ----------
+  function db(){
+    if(!dbp)dbp=new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>r.result.createObjectStore(KV);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error||Error('Der Gerätespeicher ist nicht verfügbar.'))});
+    return dbp;
+  }
+  async function get(key){const d=await db();return new Promise((res,rej)=>{const r=d.transaction(KV).objectStore(KV).get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+  async function putMany(pairs){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(KV,'readwrite');const s=t.objectStore(KV);for(const [k,v] of pairs)s.put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error||Error('Speichern fehlgeschlagen.'));t.onabort=()=>rej(t.error||Error('Speichern fehlgeschlagen. Ist der Gerätespeicher voll?'))})}
+
+  // ---------- Hilfen ----------
+  const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`};
+  const clone=o=>JSON.parse(JSON.stringify(o));
+  function empty(){const d=new Date();const y=d.getMonth()+1>=7?d.getFullYear():d.getFullYear()-1;
+    return {format:FORMAT,version:VERSION,meta:{version:'1',team:'Meine Mannschaft',season:y+'-07'},players:[],catalog:[],entries:[],allocations:[],audit:[],seq:{players:0,catalog:0,entries:0,audit:0}}}
+  function money(v){
+    const s=String(v??'').trim().replace(/\s|€/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');
+    if(!/^\d+(\.\d{1,2})?$/.test(s))throw Error('Bitte einen gültigen Eurobetrag mit höchstens zwei Nachkommastellen eingeben.');
+    const [a,b='']=s.split('.');const c=parseInt(a,10)*100+parseInt((b+'00').slice(0,2),10);
+    if(c>100000000)throw Error('Bitte einen gültigen Eurobetrag mit höchstens zwei Nachkommastellen eingeben.');
+    return c;
+  }
+  function validDate(v){v=String(v??'');const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);const d=m&&new Date(+m[1],+m[2]-1,+m[3]);
+    if(!m||d.getMonth()!==+m[2]-1||d.getDate()!==+m[3]||+m[1]<2000||+m[1]>2100)throw Error('Bitte ein gültiges Datum zwischen 2000 und 2100 eingeben.');return v}
+  function validMonth(v){v=String(v??'');if(v.length!==7)throw Error('Bitte einen Monat auswählen.');validDate(v+'-01');return v}
+  function clean(v,limit=300){const s=String(v??'').trim();if(s.length>limit)throw Error(`Der Text darf höchstens ${limit} Zeichen lang sein.`);return s}
+  function wholeQty(v,msg){const s=String(v??'').trim();const n=parseInt(s,10);if(String(n)!==s||n<1||n>10000)throw Error(msg);return n}
+  const nextId=(d,t)=>{d.seq[t]=(d.seq[t]||0)+1;return d.seq[t]};
+  const allocatedTo=(d,chargeId)=>d.allocations.filter(a=>a.charge===chargeId&&!d.entries.find(e=>e.id===a.payment)?.cancelled).reduce((s,a)=>s+a.cents,0);
+  function addEntry(d,kind,date,player,category,label,cents,quantity=1,note='',source=''){const e={id:nextId(d,'entries'),kind,date,player,category,label,cents,quantity,note,cancelled:0,created:stamp(),source};d.entries.push(e);return e}
+  function audit(d,action,details){d.audit.push({id:nextId(d,'audit'),time:stamp(),action,details:JSON.stringify(details)});if(d.audit.length>2000)d.audit.splice(0,d.audit.length-2000)}
+  const byName=(a,b)=>a.name.localeCompare(b.name,'de',{sensitivity:'base'});
+
+  function check(d){
+    if(!d||d.format!==FORMAT||d.version!==VERSION)throw Error('Die Datei ist keine gültige Mannschaftskasse-Sicherung.');
+    for(const k of ['players','catalog','entries','allocations','audit'])if(!Array.isArray(d[k]))throw Error('Die Sicherung ist unvollständig.');
+    validMonth(d.meta?.season);if(!clean(d.meta?.team,100))throw Error('Mannschaftsname fehlt in der Sicherung.');
+    const kinds=['charge','payment','income','expense','opening'];
+    for(const e of d.entries)if(!kinds.includes(e.kind)||!Number.isInteger(e.cents)||e.cents<0||!Number.isInteger(e.id))throw Error('Ungültige Buchungen in der Sicherung.');
+    const ids=new Set(d.entries.map(e=>e.id));
+    for(const a of d.allocations)if(!ids.has(a.payment)||!ids.has(a.charge)||!(a.cents>0))throw Error('Die Sicherung enthält fehlerhafte Verknüpfungen.');
+    d.seq=d.seq||{};for(const t of ['players','catalog','entries','audit'])d.seq[t]=Math.max(d.seq[t]||0,...d[t].map(x=>x.id||0),0);
+    return d;
+  }
+
+  // ---------- Laden / Speichern ----------
+  async function load(){
+    if(data)return view();
+    data=await get('data');
+    if(!data){data=empty();await putMany([['data',data]])}
+    try{navigator.storage?.persist?.()}catch{}
+    return view();
+  }
+  const isEmpty=()=>!data.players.length&&!data.entries.length&&!data.catalog.length;
+  async function commit(next,before){
+    const backups=(await get('backups'))||[];
+    if(before)backups.unshift({time:stamp(),data:before});
+    backups.splice(KEEP_BACKUPS);
+    await putMany([['data',next],['backups',backups]]);
+    data=next;
+  }
+  function view(){
+    const d=data,active=new Set(d.entries.filter(e=>e.kind==='payment'&&!e.cancelled).map(e=>e.id));
+    return clone({meta:d.meta,players:[...d.players].sort(byName),catalog:[...d.catalog].sort(byName),
+      entries:[...d.entries].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.id-a.id),
+      allocations:d.allocations.filter(a=>active.has(a.payment)),audit:[...d.audit].reverse().slice(0,200),
+      empty:isEmpty(),lastExport:d.lastExport||null});
+  }
+
+  // ---------- Änderungen (entspricht der bisherigen PC-App) ----------
+  async function mutate(action,b){
+    const before=clone(data),d=clone(data);
+    if(action==='charge'){
+      const dt=validDate(b.date),ids=[...new Set((b.players||[]).map(Number))];
+      if(!ids.length)throw Error('Bitte mindestens einen Spieler auswählen.');
+      const cat=d.catalog.find(c=>c.id===+b.catalog&&c.active);if(!cat)throw Error('Bitte einen gültigen Eintrag im Katalog auswählen.');
+      const qty=wholeQty(b.quantity,'Die Anzahl muss zwischen 1 und 10.000 liegen.');
+      const context=clean(b.context,30);if(!['Training','Spiel','Sonstiges'].includes(context))throw Error('Ungültiger Kontext.');
+      let note=clean(b.note);if(cat.note)note=[note,cat.note].filter(Boolean).join(' · ');
+      for(const pid of ids){
+        if(!d.players.find(p=>p.id===pid&&p.active))throw Error('Ein ausgewählter Spieler ist nicht aktiv.');
+        const q=b.quantities?.[pid]!=null&&b.quantities[pid]!==''?wholeQty(b.quantities[pid],'Jede Anzahl muss eine ganze Zahl zwischen 1 und 10.000 sein.'):qty;
+        addEntry(d,'charge',dt,pid,cat.unit==='Getränke'?'Getränke':'Strafen',cat.name,cat.cents*q,q,context+(note?' · '+note:''));
+      }
+    }else if(action==='edit_entry'){
+      const e=d.entries.find(x=>x.id===+b.id&&!x.cancelled);if(!e)throw Error('Die Buchung ist nicht mehr aktiv. Bitte die Übersicht neu öffnen.');
+      const prev=clone(e),dt=validDate(b.date),note=clean(b.note,600);
+      let {label,player:pid,category,cents:amount,quantity}=e;
+      if(e.kind==='charge'){
+        pid=+b.player;quantity=wholeQty(b.quantity,'Bitte eine ganze Anzahl zwischen 1 und 10.000 eingeben.');
+        if(!d.players.find(p=>p.id===pid))throw Error('Spieler nicht gefunden.');
+        if(b.catalog){const cat=d.catalog.find(c=>c.id===+b.catalog&&c.active);if(!cat)throw Error('Katalogeintrag nicht gefunden.');label=cat.name;category=cat.unit==='Getränke'?'Getränke':'Strafen';amount=cat.cents*quantity}
+        else{if((e.cents*quantity)%e.quantity)throw Error('Der historische Preis lässt sich nicht centgenau aufteilen. Bitte einen Katalogeintrag wählen.');amount=e.cents*quantity/e.quantity}
+        const alloc=allocatedTo(d,e.id);
+        if(alloc&&(pid!==e.player||dt.slice(0,7)!==e.date.slice(0,7)||amount<alloc))throw Error('Bereits zugeordnete Zahlungen: Für einen anderen Spieler oder Monat bzw. einen Betrag unter der Zahlung zuerst die zugehörige Zahlung stornieren.');
+      }else if(e.kind!=='payment'){
+        amount=money(b.amount);label=clean(b.label);
+        if(!label||(amount<=0&&e.kind!=='opening'))throw Error('Bitte Buchungstext und einen positiven Betrag eingeben.');
+      }
+      Object.assign(e,{date:dt,player:pid,category,label,cents:amount,quantity,note});
+      b={id:e.id,vorher:prev,nachher:clone(e)};
+    }else if(action==='payment'){
+      const dt=validDate(b.date),month=validMonth(b.month),pid=+b.player,amount=money(b.amount);
+      if(amount<=0)throw Error('Der Zahlungsbetrag muss größer als null sein.');
+      const rows=d.entries.filter(e=>e.kind==='charge'&&!e.cancelled&&e.player===pid&&e.date.slice(0,7)===month).sort((a,c)=>a.date<c.date?-1:a.date>c.date?1:a.id-c.id).map(e=>({id:e.id,open:e.cents-allocatedTo(d,e.id)}));
+      if(amount>rows.reduce((s,r)=>s+r.open,0))throw Error('Die Zahlung überschreitet den offenen Betrag dieses Monats. Bitte den Monat oder Betrag prüfen.');
+      const p=addEntry(d,'payment',dt,pid,'Zahlung','Zahlung für '+month,amount,1,clean(b.note));
+      let rest=amount;for(const r of rows){const take=Math.min(rest,r.open);if(take>0){d.allocations.push({payment:p.id,charge:r.id,cents:take});rest-=take}}
+    }else if(action==='cash'){
+      const kind=b.kind,dt=validDate(b.date),amount=money(b.amount),label=clean(b.label);
+      if(!['income','expense','opening'].includes(kind))throw Error('Ungültige Buchungsart.');
+      if(!label)throw Error('Bitte einen Buchungstext eingeben.');
+      if(kind!=='opening'&&amount<=0)throw Error('Bitte einen Betrag größer als null eingeben.');
+      if(kind==='opening'&&d.entries.some(e=>e.kind==='opening'&&!e.cancelled))throw Error('Ein Anfangsbestand ist bereits vorhanden. Für eine Korrektur zuerst den alten Eintrag stornieren.');
+      addEntry(d,kind,dt,null,'Kasse',label,amount,1,clean(b.note));
+    }else if(action==='cancel'){
+      const reason=clean(b.reason);if(!reason)throw Error('Bitte einen Grund für die Stornierung eingeben.');
+      const e=d.entries.find(x=>x.id===+b.id&&!x.cancelled);if(!e)throw Error('Diese Buchung ist nicht mehr aktiv.');
+      if(e.kind==='charge'&&allocatedTo(d,e.id))throw Error('Diese Buchung wurde bereits ganz oder teilweise bezahlt. Bitte zuerst die zugehörige Zahlung stornieren.');
+      e.cancelled=1;b={id:e.id,reason};
+    }else if(action==='player'){
+      const name=clean(b.name,100);if(!name)throw Error('Bitte einen Spielernamen eingeben.');
+      const dup=d.players.find(p=>p.name.toLowerCase()===name.toLowerCase()&&p.id!==+b.id);if(dup)throw Error('Dieser Name existiert bereits.');
+      if(b.id){const p=d.players.find(p=>p.id===+b.id);if(!p)throw Error('Spieler nicht gefunden.');p.name=name;p.active=b.active===false?0:1}
+      else d.players.push({id:nextId(d,'players'),name,active:1});
+    }else if(action==='catalog'){
+      const name=clean(b.name,180),amount=money(b.amount),unit=b.unit,context=clean(b.context,30);
+      if(!name||!['fix','Anzahl','Getränke'].includes(unit))throw Error('Bitte Name und gültige Berechnungsart angeben.');
+      if(d.catalog.find(c=>c.name.toLowerCase()===name.toLowerCase()&&c.id!==+b.id))throw Error('Dieser Name existiert bereits.');
+      const v={name,cents:amount,unit,context,note:clean(b.note),active:b.active===false?0:1};
+      if(b.id){const c=d.catalog.find(c=>c.id===+b.id);if(!c)throw Error('Katalogeintrag nicht gefunden.');Object.assign(c,v)}
+      else d.catalog.push({id:nextId(d,'catalog'),...v});
+    }else if(action==='settings'){
+      const team=clean(b.team,100),season=validMonth(b.season);if(!team)throw Error('Bitte den Mannschaftsnamen eingeben.');
+      d.meta.team=team;d.meta.season=season;
+    }else throw Error('Unbekannte Aktion.');
+    audit(d,action,b);
+    await commit(d,before);
+    return {ok:true};
+  }
+
+  // ---------- Sicherung, Übernahme, Export ----------
+  function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+  async function exportBackup(){
+    const d=clone(data);d.exported=stamp();
+    download(`Mannschaftskasse_Sicherung_${d.exported.slice(0,10)}.json`,new Blob([JSON.stringify(d,null,1)],{type:'application/json'}));
+    data.lastExport=d.exported;await putMany([['data',data]]);
+  }
+  async function fromSqlite(buf){
+    if(!window.initSqlJs)await new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/sql-wasm.js';s.onload=res;s.onerror=()=>rej(Error('Das Lesemodul konnte nicht geladen werden.'));document.head.append(s)});
+    const SQL=await initSqlJs({locateFile:f=>'vendor/'+f});
+    let db;try{db=new SQL.Database(new Uint8Array(buf))}catch{throw Error('Die Datei ist keine gültige Mannschaftskasse-Datenbank.')}
+    try{
+      const rows=q=>{const r=db.exec(q)[0];return r?r.values.map(v=>Object.fromEntries(r.columns.map((c,i)=>[c,v[i]]))):[]};
+      let meta;try{meta=Object.fromEntries(rows('SELECT key,value FROM meta').map(r=>[r.key,r.value]))}catch{throw Error('Die Datei ist keine Datenbank der Mannschaftskasse.')}
+      if(meta.version!=='1')throw Error('Diese Datenbankversion wird nicht unterstützt.');
+      const d={format:FORMAT,version:VERSION,meta:{version:'1',team:meta.team,season:meta.season},
+        players:rows('SELECT id,name,active FROM players'),catalog:rows('SELECT id,name,cents,unit,context,note,active FROM catalog'),
+        entries:rows('SELECT * FROM entries').map(e=>({...e,player:e.player??null})),allocations:rows('SELECT payment,charge,cents FROM allocations'),
+        audit:rows('SELECT id,time,action,details FROM audit ORDER BY id'),seq:{}};
+      return d;
+    }finally{db.close()}
+  }
+  async function readBackupFile(file){
+    if(file.size>30000000)throw Error('Die Datei ist zu groß.');
+    const buf=await file.arrayBuffer(),head=new TextDecoder().decode(new Uint8Array(buf.slice(0,16)));
+    let d;
+    if(head.startsWith('SQLite format 3'))d=await fromSqlite(buf);
+    else{try{d=JSON.parse(new TextDecoder().decode(buf))}catch{throw Error('Die Datei ist keine gültige Mannschaftskasse-Sicherung.')}}
+    check(d);delete d.exported;delete d.lastExport;
+    return d;
+  }
+  function summarize(d){const live=d.entries.filter(e=>!e.cancelled);return {team:d.meta.team,players:d.players.length,catalog:d.catalog.length,entries:d.entries.length,charges:live.filter(e=>e.kind==='charge').reduce((s,e)=>s+e.cents,0)}}
+  async function restore(d){const before=isEmpty()?null:clone(data);audit(d,'restore',{note:'Sicherung wiederhergestellt'});await commit(d,before)}
+  async function backups(){return ((await get('backups'))||[]).map((b,i)=>({index:i,time:b.time,...summarize(b.data)}))}
+  async function restoreLocal(i){const list=(await get('backups'))||[];if(!list[i])throw Error('Diese Sicherung gibt es nicht mehr.');await restore(check(clone(list[i].data)))}
+
+  function csv(){
+    const names=Object.fromEntries(data.players.map(p=>[p.id,p.name]));
+    const esc=v=>{if(typeof v==='string'&&/^[=+\-@\t\r]/.test(v))v="'"+v;v=String(v??'');return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+    const lines=[['ID','Art','Datum','Spieler','Kategorie','Text','Betrag EUR','Anzahl','Notiz','Storniert','Quelle']];
+    for(const e of view().entries)lines.push([e.id,e.kind,e.date,names[e.player]||'',e.category,e.label,(e.cents/100).toFixed(2).replace('.',','),e.quantity,e.note,e.cancelled,e.source]);
+    download('Mannschaftskasse.csv',new Blob(['﻿'+lines.map(l=>l.map(esc).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  }
+
+  function reportRows(s,month){
+    const paid={};for(const a of s.allocations)paid[a.charge]=(paid[a.charge]||0)+a.cents;
+    return s.players.map(p=>{const es=s.entries.filter(e=>e.player===p.id&&e.kind==='charge'&&!e.cancelled&&e.date.slice(0,7)===month);
+      if(!p.active&&!es.length)return null;
+      const fine=es.filter(e=>e.category==='Strafen').reduce((x,e)=>x+e.cents,0),drinks=es.filter(e=>e.category==='Getränke').reduce((x,e)=>x+e.cents,0),pd=es.reduce((x,e)=>x+(paid[e.id]||0),0);
+      return [p.name,fine,drinks,fine+drinks,pd,fine+drinks-pd]}).filter(Boolean);
+  }
+  const euro=c=>(c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+  function reportPdf(month,mode='download'){
+    const s=view(),rows=reportRows(s,month),title=MONTHS[+month.slice(5)-1]+' '+month.slice(0,4);
+    const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});
+    doc.setProperties({title:'Mannschaftskasse – '+title,author:s.meta.team});
+    const now=new Date(),when=now.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})+', '+now.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor('#245747');doc.text(s.meta.team,30,40);
+    doc.setFontSize(22);doc.setTextColor('#202d28');doc.text('Monatsbericht · '+title,30,70);
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text('Buchungen des Monats · Zahlungsstand: '+when,30,88);
+    doc.text('„Offen“ bezieht sich nur auf diesen Monat. Frühere Rückstände sind nicht enthalten.',30,99);
+    const totals=[1,2,3,4,5].map(i=>rows.reduce((x,r)=>x+r[i],0));
+    doc.autoTable({startY:112,margin:{left:30,right:30,bottom:40},head:[['Spieler','Strafen','Getränke','Gesamt','Bezahlt','Offen']],
+      body:rows.map(r=>[r[0],...r.slice(1).map(euro)]),foot:[['SUMME',...totals.map(euro)]],showFoot:'lastPage',
+      styles:{font:'helvetica',fontSize:8.2,cellPadding:{top:2.4,bottom:2.4,left:4,right:4},textColor:'#202d28',lineWidth:0},
+      headStyles:{fillColor:'#203e34',textColor:'#ffffff',fontStyle:'bold'},footStyles:{fillColor:'#e0ebe4',textColor:'#202d28',fontStyle:'bold'},
+      alternateRowStyles:{fillColor:'#f1f5f2'},columnStyles:{0:{cellWidth:185},1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'}},
+      didParseCell:c=>{if(c.section!=='body'&&c.column.index>0)c.cell.styles.halign='right'}});
+    doc.setFontSize(8);doc.text('Bitte offene Beträge bei der Mannschaftskasse begleichen. Bei Fragen zu einer Buchung bitte direkt melden.',30,doc.lastAutoTable.finalY+18);
+    const pages=doc.getNumberOfPages();
+    for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor('#69756e');doc.text('Mannschaftskasse · '+title,30,822);doc.text('Seite '+i,565,822,{align:'right'})}
+    const name=`Monatsbericht_${month}.pdf`;
+    if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
+  }
+
+  return {load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,MONTHS};
+})();
