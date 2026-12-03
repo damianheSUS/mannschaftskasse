@@ -152,6 +152,8 @@ const Store=(()=>{
       const team=clean(b.team,100),season=validMonth(b.season);if(!team)throw Error('Bitte den Mannschaftsnamen eingeben.');
       d.meta.team=team;d.meta.season=season;
       if('paypal' in b){let v=clean(b.paypal,200);if(v&&!/^https?:\/\//i.test(v))v='https://'+v;if(v&&!/^https:\/\/[^\s/]+\.[^\s]+$/i.test(v))throw Error('Bitte einen gültigen PayPal-Link eingeben, z. B. paypal.me/deinname.');d.meta.paypal=v}
+    }else if(action==='reminder'){
+      d.meta.reminderTpl=clean(b.template,3000);b={length:d.meta.reminderTpl.length};
     }else if(action==='widget'){
       const v=String(b.code||'').trim();if(v.length>8000)throw Error('Der Widget-Code ist zu lang.');
       if(v&&!/fussball\.de/i.test(v))throw Error('Das sieht nicht nach einem Widget-Code von fussball.de aus.');
