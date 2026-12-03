@@ -151,6 +151,7 @@ const Store=(()=>{
     }else if(action==='settings'){
       const team=clean(b.team,100),season=validMonth(b.season);if(!team)throw Error('Bitte den Mannschaftsnamen eingeben.');
       d.meta.team=team;d.meta.season=season;
+      if('paypal' in b){let v=clean(b.paypal,200);if(v&&!/^https?:\/\//i.test(v))v='https://'+v;if(v&&!/^https:\/\/[^\s/]+\.[^\s]+$/i.test(v))throw Error('Bitte einen gültigen PayPal-Link eingeben, z. B. paypal.me/deinname.');d.meta.paypal=v}
     }else throw Error('Unbekannte Aktion.');
     audit(d,action,b);
     await commit(d,before);

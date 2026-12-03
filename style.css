@@ -232,3 +232,8 @@ td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.num{t
 .sizecount>b{padding-top:7px}.sizecount>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .sizecount .pchip em{font-style:normal;color:var(--brand);font-weight:750}
 table.kit tr.kitrow{cursor:pointer}table.kit td:first-child{font-weight:700}
+
+/* Erinnerung & Geburtstage */
+.hero .duo{margin-top:14px}.hero .duo .btn{width:100%;margin-top:0}
+.badge-ico.bday{background:color-mix(in srgb,var(--brand) 14%,transparent);color:var(--brand)}
+textarea{resize:vertical;line-height:1.45}
