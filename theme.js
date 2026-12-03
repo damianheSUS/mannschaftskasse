@@ -46,8 +46,27 @@ const Theme=(()=>{
   // Sofort mit der zuletzt bekannten Palette starten (verhindert Aufblitzen), dann echte Einstellungen laden.
   try{const c=JSON.parse(localStorage.getItem('mk-theme')||'null');if(c)Object.assign(current,c)}catch{}
   apply();mq?.addEventListener?.('change',()=>current.mode==='system'&&apply());
-  async function init(){try{const p=await Store.getPrefs();current={palette:p.palette||DEFAULT,mode:p.mode||'system',logo:p.logo||null};cache();apply()}catch{}}
+  async function init(){try{const p=await Store.getPrefs();current={palette:p.palette||DEFAULT,mode:p.mode||'system',logo:p.logo||null};cache();apply();
+    if(current.logo&&!p.logoFixed){try{const f=await fixLogo(current.logo);if(f)current.logo=f;await Store.setPrefs({logo:current.logo,logoFixed:1});apply()}catch{}}}catch{}}
   async function set(p){current={...current,...p};await Store.setPrefs({palette:current.palette,mode:current.mode,logo:current.logo});cache();apply()}
+  // Entfernt einen einfarbigen hellen Hintergrund (z. B. weißes JPG), damit das Logo überall sauber aussieht.
+  function cutout(c){
+    const w=c.width,h=c.height,x=c.getContext('2d'),im=x.getImageData(0,0,w,h),d=im.data,at=(i,j)=>(j*w+i)*4;
+    const corners=[at(0,0),at(w-1,0),at(0,h-1),at(w-1,h-1)];
+    if(!corners.every(k=>d[k+3]>200&&d[k]>190&&d[k+1]>190&&d[k+2]>190))return false;
+    const br=corners.reduce((s,k)=>s+d[k],0)/4,bg=corners.reduce((s,k)=>s+d[k+1],0)/4,bb=corners.reduce((s,k)=>s+d[k+2],0)/4;
+    const dist=k=>Math.max(Math.abs(d[k]-br),Math.abs(d[k+1]-bg),Math.abs(d[k+2]-bb));
+    const seen=new Uint8Array(w*h),st=[];
+    for(let i=0;i<w;i++){st.push(i,0,i,h-1)}for(let j=0;j<h;j++){st.push(0,j,w-1,j)}
+    while(st.length){const j=st.pop(),i=st.pop();if(i<0||j<0||i>=w||j>=h)continue;const n=j*w+i;if(seen[n])continue;seen[n]=1;const k=n*4,dd=dist(k);
+      if(dd<=60){d[k+3]=dd<=25?0:Math.round(d[k+3]*(dd-25)/35);if(dd<=25)st.push(i+1,j,i-1,j,i,j+1,i,j-1)}}
+    x.putImageData(im,0,0);return true;
+  }
+  async function fixLogo(src){
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
+    const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);
+    return cutout(c)?c.toDataURL('image/png'):null;
+  }
   async function readLogo(file){
     if(!file)throw Error('Bitte eine Bilddatei auswählen.');
     if(!/^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(file.type))throw Error('Bitte ein Bild im Format PNG, JPG, WEBP, GIF oder SVG wählen.');
@@ -56,7 +75,7 @@ const Theme=(()=>{
     try{
       const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(Error('Das Bild konnte nicht gelesen werden.'));i.src=url});
       const max=384,sc=Math.min(1,max/Math.max(img.naturalWidth||max,img.naturalHeight||max)),w=Math.max(1,Math.round((img.naturalWidth||max)*sc)),h=Math.max(1,Math.round((img.naturalHeight||max)*sc));
-      const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
+      const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);cutout(c);
       return c.toDataURL('image/png');
     }finally{URL.revokeObjectURL(url)}
   }
@@ -67,5 +86,5 @@ const Theme=(()=>{
     try{const b=await (await fetch(src)).blob();return await new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b)})}catch{return null}
   }
   const swatch=(p,dark=false)=>{const t=tokens(p,dark);return `linear-gradient(135deg,${t['--hero-a']},${t['--hero-b']})`};
-  return {PALETTES,init,set,get:()=>({...current}),apply,readLogo,logoUrl,pdfColors,pdfLogo,swatch,tokens,isDark};
+  return {PALETTES,cutout,init,set,get:()=>({...current}),apply,readLogo,logoUrl,pdfColors,pdfLogo,swatch,tokens,isDark};
 })();

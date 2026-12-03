@@ -247,3 +247,9 @@ textarea{resize:vertical;line-height:1.45}
 .danger-text{color:var(--bad,#c0392b)!important}
 .checkline{display:flex;gap:10px;align-items:flex-start;margin:6px 0 4px;font-size:14px;line-height:1.4}.checkline input{width:20px;height:20px;min-height:0;flex:none;margin-top:1px}
 .tplchips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+
+/* Profilbilder */
+.avatar.photo{object-fit:cover;padding:0;background:var(--surface-2)}
+.photo-edit{display:flex;align-items:center;gap:12px;margin:4px 0 14px;flex-wrap:wrap}.photo-edit .avatar{width:64px;height:64px;font-size:20px}
+.player-top{display:flex;gap:14px;align-items:center;margin:-6px 0 14px}.player-top .profile-chips,.player-top .profile-empty{margin:0}
+.player-photo{flex:none;width:84px;height:84px;border-radius:50%;object-fit:cover;box-shadow:0 6px 20px rgb(0 0 0/.12)}

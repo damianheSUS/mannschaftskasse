@@ -147,6 +147,7 @@ const Store=(()=>{
       if('birthday' in b){const v=String(b.birthday||'').trim();if(v){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v),dt=m&&new Date(v+'T12:00:00');if(!m||isNaN(dt)||dt.toISOString().slice(0,10)!==v||+m[1]<1900||dt>new Date())throw Error('Bitte einen gültigen Geburtstag eingeben.')}prof.birthday=v}
       if('number' in b){const v=String(b.number??'').trim();if(v&&!/^\d{1,3}$/.test(v))throw Error('Die Trikotnummer muss eine Zahl von 0 bis 999 sein.');prof.number=v}
       for(const k of ['shirt','jacket','shorts'])if(k in b)prof[k]=clean(b[k],12);
+      if('photo' in b){const v=String(b.photo||'');if(v&&(!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)||v.length>120000))throw Error('Das Profilbild ist ungültig oder zu groß.');prof.photo=v}
       if(b.id){const p=d.players.find(p=>p.id===+b.id);if(!p)throw Error('Spieler nicht gefunden.');p.name=name;p.active=b.active===false?0:1;Object.assign(p,prof)}
       else d.players.push({id:nextId(d,'players'),name,active:1,...prof});
     }else if(action==='player_delete'){
@@ -172,6 +173,7 @@ const Store=(()=>{
       if(v&&!/fussball\.de/i.test(v))throw Error('Das sieht nicht nach einem Widget-Code von fussball.de aus.');
       d.meta.fbWidget=v;b={length:v.length};
     }else throw Error('Unbekannte Aktion.');
+    if(b&&b.photo)b={...b,photo:'(Bild)'};
     audit(d,action,b);
     await commit(d,before);
     return {ok:true};
