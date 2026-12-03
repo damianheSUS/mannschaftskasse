@@ -234,6 +234,39 @@ const Store=(()=>{
     if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
   }
 
+  // ---------- Kader & Größen (für Bestellungen) ----------
+  const SIZE_ORDER=['XS','S','M','L','XL','XXL','3XL','4XL'];
+  function kitRows(all){
+    return data.players.filter(p=>all||p.active).map(p=>({name:p.name,number:p.number||'',shirt:p.shirt||'',shorts:p.shorts||'',shoes:p.shoes||'',birthday:p.birthday||'',active:p.active}))
+      .sort((a,b)=>(a.number===''?1e4:+a.number)-(b.number===''?1e4:+b.number)||a.name.localeCompare(b.name,'de'));
+  }
+  function sizeCounts(rows,k){const c={};for(const r of rows)if(r[k])c[r[k]]=(c[r[k]]||0)+1;
+    const keys=Object.keys(c).sort((a,b)=>{const ia=SIZE_ORDER.indexOf(a),ib=SIZE_ORDER.indexOf(b);if(ia>=0&&ib>=0)return ia-ib;if(ia>=0||ib>=0)return ia>=0?-1:1;return (parseFloat(a)||0)-(parseFloat(b)||0)||a.localeCompare(b)});
+    return keys.map(x=>[x,c[x]])}
+  const bdLabel=b=>b?b.slice(8,10)+'.'+b.slice(5,7)+'.'+b.slice(0,4):'';
+  function kitPdf(mode='download',opt={},all=false){
+    const brand=opt.brand||'#2a166f',soft=opt.soft||'#e6e2f6',zebra=opt.zebra||'#f4f3fb',logo=opt.logo||null;
+    const rows=kitRows(all),{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});
+    doc.setProperties({title:'Kader & Größen',author:data.meta.team});
+    if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(brand);doc.text(data.meta.team,30,40);
+    doc.setFontSize(22);doc.setTextColor('#14122b');doc.text('Kader & Größen',30,70);
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text((all?'Alle Spieler':'Aktive Spieler')+' · '+rows.length+' Spieler · Stand '+new Date().toLocaleDateString('de-DE'),30,88);
+    const st={font:'helvetica',fontSize:9,cellPadding:{top:3,bottom:3,left:5,right:5},textColor:'#14122b',lineWidth:0};
+    const block=(title,k)=>{const c=sizeCounts(rows,k),missing=rows.filter(r=>!r[k]).length;return [title,c.map(([x,n])=>x+': '+n).join('   ')||'–',missing?missing+' ohne Angabe':'']};
+    doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Anzahl pro Größe',30,114);
+    doc.autoTable({startY:122,margin:{left:30,right:30,bottom:40},body:[block('Trikot','shirt'),block('Hose','shorts'),block('Schuhe','shoes')],styles:st,
+      alternateRowStyles:{fillColor:zebra},columnStyles:{0:{cellWidth:60,fontStyle:'bold'},2:{cellWidth:90,textColor:'#6a6884'}}});
+    const y=doc.lastAutoTable.finalY+28;doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Spieler',30,y);
+    doc.autoTable({startY:y+8,margin:{left:30,right:30,bottom:40},head:[['Nr.','Spieler','Trikot','Hose','Schuhe','Geburtstag']],
+      body:rows.map(r=>[r.number,r.name+(r.active?'':' (inaktiv)'),r.shirt,r.shorts,r.shoes,bdLabel(r.birthday)]),styles:st,
+      headStyles:{fillColor:brand,textColor:'#ffffff',fontStyle:'bold'},alternateRowStyles:{fillColor:zebra},
+      columnStyles:{0:{cellWidth:36,halign:'right'},1:{cellWidth:200},5:{halign:'right'}}});
+    const pages=doc.getNumberOfPages();
+    for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor('#6a6884');doc.text('Mannschaftskasse · Kader & Größen',30,822);doc.text('Seite '+i,565,822,{align:'right'})}
+    const name='Kader_Groessen.pdf';
+    if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
+  }
 
   // ---------- PIN-Sperre (nur Bildschirmsperre, keine Verschlüsselung) ----------
   const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -246,5 +279,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,MONTHS};
+  return {getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();

@@ -226,3 +226,9 @@ td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.num{t
 .pchip{display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600}.pchip .fi{color:var(--brand);font-size:14px}
 .profile-empty{display:block;margin:-8px 0 14px}
 #deletePlayer{margin-top:6px}
+
+/* Kader & Größen */
+.sizecount{display:grid;grid-template-columns:70px 1fr;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}.sizecount:first-of-type{border-top:0}
+.sizecount>b{padding-top:7px}.sizecount>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sizecount .pchip em{font-style:normal;color:var(--brand);font-weight:750}
+table.kit tr.kitrow{cursor:pointer}table.kit td:first-child{font-weight:700}
