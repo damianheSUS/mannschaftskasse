@@ -2,12 +2,18 @@
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mannschaftskasse</title>
 <meta name="description" content="Mannschaftskasse für Strafen, Getränke und Zahlungen. Ohne Konto, die Daten bleiben auf deinem Gerät.">
-<meta name="theme-color" content="#173e31"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kasse"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0f1613" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kasse"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css"></head>
-<body><aside><div class="brand"><span class="badge">MK</span><div>Mannschaftskasse<small>Alles im Blick. Für dein Team.</small></div></div><div class="nav-label">DEINE MANNSCHAFT</div><nav>
-<button data-view="overview" class="selected"><span>◫</span> Übersicht</button><button data-view="charge"><span>＋</span> Schnelleingabe</button><button data-view="recent"><span>↺</span> Letzte Einträge</button><button data-view="players"><span>♙</span> Spielerkonten</button><button data-view="cash"><span>€</span> Kassenbuch</button><button data-view="report"><span>▤</span> Monatsbericht</button><button data-view="settings"><span>⚙</span> Verwaltung</button>
-</nav><div class="aside-bottom"><i></i> Nur auf diesem Gerät<small>Automatisch gespeichert<br>Keine Cloud · kein Benutzerkonto</small></div></aside>
-<main><header><div id="team"></div><div class="season"><span>Saison</span><select id="seasonSelect" aria-label="Angezeigte Saison"></select></div></header><div id="content" aria-live="polite"></div><footer>Deine Mannschaft. Deine Kasse. <span>Die Daten bleiben in diesem Browser auf diesem Gerät.</span></footer></main>
-<div id="toast" role="status"></div><dialog id="dialog"><div id="dialogContent"></div></dialog>
-<script src="vendor/jspdf.umd.min.js" defer></script><script src="vendor/jspdf.plugin.autotable.min.js" defer></script><script src="store.js" defer></script><script src="app.js" defer></script></body></html>
+<body>
+<aside id="side"></aside>
+<div class="app">
+ <header class="topbar"><div class="top-team"><span class="logo sm">MK</span><span id="topTeam"></span></div><select id="seasonSelect" class="season" aria-label="Angezeigte Saison"></select></header>
+ <main id="content" aria-live="polite"></main>
+</div>
+<nav id="tabbar" aria-label="Navigation"></nav>
+<div id="toast" role="status"></div>
+<dialog id="dialog"><div id="dialogContent"></div></dialog>
+<script src="vendor/jspdf.umd.min.js" defer></script><script src="vendor/jspdf.plugin.autotable.min.js" defer></script><script src="store.js" defer></script><script src="app.js" defer></script>
+</body></html>

@@ -219,5 +219,17 @@ const Store=(()=>{
     if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
   }
 
-  return {load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,MONTHS};
+
+  // ---------- PIN-Sperre (nur Bildschirmsperre, keine Verschlüsselung) ----------
+  const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  async function hashPin(pin,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:150000,hash:'SHA-256'},k,256))}
+  async function hasLock(){return !!(await get('lock'))}
+  async function setLock(pin){
+    if(pin==null){await putMany([['lock',null]]);return}
+    if(!/^\d{4,8}$/.test(pin))throw Error('Die PIN muss aus 4 bis 8 Ziffern bestehen.');
+    const salt=hex(crypto.getRandomValues(new Uint8Array(16)));await putMany([['lock',{salt,hash:await hashPin(pin,salt)}]]);
+  }
+  async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
+
+  return {hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,MONTHS};
 })();
