@@ -28,6 +28,7 @@ const kindLabel=k=>({charge:'Belastung',payment:'Zahlung',income:'Einnahme',expe
 // ---------- Icons ----------
 const ICONS={
  home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>',
+ kit:'<path d="M8 3 3.5 5.5 2 10l3.2 1.3L6 10v11h12V10l.8 1.3L22 10l-1.5-4.5L16 3c-.6 1.5-2.1 2.5-4 2.5S8.6 4.5 8 3z"/>',
  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',
  wallet:'<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="3.5" y="8" width="17" height="11.5" rx="2.5"/><circle cx="16" cy="13.8" r="1.2"/>',
@@ -61,7 +62,7 @@ const icon=(n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden=
 
 // ---------- Grundgerüst ----------
 const NAV=[['overview','home','Übersicht'],['players','users','Spieler'],['charge','plus','Erfassen'],['cash','wallet','Kasse'],['more','more','Mehr']];
-const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['report','file','Monatsbericht'],['settings','settings','Verwaltung']];
+const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['report','file','Monatsbericht'],['kit','kit','Kader & Größen'],['settings','settings','Verwaltung']];
 function shell(){
  $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${logoSrc()}" alt=""><div><b>Mannschaftskasse</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span>Daten nur auf diesem Gerät</span></div>`;
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
@@ -73,7 +74,7 @@ async function load(){state=await Store.load()}
 async function post(action,data){return Store.mutate(action,data)}
 async function save(action,data,button){if(button)button.disabled=true;try{await post(action,data);await load();closeSheet();render();toast('Gespeichert')}catch(e){const err=$('#formError');if(err)err.textContent=e.message;else toast(e.message,true)}finally{if(button)button.disabled=false}}
 function show(v){view=v;render();window.scrollTo(0,0)}
-const parentOf=v=>['recent','report','settings'].includes(v)?'more':v;
+const parentOf=v=>['recent','report','kit','settings'].includes(v)?'more':v;
 function render(){
  $('#topTeam').textContent=state.meta.team;$('#sideTeam').textContent=state.meta.team;
  const seasons=new Set([state.meta.season,season]);const start=state.meta.season.slice(5);state.entries.forEach(e=>{let y=+e.date.slice(0,4);if(e.date.slice(5,7)<start)y--;seasons.add(y+'-'+start)});
@@ -82,7 +83,7 @@ function render(){
  $$('#tabbar [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===parentOf(view)));
  document.body.dataset.view=view;
  if(state.empty&&view==='overview')return welcomeView();
- ({overview,charge:chargeView,recent:recentView,players:playersView,cash:cashView,report:reportView,settings:settingsView,more:moreView}[view])();
+ ({overview,charge:chargeView,recent:recentView,players:playersView,cash:cashView,report:reportView,kit:kitView,settings:settingsView,more:moreView}[view])();
 }
 const head=(title,sub='',action='',back='')=>`<div class="pagehead">${back?`<button class="iconbtn back" id="backBtn" aria-label="Zurück">${icon('back')}</button>`:''}<div class="ph-text"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action?`<div class="ph-actions">${action}</div>`:''}</div>`;
 const empty=(text)=>`<div class="empty">${text}</div>`;
@@ -267,7 +268,7 @@ function cashDialog(kind){dialog(`<h2>${kindLabel(kind)}</h2>${kind==='opening'?
 // ---------- Mehr ----------
 function moreView(){
  const item=(k,i,t,s)=>`<button class="row nav-row" data-go="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${s}</small></span>${icon('chevron','chev')}</button>`;
- $('#content').innerHTML=head('Mehr')+`<section class="panel"><div class="list">${item('recent','clock','Letzte Einträge','Bearbeiten und stornieren')}${item('report','file','Monatsbericht','PDF für die Kabine')}${item('settings','settings','Verwaltung','Katalog, Saison, PIN, Sicherungen')}</div></section>
+ $('#content').innerHTML=head('Mehr')+`<section class="panel"><div class="list">${item('recent','clock','Letzte Einträge','Bearbeiten und stornieren')}${item('report','file','Monatsbericht','PDF für die Kabine')}${item('kit','kit','Kader & Größen','Nummern und Größen für Bestellungen')}${item('settings','settings','Verwaltung','Katalog, Saison, PIN, Sicherungen')}</div></section>
  <div class="notice">${icon('shield')}<div>Alle Daten liegen nur in diesem Browser auf diesem Gerät. Lade regelmäßig unter „Verwaltung“ eine Sicherung herunter.</div></div>`;
  $$('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
 }
@@ -284,6 +285,23 @@ function reportView(){
  <article class="report-sheet"><div class="report-top"><div><small>${esc(state.meta.team)}</small><h2>${monthLabel(month)}</h2></div><img class="clublogo" src="${logoSrc()}" alt=""></div><p class="muted small">Zahlungsstand ${dateLabel(today())}. „Offen“ bezieht sich nur auf diesen Monat.</p>
  <div class="tablewrap"><table><thead><tr><th>Spieler</th><th class="num">Strafen</th><th class="num">Getränke</th><th class="num">Gesamt</th><th class="num">Bezahlt</th><th class="num">Offen</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.p.name)}</td>${['fine','drinks','total','paid','open'].map(k=>`<td class="num">${eur(r[k])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Summe</td>${['fine','drinks','total','paid','open'].map(k=>`<td class="num">${eur(tot(k))}</td>`).join('')}</tr></tfoot></table></div></article>`;
  bindBack('more');$('#reportMonth').onchange=e=>{month=e.target.value;reportView()};const pdf=async m=>{try{Store.reportPdf(month,m,{...Theme.pdfColors(),logo:await Theme.pdfLogo()})}catch(err){toast(err.message,true)}};$('#downloadPdf').onclick=()=>pdf('download');$('#openPdf').onclick=()=>pdf('open');
+}
+
+// ---------- Kader & Größen ----------
+let kitAll=false;
+function kitView(){
+ const rows=Store.kitRows(kitAll),missing=rows.filter(r=>!r.shirt||!r.shorts||!r.number).length;
+ const counts=(t,k)=>{const c=Store.sizeCounts(rows,k),m=rows.filter(r=>!r[k]).length;return `<div class="sizecount"><b>${t}</b><div>${c.map(([x,n])=>`<span class="pchip">${esc(x)} <em>${n}×</em></span>`).join('')||'<span class="muted small">noch keine Angaben</span>'}${m&&c.length?`<span class="muted small">${m} ohne Angabe</span>`:''}</div></div>`};
+ $('#content').innerHTML=head('Kader & Größen','Trikotnummern und Größen, z. B. für eine Bestellung.','','back')+
+ `<div class="toolbar"><div class="segmented"><label><input type="radio" name="kitAll" value="0" ${kitAll?'':'checked'}><span>Aktive</span></label><label><input type="radio" name="kitAll" value="1" ${kitAll?'checked':''}><span>Alle</span></label></div></div>
+ <div class="duo"><button class="btn primary" id="kitPdf">${icon('download')}PDF laden</button><button class="btn" id="kitOpen">${icon('printer')}Drucken</button></div>
+ <section class="panel"><div class="panel-head"><h2>Anzahl pro Größe</h2></div>${counts('Trikot','shirt')}${counts('Hose','shorts')}${counts('Schuhe','shoes')}</section>
+ ${missing?`<div class="notice">${icon('alert')}<div>Bei ${missing} ${missing===1?'Spieler fehlt':'Spielern fehlen'} noch Nummer oder Größe. Tippe auf einen Namen, um es zu ergänzen.</div></div>`:''}
+ <section class="panel"><div class="tablewrap"><table class="kit"><thead><tr><th class="num">Nr.</th><th>Spieler</th><th>Trikot</th><th>Hose</th><th>Schuhe</th></tr></thead><tbody>${rows.map(r=>{const p=state.players.find(x=>x.name===r.name);return `<tr class="kitrow" data-id="${p?.id}"><td class="num">${esc(r.number)||'–'}</td><td>${esc(r.name)}${r.active?'':' <small class="muted">inaktiv</small>'}</td><td>${esc(r.shirt)||'–'}</td><td>${esc(r.shorts)||'–'}</td><td>${esc(r.shoes)||'–'}</td></tr>`}).join('')||`<tr><td colspan="5">${empty('Noch keine Spieler.')}</td></tr>`}</tbody></table></div></section>`;
+ bindBack('more');
+ $$('input[name=kitAll]').forEach(i=>i.onchange=()=>{kitAll=i.value==='1';kitView()});
+ $$('.kitrow').forEach(tr=>tr.onclick=()=>{const p=state.players.find(x=>x.id===+tr.dataset.id);if(p)playerDialog(p)});
+ const pdf=async m=>{try{Store.kitPdf(m,{...Theme.pdfColors(),logo:await Theme.pdfLogo()},kitAll)}catch(err){toast(err.message,true)}};$('#kitPdf').onclick=()=>pdf('download');$('#kitOpen').onclick=()=>pdf('open');
 }
 
 // ---------- Verwaltung ----------
