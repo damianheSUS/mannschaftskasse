@@ -3,6 +3,7 @@
 const Theme=(()=>{
   // h = Grundton, h2 = zweiter Ton für den Verlauf, s = Sättigung der Akzentfarbe, l = Helligkeit der Akzentfarbe
   const PALETTES=[
+    {key:'teamtaler',name:'Teamtaler',h:208,h2:198,s:61,l:18,bold:true},
     {key:'lavendel',name:'Lavendel',h:258,h2:318,s:52,l:56},
     {key:'salbei',name:'Salbei',h:140,h2:75,s:24,l:42},
     {key:'pfirsich',name:'Pfirsich',h:20,h2:42,s:58,l:52},
@@ -12,7 +13,7 @@ const Theme=(()=>{
     {key:'sand',name:'Sand',h:36,h2:15,s:30,l:44},
     {key:'verein',name:'Vereinsfarbe',h:252,h2:240,s:67,l:26,bold:true}
   ];
-  const DEFAULT='lavendel',DEFAULT_LOGO='icons/logo.png';
+  const DEFAULT='teamtaler',DEFAULT_LOGO='icons/logo.png',DEFAULT_LOGO_DARK='icons/logo-weiss.png';
   let current={palette:DEFAULT,mode:'system',logo:null};
   const mq=window.matchMedia?.('(prefers-color-scheme: dark)');
   const hsl=(h,s,l)=>`hsl(${h} ${s}% ${l}%)`;
@@ -34,7 +35,7 @@ const Theme=(()=>{
   function apply(){
     const p=find(current.palette),dark=isDark(),root=document.documentElement,t=tokens(p,dark);
     for(const [k,v] of Object.entries(t))root.style.setProperty(k,v);
-    root.toggleAttribute('data-dark',dark);root.dataset.palette=p.key;root.style.colorScheme=dark?'dark':'light';
+    root.toggleAttribute('data-dark',dark);root.toggleAttribute('data-default-logo',!current.logo);root.dataset.palette=p.key;root.style.colorScheme=dark?'dark':'light';
     root.style.setProperty('--logo-url',`url("${logoUrl()}")`);
     watermark(logoUrl());
     root.toggleAttribute('data-hero-light',!dark&&!p.bold);
@@ -68,7 +69,9 @@ const Theme=(()=>{
       if(iconFor===src)setManifest([{src:draw(192,.08),sizes:'192x192',type:'image/png'},{src:draw(512,.08),sizes:'512x512',type:'image/png'},{src:draw(512,.18),sizes:'512x512',type:'image/png',purpose:'maskable'}])}
     catch{if(iconFor===src)iconFor=null}
   }
-  const logoUrl=()=>current.logo||DEFAULT_LOGO;
+  // Standardlogo: im Dunkelmodus weiß ohne Hintergrund. PDF und Farbermittlung nutzen immer die helle Fassung.
+  const baseLogo=()=>current.logo||DEFAULT_LOGO;
+  const logoUrl=()=>current.logo||(isDark()?DEFAULT_LOGO_DARK:DEFAULT_LOGO);
   // Wasserzeichen für die Hero-Flächen: Hintergrund (weiß oder transparent) wird ausgeschnitten,
   // damit die Silhouette die Form des Logos zeigt und kein Rechteck.
   const markCache=new Map();let markFor='';
@@ -105,7 +108,7 @@ const Theme=(()=>{
     const b=bins[best.i];if(!b.w)return {h:220,s:18,l:26};
     return {h:Math.round(b.h/b.w),s:Math.round(Math.min(78,Math.max(40,b.s/b.w*100))),l:Math.round(Math.min(42,Math.max(22,b.l/b.w*100)))};
   }
-  async function refreshClubColor(){try{const c=await logoColor(logoUrl());setClubColor(c);try{localStorage.setItem('mk-club',JSON.stringify(c))}catch{}apply()}catch{}}
+  async function refreshClubColor(){try{const c=await logoColor(baseLogo());setClubColor(c);try{localStorage.setItem('mk-club',JSON.stringify(c))}catch{}apply()}catch{}}
   try{setClubColor(JSON.parse(localStorage.getItem('mk-club')||'null'))}catch{}
   function cache(){try{localStorage.setItem('mk-theme',JSON.stringify({palette:current.palette,mode:current.mode}))}catch{}}
   // Sofort mit der zuletzt bekannten Palette starten (verhindert Aufblitzen), dann echte Einstellungen laden.
@@ -148,7 +151,7 @@ const Theme=(()=>{
   // Farben für den PDF-Bericht (immer hell, damit er gut druckt)
   function pdfColors(){const p=find(current.palette);return {brand:hex(p.h,p.s,p.bold?p.l:Math.min(p.l,48)),soft:hex(p.h,55,90),zebra:hex(p.h,45,97)}}
   async function pdfLogo(){
-    const src=logoUrl();if(src.startsWith('data:'))return src;
+    const src=baseLogo();if(src.startsWith('data:'))return src;
     try{const b=await (await fetch(src)).blob();return await new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b)})}catch{return null}
   }
   const swatch=(p,dark=false)=>{const t=tokens(p,dark);return `linear-gradient(135deg,${t['--hero-a']},${t['--hero-b']})`};
