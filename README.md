@@ -19,6 +19,6 @@ Symbole im Strafenkatalog: [Uicons by Flaticon](https://www.flaticon.com/uicons)
 Standardmäßig bleiben alle Daten auf dem Gerät. Wer die Kasse auf mehreren Handys nutzen will, kann unter „Verwaltung › Cloud-Synchronisation“ die Synchronisation einschalten.
 
 - Die Daten werden auf dem Gerät mit AES-GCM verschlüsselt. Der Server speichert nur unlesbaren Text. Schlüssel und Zugang stecken im Sync-Code, der nie hochgeladen wird.
-- Server: ein kostenloses [Supabase](https://supabase.com)-Projekt. Einmalig `supabase-setup.sql` im SQL-Editor ausführen und „Project URL“ sowie „anon / publishable key“ in der App eintragen (oder in `sync.js` als `DEFAULT_SERVER` hinterlegen).
+- Server: ein kostenloses [Supabase](https://supabase.com)-Projekt ist voreingestellt (`DEFAULT_SERVER` in `sync.js`), man muss nur „Einschalten“ tippen. Wer einen eigenen Server will: `supabase-setup.sql` im SQL-Editor ausführen und „Project URL“ sowie „publishable key“ in der App unter „Eigenen Server verwenden“ eintragen.
 - Weitere Geräte verbinden sich über „Gerät hinzufügen“ → Sync-Code.
 - Gleichzeitige Änderungen auf zwei Geräten werden zusammengeführt: Das spätere Gerät holt den neuen Stand und wendet seine Änderungen erneut an.
