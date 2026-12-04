@@ -79,12 +79,12 @@ const icon=(n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden=
 const NAV=[['overview','home','Übersicht'],['players','users','Spieler'],['charge','plus','Erfassen'],['cash','wallet','Kasse'],['more','more','Mehr']];
 const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['funds','bus','Sonderkassen'],['report','file','Monatsbericht'],['stats','chart','Saison-Statistik'],['kit','kit','Kader & Größen'],['games','football','Spiele & Tabelle'],['settings','settings','Verwaltung']];
 function shell(){
- $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${logoSrc()}" alt=""><div><b>Mannschaftskasse</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span>Daten nur auf diesem Gerät</span></div>`;
+ $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${logoSrc()}" alt=""><div><b>Mannschaftskasse</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span id="sideNote">Daten nur auf diesem Gerät</span></div>`;
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
  $$('[data-view]').forEach(b=>b.onclick=()=>{if(b.dataset.view==='players')playerId=null;if(b.dataset.view==='funds')fundId=null;show(b.dataset.view)});
  $('#seasonSelect').onchange=e=>{season=e.target.value;render()};
 }
-function toast(text,error=false,undo=false){let t=$('#toast');t.innerHTML=icon(error?'alert':'check')+`<span>${esc(text)}</span>`+(undo?`<button type="button" id="undoBtn">${icon('undo')}Rückgängig</button>`:'');t.className='show'+(error?' error':'')+(undo?' undo':'');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.className='',error?8000:undo?7000:3000);
+function toast(text,error=false,undo=false){let t=$('#toast');if(t.showPopover){try{t.hidePopover()}catch{}try{t.showPopover()}catch{}}t.innerHTML=icon(error?'alert':'check')+`<span>${esc(text)}</span>`+(undo?`<button type="button" id="undoBtn">${icon('undo')}Rückgängig</button>`:'');t.className='show'+(error?' error':'')+(undo?' undo':'');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.className='',error?8000:undo?7000:3000);
  if(undo)$('#undoBtn').onclick=async()=>{t.className='';try{await Store.undo();syncFull();await load();render();toast('Rückgängig gemacht')}catch(e){toast(e.message,true)}}}
 const done=text=>toast(text,false,Store.canUndo());
 async function load(){state=await Store.load()}
@@ -96,7 +96,7 @@ let settingsSec=null;
 function show(v){if(v!==view)settingsSec=null;view=v;render();window.scrollTo(0,0)}
 const parentOf=v=>['recent','funds','report','stats','kit','games','settings'].includes(v)?'more':v;
 function render(){
- $('#topTeam').textContent=state.meta.team;$('#sideTeam').textContent=state.meta.team;
+ $('#topTeam').textContent=state.meta.team;$('#sideTeam').textContent=state.meta.team;$('#sideNote').textContent=hasSync()?'Cloud-Sync aktiv, verschlüsselt':'Daten nur auf diesem Gerät';
  const seasons=new Set([state.meta.season,season]);const start=state.meta.season.slice(5);state.entries.forEach(e=>{let y=+e.date.slice(0,4);if(e.date.slice(5,7)<start)y--;seasons.add(y+'-'+start)});
  $('#seasonSelect').innerHTML=options([...seasons].sort().reverse(),x=>x,x=>`Saison ${x.slice(0,4)}/${String(+x.slice(0,4)+1).slice(2)}`,season);
  $$('.sidenav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
@@ -151,7 +151,7 @@ function upcomingBirthdays(days=30){
 }
 function birthdayPanel(){
  const list=upcomingBirthdays();if(!list.length)return '';
- const when=x=>x.inDays===0?'Heute 🎉':x.inDays===1?'Morgen':`in ${x.inDays} Tagen`;
+ const when=x=>x.inDays===0?'Heute':x.inDays===1?'Morgen':`in ${x.inDays} Tagen`;
  return `<section class="panel"><div class="panel-head"><h2>Nächste Geburtstage</h2><span class="muted small">30 Tage</span></div><div class="list">${list.slice(0,6).map(x=>`<button class="row account" data-id="${x.p.id}"><span class="badge-ico bday">${fi('cake-birthday')}</span><span class="row-main"><b>${esc(x.p.name)}</b><small>${x.date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'})} · wird ${x.turns}</small></span><span class="amount ${x.inDays===0?'warn':''}">${when(x)}</span></button>`).join('')}</div></section>`;
 }
 function overview(){
@@ -257,11 +257,29 @@ function chargeView(){
 }
 
 // ---------- Letzte Einträge ----------
+let recentFilter='all';
 function recentView(){
- const es=[...state.entries].sort((a,b)=>b.id-a.id).slice(0,300);
- $('#content').innerHTML=head('Letzte Einträge','Neueste Erfassungen zuerst, über alle Saisons. Tippe auf einen Eintrag zum Bearbeiten oder Stornieren.','', 'back')+`<section class="panel"><div class="list">${es.map(e=>entryRow(e)).join('')||empty('Noch keine Einträge.')}</div></section>`;
+ const es=[...state.entries].sort((a,b)=>b.id-a.id).slice(0,500).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.id-a.id);
+ const kindOf=e=>e.kind==='charge'?'charge':e.kind==='payment'?'payment':'cash';
+ const recSum=xs=>{const c=sum(xs.filter(e=>e.kind==='charge')),p=sum(xs.filter(e=>e.kind==='payment'));return [c?'Gebucht '+eur(c):'',p?'Bezahlt '+eur(p):''].filter(Boolean).join(' · ')};
+ const F=[['all','Alle'],['charge','Gebucht'],['payment','Zahlungen'],['cash','Kasse']];
+ $('#content').innerHTML=head('Letzte Einträge','Über alle Saisons, neuestes Datum zuerst. Tippe auf einen Eintrag zum Bearbeiten oder Stornieren.','','back')+
+ `<div class="searchbox">${icon('search')}<input id="recentSearch" type="search" placeholder="Spieler oder Buchung suchen" aria-label="Einträge suchen"></div>
+ <div class="segmented filter">${F.map(([k,l])=>`<label><input type="radio" name="rf" value="${k}" ${recentFilter===k?'checked':''}><span>${l}</span></label>`).join('')}</div>
+ <section class="panel">${monthGroups(es,recSum)||empty('Noch keine Einträge.')}<div id="recentNone" hidden>${empty('Keine passenden Einträge.')}</div></section>`;
+ const byId=new Map(es.map(e=>[e.id,e]));
+ const filter=()=>{const q=$('#recentSearch').value.trim().toLowerCase();recentFilter=$('input[name=rf]:checked').value;let any=false;
+  $$('.mgroup').forEach(g=>{let n=0;g.querySelectorAll('[data-entry]').forEach(r=>{const e=byId.get(+r.dataset.entry),ok=(recentFilter==='all'||kindOf(e)===recentFilter)&&(!q||(name(e.player)+' '+e.label+' '+(e.note||'')).toLowerCase().includes(q));r.hidden=!ok;if(ok)n++});g.hidden=!n;if(n)any=true;const vis=[...g.querySelectorAll('[data-entry]:not([hidden])')].map(r=>byId.get(+r.dataset.entry)).filter(e=>!e.cancelled);g.querySelector('.mhead span').textContent=(recentFilter==='cash'?cashSum(vis):recSum(vis))});
+  $('#recentNone').hidden=any||!es.length};
+ $('#recentSearch').oninput=filter;$$('input[name=rf]').forEach(i=>i.onchange=filter);filter();
  bindBack('more');bindEntries();
 }
+// Buchungen nach Monat gruppieren, mit Überschrift und Summe
+function monthGroups(es,summary,opts){
+ const g=new Map();for(const e of es){const m=e.date.slice(0,7);if(!g.has(m))g.set(m,[]);g.get(m).push(e)}
+ return [...g].map(([m,xs])=>`<div class="mgroup" data-month="${m}"><div class="mhead"><b>${monthLabel(m)}</b><span>${summary(xs.filter(e=>!e.cancelled))}</span></div><div class="list">${xs.map(e=>entryRow(e,opts)).join('')}</div></div>`).join('');
+}
+const cashSum=xs=>{const i=sum(xs.filter(e=>e.kind!=='expense')),o=sum(xs.filter(e=>e.kind==='expense'));return [i?'+'+eur(i):'',o?'−'+eur(o):''].filter(Boolean).join(' · ')||eur(0)};
 function bindBack(to){const b=$('#backBtn');if(b)b.onclick=()=>show(to)}
 
 // ---------- Spieler ----------
@@ -272,7 +290,7 @@ function playersView(){
  $('#content').innerHTML=head('Spieler',`${state.players.filter(p=>p.active).length} aktiv · ${state.players.length} insgesamt`,`<button class="btn" id="addList">Liste</button><button class="btn primary" id="addPlayer">${icon('plus')}<span>Spieler</span></button>`)+
  `<div class="searchbox">${icon('search')}<input id="searchAccounts" type="search" placeholder="Spieler suchen" aria-label="Spieler suchen"></div>
  <div class="segmented filter"><label><input type="radio" name="pf" value="all" checked><span>Alle</span></label><label><input type="radio" name="pf" value="open"><span>Mit Offenem</span></label><label><input type="radio" name="pf" value="inactive"><span>Inaktiv</span></label></div>
- <section class="panel"><div class="list">${rows.map(({p,open,total})=>`<button class="row account" data-id="${p.id}" data-name="${esc(p.name.toLowerCase())}" data-open="${open>0?1:0}" data-active="${p.active}">${avatar(p.name,p.photo||photoOf(p.id))}<span class="row-main"><b>${esc(p.name)}</b><small>${p.number?'#'+esc(p.number)+' · ':''}${p.active?'':'Inaktiv · '}Saison ${eur(total)}${p.birthday&&p.birthday.slice(5)===today().slice(5)?' · 🎂 hat heute Geburtstag':''}</small></span><span class="amount ${open>0?'warn':'ok'}">${open>0?eur(open):'Alles bezahlt'}</span>${icon('chevron','chev')}</button>`).join('')||empty('Noch keine Spieler.')}</div></section>`;
+ <section class="panel"><div class="list">${rows.map(({p,open,total})=>`<button class="row account" data-id="${p.id}" data-name="${esc(p.name.toLowerCase())}" data-open="${open>0?1:0}" data-active="${p.active}">${avatar(p.name,p.photo||photoOf(p.id))}<span class="row-main"><b>${esc(p.name)}</b><small>${p.number?'#'+esc(p.number)+' · ':''}${p.active?'':'Inaktiv · '}Saison ${eur(total)}${p.birthday&&p.birthday.slice(5)===today().slice(5)?' · hat heute Geburtstag':''}</small></span><span class="amount ${open>0?'warn':'ok'}">${open>0?eur(open):'Alles bezahlt'}</span>${icon('chevron','chev')}</button>`).join('')||empty('Noch keine Spieler.')}</div></section>`;
  const filter=()=>{const q=$('#searchAccounts').value.toLowerCase(),f=$('input[name=pf]:checked').value;$$('.row.account').forEach(r=>r.hidden=!r.dataset.name.includes(q)||(f==='open'&&r.dataset.open!=='1')||(f==='inactive'&&r.dataset.active!=='0'))};
  $('#searchAccounts').oninput=filter;$$('input[name=pf]').forEach(i=>i.onchange=filter);
  $('#addPlayer').onclick=()=>playerDialog();
@@ -385,7 +403,7 @@ function closeMonthDialog(m){
  if(!m){const d=new Date();if(d.getDate()<=10)d.setDate(0);m=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}const c=getClose(m),es=charges(null,m);
  const debtors=state.players.filter(p=>openAmount(charges(p.id))>0).length,noCharges=!es.length;
  const exported=state.lastExport&&state.lastExport.slice(0,7)>=m;
- const step=(k,ok,n,t,sub,btn)=>`<div class="closestep ${ok?'ok':''}"><span class="stepno">${ok?'✓':n}</span><div><b>${t}</b><small>${sub}</small></div>${btn}</div>`;
+ const step=(k,ok,n,t,sub,btn)=>`<div class="closestep ${ok?'ok':''}"><span class="stepno">${ok?icon('check'):n}</span><div><b>${t}</b><small>${sub}</small></div>${btn}</div>`;
  const ms=months().filter(x=>x<=today().slice(0,7));if(!ms.includes(m))ms.push(m);
  dialog(`<h2>Monatsabschluss</h2>${field('Monat',`<select id="closeMonth">${options(ms.reverse(),x=>x,monthLabel,m)}</select>`)}
  <div class="closesteps">
@@ -418,8 +436,8 @@ function bulkRemind(){
  const msg=next?fillTemplate(tpls[bulkTpl][1],reminderData(next.p,next.es)):'';
  dialog(`<h2>Monatsabrechnung</h2><div class="bulkprog"><div style="width:${list.length?Math.round(ndone/list.length*100):0}%"></div></div><p class="muted small">${ndone} von ${list.length} erledigt${state.meta.paypal?'':' · Tipp: PayPal-Link in der Verwaltung hinterlegen'}</p>
  <div class="chips tplchips">${tpls.map(([n],i)=>`<button type="button" class="chip ${i===bulkTpl?'checked':''}" data-btpl="${i}">${esc(n)}</button>`).join('')}</div>
- ${next?`<div class="bulknext">${avatar(next.p.name,next.p.photo)}<div><b>${esc(next.p.name)}</b><small>${eur(next.open)} offen</small></div><button type="button" class="textbtn" id="bulkPaid">Hat bezahlt</button><button type="button" class="textbtn" id="bulkSkip">Überspringen</button></div>${field('Nachricht',`<textarea name="msg" rows="7">${esc(msg)}</textarea>`)}`:`<div class="summary-box"><b>Alle erledigt 🎉</b><span>Für diesen Monat ist niemand mehr übrig.</span></div>`}
- <div class="bulklist">${list.map(x=>`<div><span>${esc(x.p.name)}</span>${x.open?`<button type="button" class="textbtn paidbtn" data-paid="${x.p.id}">Hat bezahlt</button>`:''}<span class="amount ${!x.open||sent.includes(x.p.id)?'ok':skip.includes(x.p.id)?'':'warn'}">${!x.open?'✓ bezahlt':sent.includes(x.p.id)?'erinnert · '+eur(x.open):skip.includes(x.p.id)?'übersprungen':eur(x.open)}</span></div>`).join('')}</div>
+ ${next?`<div class="bulknext">${avatar(next.p.name,next.p.photo)}<div><b>${esc(next.p.name)}</b><small>${eur(next.open)} offen</small></div><span class="bulkbtns"><button type="button" class="textbtn" id="bulkPaid">Hat bezahlt</button><button type="button" class="textbtn" id="bulkSkip">Überspringen</button></span></div>${field('Nachricht',`<textarea name="msg" rows="7">${esc(msg)}</textarea>`)}`:`<div class="summary-box"><b>Alle erledigt</b><span>Für diesen Monat ist niemand mehr übrig.</span></div>`}
+ <div class="bulklist">${list.map(x=>`<div><span>${esc(x.p.name)}</span>${x.open?`<button type="button" class="textbtn paidbtn" data-paid="${x.p.id}">Hat bezahlt</button>`:''}<span class="amount ${!x.open||sent.includes(x.p.id)?'ok':skip.includes(x.p.id)?'':'warn'}">${!x.open?'bezahlt':sent.includes(x.p.id)?'erinnert · '+eur(x.open):skip.includes(x.p.id)?'übersprungen':eur(x.open)}</span></div>`).join('')}</div>
  ${ndone?'<button type="button" class="textbtn" id="bulkReset">Liste zurücksetzen</button>':''}`,
  next?`WhatsApp an ${esc(next.p.name.split(' ')[0])}`:'Fertig',f=>{
   if(!next){closeSheet();return null}
@@ -440,7 +458,7 @@ function remindDialog(p,es,idx=0){
 function profileChips(p){
  const bd=p.birthday?`${new Date(p.birthday+'T12:00:00').toLocaleDateString('de-DE',{day:'numeric',month:'long'})} · ${age(p.birthday)} Jahre`:'';
  const items=[p.number?['shirt-running','Nr. '+p.number]:null,bd?['cake-birthday',bd]:null,p.shirt?['shirt','Trikot '+p.shirt]:null,p.jacket?['shirt-running','Jacke/Pulli '+p.jacket]:null,p.shorts?['socks','Hose '+p.shorts]:null].filter(Boolean);
- return items.length?`<div class="profile-chips">${items.map(([i,t])=>`<span class="pchip">${fi(i)}${esc(t)}</span>`).join('')}</div>`:`<button class="profile-empty textbtn" id="addProfile">＋ Trikotnummer, Geburtstag und Größen eintragen</button>`;
+ return items.length?`<div class="profile-chips">${items.map(([i,t])=>`<span class="pchip">${fi(i)}${esc(t)}</span>`).join('')}</div>`:`<button class="profile-empty textbtn" id="addProfile">${icon('plus')}Trikotnummer, Geburtstag und Größen eintragen</button>`;
 }
 // Alles Offene eines Spielers in einem Schritt als bezahlt buchen
 function payOpenDialog(p,es,back){
@@ -495,7 +513,7 @@ function cashView(){
  <div class="duo"><button class="btn tile" id="income">${icon('arrowDown')}Einnahme</button><button class="btn tile" id="expense">${icon('arrowUp')}Ausgabe</button></div>
  <div class="btnrow"><label class="btn">${icon('upload')}PayPal-Abgleich (CSV)<input type="file" id="ppFile" accept=".csv,text/csv,text/plain" hidden></label><button class="btn" id="cashbook">${icon('book')}Kassenbuch PDF</button></div>
  ${!opening?notice('Der Anfangsbestand fehlt. Trage den Bestand vor den hier erfassten Geldbewegungen ein. <button class="textbtn" id="opening">Anfangsbestand erfassen</button>'):''}
- <section class="panel"><div class="panel-head"><h2>Geldbewegungen der Saison</h2></div><div class="list">${es.map(e=>entryRow(e)).join('')||empty('Noch keine Geldbewegungen in dieser Saison.')}</div></section>`;
+ <section class="panel"><div class="panel-head"><h2>Geldbewegungen der Saison</h2></div>${monthGroups(es,cashSum)||empty('Noch keine Geldbewegungen in dieser Saison.')}</section>`;
  $('#ppFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)paypalImport(f)};
  $('#cashbook').onclick=async()=>{try{Store.cashbookPdf(season,'download',{...Theme.pdfColors(),logo:await Theme.pdfLogo()})}catch(err){toast(err.message,true)}};
  $('#csvCash').onclick=()=>Store.csv();$('#income').onclick=()=>cashDialog('income');$('#expense').onclick=()=>cashDialog('expense');if($('#opening'))$('#opening').onclick=()=>cashDialog('opening');bindEntries();
@@ -531,12 +549,12 @@ async function paypalImport(file){
  const h=rows[0].map(x=>x.trim().toLowerCase()),col=(...ns)=>{for(const n of ns){const i=h.findIndex(x=>x===n);if(i>=0)return i}for(const n of ns){const i=h.findIndex(x=>x.includes(n));if(i>=0)return i}return -1};
  const C={date:col('datum','date'),name:col('name'),gross:col('brutto','gross','betrag','amount'),status:col('status'),type:col('typ','type','beschreibung','description'),tx:col('transaktionscode','transaction id','transaktions-id','transaktion'),note:col('hinweis','note','betreff','subject','nachricht','message'),cur:col('währung','currency')};
  if(C.gross<0||C.name<0||C.date<0)return toast('Das sieht nicht nach einem PayPal-Export aus. Es fehlen die Spalten Datum, Name oder Brutto.',true);
- const done=new Set(state.meta.paypalTx||[]),players=state.players,map=(()=>{try{return JSON.parse(localStorage.getItem('mk-pp-map')||'{}')}catch{return {}}})();
+ const booked=new Set(state.meta.paypalTx||[]),players=state.players,map=(()=>{try{return JSON.parse(localStorage.getItem('mk-pp-map')||'{}')}catch{return {}}})();
  let skipped=0,known=0;const items=[];
  for(const r of rows.slice(1)){const g=ppMoney(r[C.gross]),st=C.status>=0?String(r[C.status]||''):'',ty=C.type>=0?String(r[C.type]||''):'',cur=C.cur>=0?String(r[C.cur]||'EUR').trim():'EUR';
   if(!(g>0)||(st&&!/abgeschlossen|completed|erfolgreich|gutgeschrieben/i.test(st))||/bank|umrechnung|conversion|einbehalt|hold|rückbuchung|reversal|erstattung|refund/i.test(ty)||(cur&&cur!=='EUR')){skipped++;continue}
   const tx=C.tx>=0?String(r[C.tx]||'').trim():'',date=ppDate(r[C.date]);if(!date){skipped++;continue}
-  if(tx&&done.has(tx)){known++;continue}
+  if(tx&&booked.has(tx)){known++;continue}
   const nm=String(r[C.name]||'').trim(),note=C.note>=0?String(r[C.note]||''):'',mapped=players.find(p=>p.id===map[nm.toLowerCase()]);
   const p=mapped||ppMatch(nm,note,players);items.push({date,name:nm,note,cents:g,tx,player:p?.id||''})}
  if(!items.length)return toast(known?`Alle ${known} Zahlungen aus der Datei sind schon gebucht.`:'Keine passenden PayPal-Eingänge in der Datei gefunden.',known?false:true);
@@ -607,7 +625,7 @@ function fundView(f){
  `<section class="hero small"><div class="hero-label">Stand der Sonderkasse</div><div class="hero-value">${eur(st.balance)}</div><div class="hero-stats"><div><span>Eingesammelt</span><b>${eur(st.inn)} von ${eur(st.target)}</b></div><div><span>Ausgaben</span><b>${eur(st.out)}</b></div></div>
   ${st.open?`<div class="duo"><button class="btn light" id="fundRemind">${icon('send')}Erinnern (${st.open})</button></div>`:''}</section>
   ${f.note?`<p class="muted small">${esc(f.note)}</p>`:''}
- <section class="panel"><div class="panel-head"><h2>Teilnehmer</h2><span class="muted small">Tippen = bezahlt / nicht bezahlt</span></div><div class="list">${ps.map(p=>{const pd=f.paid[p.id];return `<button class="row fundpay" data-pid="${p.id}">${avatar(p.name,p.photo)}<span class="row-main"><b>${esc(p.name)}</b><small>${pd?'bezahlt am '+dateLabel(pd.date)+(pd.method?' per '+(METHOD_LABELS[pd.method]||pd.method):''):'noch offen'}</small></span><span class="amount ${pd?'ok':'warn'}">${pd?'✓ '+eur(pd.cents??f.cents):eur(f.cents)}</span></button>`}).join('')||empty('Noch keine Teilnehmer. Über „Bearbeiten“ auswählen.')}</div></section>
+ <section class="panel"><div class="panel-head"><h2>Teilnehmer</h2><span class="muted small">Tippen = bezahlt / nicht bezahlt</span></div><div class="list">${ps.map(p=>{const pd=f.paid[p.id];return `<button class="row fundpay" data-pid="${p.id}">${avatar(p.name,p.photo)}<span class="row-main"><b>${esc(p.name)}</b><small>${pd?'bezahlt am '+dateLabel(pd.date)+(pd.method?' per '+(METHOD_LABELS[pd.method]||pd.method):''):'noch offen'}</small></span><span class="amount ${pd?'ok':'warn'}">${pd?icon('check')+eur(pd.cents??f.cents):eur(f.cents)}</span></button>`}).join('')||empty('Noch keine Teilnehmer. Über „Bearbeiten“ auswählen.')}</div></section>
  <section class="panel"><div class="panel-head"><h2>Ausgaben</h2><button class="btn small" id="fundExpense">${icon('plus')}Ausgabe</button></div><div class="list">${f.expenses.map(x=>`<div class="row"><span class="badge-ico out">${icon('arrowUp')}</span><span class="row-main"><b>${esc(x.label)}</b><small>${dateLabel(x.date)}</small></span><span class="amount neg">−${eur(x.cents)}</span><button type="button" class="iconbtn" data-rmexp="${x.id}" aria-label="Ausgabe entfernen">${icon('x')}</button></div>`).join('')||empty('Noch keine Ausgaben, z. B. Bus oder Unterkunft.')}</div></section>`;
  $('#backBtn').onclick=()=>{fundId=null;render()};$('#editFund').onclick=()=>fundDialog(f);
  if($('#fundRemind'))$('#fundRemind').onclick=()=>fundRemind(f);
@@ -638,7 +656,7 @@ function fundRemind(f){
  const key='fsent-'+f.id,get=()=>markOf(key).map(Number);
  const sent=get(),next=todo.find(p=>!sent.includes(p.id)),pp=state.meta.paypal||'';
  const msg=next?fillTemplate(FUND_TPL,{kasse:f.name,vorname:next.name.split(' ')[0],betrag:eur(f.cents),bis:f.due?' (bis '+dateLabel(f.due)+')':'',link:pp?(/paypal\.me\//i.test(pp)?pp.replace(/\/+$/,'')+'/'+(f.cents/100).toFixed(2)+'EUR':pp):''}):'';
- dialog(`<h2>Erinnern: ${esc(f.name)}</h2><p class="muted small">${todo.filter(p=>sent.includes(p.id)).length} von ${todo.length} erinnert</p>${next?`<div class="bulknext">${avatar(next.name,next.photo)}<div><b>${esc(next.name)}</b><small>${eur(f.cents)} offen</small></div><button type="button" class="textbtn" id="fSkip">Überspringen</button></div>${field('Nachricht',`<textarea name="msg" rows="7">${esc(msg)}</textarea>`)}`:`<div class="summary-box"><b>Alle erinnert 🎉</b><span>Bei Bedarf die Liste zurücksetzen.</span></div>`}${sent.length?'<button type="button" class="textbtn" id="fReset">Liste zurücksetzen</button>':''}`,
+ dialog(`<h2>Erinnern: ${esc(f.name)}</h2><p class="muted small">${todo.filter(p=>sent.includes(p.id)).length} von ${todo.length} erinnert</p>${next?`<div class="bulknext">${avatar(next.name,next.photo)}<div><b>${esc(next.name)}</b><small>${eur(f.cents)} offen</small></div><button type="button" class="textbtn" id="fSkip">Überspringen</button></div>${field('Nachricht',`<textarea name="msg" rows="7">${esc(msg)}</textarea>`)}`:`<div class="summary-box"><b>Alle erinnert</b><span>Bei Bedarf die Liste zurücksetzen.</span></div>`}${sent.length?'<button type="button" class="textbtn" id="fReset">Liste zurücksetzen</button>':''}`,
  next?`WhatsApp an ${esc(next.name.split(' ')[0])}`:'Fertig',fd=>{if(!next){closeSheet();return null}openWhatsApp(next,fd.get('msg'));markAdd(key,next.id).then(()=>fundRemind(state.funds.find(x=>x.id===f.id)||f));return null});
  if($('#fSkip'))$('#fSkip').onclick=()=>markAdd(key,next.id).then(()=>fundRemind(f));if($('#fReset'))$('#fReset').onclick=()=>markReset(key).then(()=>fundRemind(f));
 }
@@ -646,14 +664,14 @@ function fundRemind(f){
 // ---------- Monatsbericht ----------
 function reportView(){
  if(!months().includes(month))month=months()[0];
- const rows=state.players.map(p=>{const es=charges(p.id,month);return {p,fine:sum(es.filter(e=>e.category==='Strafen')),drinks:sum(es.filter(e=>e.category==='Getränke')),total:sum(es),paid:sum(es)-openAmount(es),open:openAmount(es),count:es.length}}).filter(r=>r.p.active||r.count);
- const tot=k=>rows.reduce((s,r)=>s+r[k],0);
+ const rows=state.players.map(p=>{const es=charges(p.id,month);return {p,fine:sum(es.filter(e=>e.category==='Strafen')),drinks:sum(es.filter(e=>e.category==='Getränke')),other:sum(es.filter(e=>!['Strafen','Getränke'].includes(e.category))),total:sum(es),paid:sum(es)-openAmount(es),open:openAmount(es),count:es.length}}).filter(r=>r.p.active||r.count);
+ const tot=k=>rows.reduce((s,r)=>s+r[k],0),cols=['fine','drinks',...(tot('other')?['other']:[]),'total','paid','open'],colName={fine:'Strafen',drinks:'Getränke',other:'Beiträge',total:'Gesamt',paid:'Bezahlt',open:'Offen'};
  $('#content').innerHTML=head('Monatsbericht','Die Übersicht zum Ausdrucken und Aushängen.','','back')+
  `<div class="toolbar"><select id="reportMonth" aria-label="Berichtsmonat">${options(months(),x=>x,x=>monthLabel(x),month)}</select></div>
  <div class="duo"><button class="btn primary" id="sharePdf">${icon('share')}Teilen</button><button class="btn" id="downloadPdf">${icon('download')}PDF laden</button><button class="btn" id="openPdf">${icon('printer')}Drucken</button></div>
  <div class="kpis"><div><span>Gesamt</span><b>${eur(tot('total'))}</b></div><div><span>Bezahlt</span><b>${eur(tot('paid'))}</b></div><div><span>Offen</span><b>${eur(tot('open'))}</b></div></div>
  <article class="report-sheet"><div class="report-top"><div><small>${esc(state.meta.team)}</small><h2>${monthLabel(month)}</h2></div><img class="clublogo" src="${logoSrc()}" alt=""></div><p class="muted small">Zahlungsstand ${dateLabel(today())}. „Offen“ bezieht sich nur auf diesen Monat.</p>
- <div class="tablewrap"><table><thead><tr><th>Spieler</th><th class="num">Strafen</th><th class="num">Getränke</th><th class="num">Gesamt</th><th class="num">Bezahlt</th><th class="num">Offen</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.p.name)}</td>${['fine','drinks','total','paid','open'].map(k=>`<td class="num">${eur(r[k])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Summe</td>${['fine','drinks','total','paid','open'].map(k=>`<td class="num">${eur(tot(k))}</td>`).join('')}</tr></tfoot></table></div></article>`;
+ <div class="tablewrap"><table><thead><tr><th>Spieler</th>${cols.map(k=>`<th class="num">${colName[k]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.p.name)}</td>${cols.map(k=>`<td class="num">${eur(r[k])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Summe</td>${cols.map(k=>`<td class="num">${eur(tot(k))}</td>`).join('')}</tr></tfoot></table></div></article>`;
  bindBack('more');$('#reportMonth').onchange=e=>{month=e.target.value;reportView()};const pdf=async m=>{try{Store.reportPdf(month,m,{...Theme.pdfColors(),logo:await Theme.pdfLogo()})}catch(err){toast(err.message,true)}};$('#downloadPdf').onclick=()=>pdf('download');$('#openPdf').onclick=()=>pdf('open');$('#sharePdf').onclick=()=>shareReport(month);
 }
 async function shareReport(m){
@@ -736,7 +754,7 @@ function settingsSections(){
  const cols=$('#content > .cols');
  $$('#content .cols section.panel').forEach(el=>{const t=(el.querySelector('h2,summary')?.textContent||'').trim();const g=SETTINGS_SECS.find(x=>x[4].some(h=>t.startsWith(h)));el.hidden=!sec||!g||g!==sec});
  const cr=$('#content .credits');if(cr)cr.hidden=!sec||sec[0]!=='catalog';
- if(!sec){const due=backupDue();cols.insertAdjacentHTML('beforebegin',`<section class="panel"><div class="list">${SETTINGS_SECS.map(([k,i,t,sub])=>`<button class="row nav-row" data-sec="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${sub}${k==='safety'&&due?' · <span class="warn-text">Sicherung fällig</span>':''}</small></span>${icon('chevron','chev')}</button>`).join('')}</div></section>`);
+ if(!sec){const due=backupDue();cols.insertAdjacentHTML('beforebegin',`<section class="panel"><div class="list">${SETTINGS_SECS.map(([k,i,t,sub])=>`<button class="row nav-row" data-sec="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${sub}</small></span>${k==='safety'&&due?'<span class="pill warn">Sicherung fällig</span>':''}${icon('chevron','chev')}</button>`).join('')}</div></section>`);
   $$('[data-sec]').forEach(b=>b.onclick=()=>{settingsSec=b.dataset.sec;settingsView();window.scrollTo(0,0)});cols.hidden=true}
  else{cols.classList.toggle('single',true);$('#backBtn').onclick=()=>{settingsSec=null;settingsView();window.scrollTo(0,0)}}
 }
@@ -878,5 +896,5 @@ window.addEventListener('error',e=>bootError(e.message));
 window.addEventListener('unhandledrejection',e=>bootError(e.reason?.message||String(e.reason)));
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(r,ms))]);
 try{shell()}catch(e){bootError(e.message)}
-withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=today().slice(0,7);render();booted=true;migrateLogo();startSync();runRecurring();migrateMarks()}).catch(e=>bootError(e.message));
+withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=(()=>{const d=new Date();if(d.getDate()<=10)d.setDate(0);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();render();booted=true;migrateLogo();startSync();runRecurring();migrateMarks()}).catch(e=>bootError(e.message));
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});

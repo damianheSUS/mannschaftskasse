@@ -362,8 +362,8 @@ const Store=(()=>{
     const paid={};for(const a of s.allocations)paid[a.charge]=(paid[a.charge]||0)+a.cents;
     return s.players.map(p=>{const es=s.entries.filter(e=>e.player===p.id&&e.kind==='charge'&&!e.cancelled&&e.date.slice(0,7)===month);
       if(!p.active&&!es.length)return null;
-      const fine=es.filter(e=>e.category==='Strafen').reduce((x,e)=>x+e.cents,0),drinks=es.filter(e=>e.category==='Getränke').reduce((x,e)=>x+e.cents,0),pd=es.reduce((x,e)=>x+(paid[e.id]||0),0);
-      return [p.name,fine,drinks,fine+drinks,pd,fine+drinks-pd]}).filter(Boolean);
+      const fine=es.filter(e=>e.category==='Strafen').reduce((x,e)=>x+e.cents,0),drinks=es.filter(e=>e.category==='Getränke').reduce((x,e)=>x+e.cents,0),all=es.reduce((x,e)=>x+e.cents,0),pd=es.reduce((x,e)=>x+(paid[e.id]||0),0);
+      return [p.name,fine,drinks,all-fine-drinks,all,pd,all-pd]}).filter(Boolean);
   }
   const euro=c=>(c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
   function seasonPdf(season,mode='download',opt={}){
@@ -402,12 +402,12 @@ const Store=(()=>{
     doc.setFontSize(22);doc.setTextColor('#14122b');doc.text('Monatsbericht · '+title,30,70);
     doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text('Buchungen des Monats · Zahlungsstand: '+when,30,88);
     doc.text('„Offen“ bezieht sich nur auf diesen Monat. Frühere Rückstände sind nicht enthalten.',30,99);
-    const totals=[1,2,3,4,5].map(i=>rows.reduce((x,r)=>x+r[i],0));
-    doc.autoTable({startY:112,margin:{left:30,right:30,bottom:40},head:[['Spieler','Strafen','Getränke','Gesamt','Bezahlt','Offen']],
-      body:rows.map(r=>[r[0],...r.slice(1).map(euro)]),foot:[['SUMME',...totals.map(euro)]],showFoot:'lastPage',
+    const totals=[1,2,3,4,5,6].map(i=>rows.reduce((x,r)=>x+r[i],0)),withOther=totals[2]>0,pick=r=>withOther?r:[r[0],r[1],r[3],r[4],r[5]];
+    doc.autoTable({startY:112,margin:{left:30,right:30,bottom:40},head:[withOther?['Spieler','Strafen','Getränke','Beiträge','Gesamt','Bezahlt','Offen']:['Spieler','Strafen','Getränke','Gesamt','Bezahlt','Offen']],
+      body:rows.map(r=>[r[0],...pick(r.slice(1)).map(euro)]),foot:[['SUMME',...pick(totals).map(euro)]],showFoot:'lastPage',
       styles:{font:'helvetica',fontSize:8.2,cellPadding:{top:2.4,bottom:2.4,left:4,right:4},textColor:'#14122b',lineWidth:0},
       headStyles:{fillColor:brand,textColor:'#ffffff',fontStyle:'bold'},footStyles:{fillColor:soft,textColor:'#14122b',fontStyle:'bold'},
-      alternateRowStyles:{fillColor:zebra},columnStyles:{0:{cellWidth:185},1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'}},
+      alternateRowStyles:{fillColor:zebra},columnStyles:{0:{cellWidth:withOther?150:185},1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'}},
       didParseCell:c=>{if(c.section!=='body'&&c.column.index>0)c.cell.styles.halign='right'}});
     doc.setFontSize(8);doc.text('Bitte offene Beträge bei der Mannschaftskasse begleichen. Bei Fragen zu einer Buchung bitte direkt melden.',30,doc.lastAutoTable.finalY+18);
     const pages=doc.getNumberOfPages();
@@ -434,11 +434,12 @@ const Store=(()=>{
     const names=Object.fromEntries(s.players.map(p=>[p.id,p.name]));
     const cash=s.entries.filter(e=>!e.cancelled&&!e.transfer&&['opening','income','expense','payment'].includes(e.kind)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id);
     const sign=e=>e.kind==='expense'?-e.cents:e.cents;
-    const start=cash.filter(e=>e.date.slice(0,7)<season).reduce((x,e)=>x+sign(e),0);
-    let bal=start;const rows=cash.filter(e=>e.date.slice(0,7)>=season&&e.date.slice(0,7)<end).map(e=>{bal+=sign(e);
+    const inS=e=>e.date.slice(0,7)>=season&&e.date.slice(0,7)<end;
+    const start=cash.filter(e=>e.date.slice(0,7)<season||(e.kind==='opening'&&inS(e))).reduce((x,e)=>x+sign(e),0);
+    let bal=start;const rows=cash.filter(e=>inS(e)&&e.kind!=='opening').map(e=>{bal+=sign(e);
       const m=/^Zahlung für (\d{4})-(\d{2})$/.exec(e.label),text=e.kind==='payment'?`Zahlung ${names[e.player]||''}${m?' ('+MONTHS[+m[2]-1]+' '+m[1]+')':''}`:e.label;
       return [e.date.split('-').reverse().join('.'),text+(e.note&&e.kind!=='payment'?' · '+e.note:''),e.kind==='expense'?'':euro(e.cents),e.kind==='expense'?euro(e.cents):'',euro(bal)]});
-    const inn=cash.filter(e=>e.date.slice(0,7)>=season&&e.date.slice(0,7)<end&&e.kind!=='expense').reduce((x,e)=>x+e.cents,0),out=cash.filter(e=>e.date.slice(0,7)>=season&&e.date.slice(0,7)<end&&e.kind==='expense').reduce((x,e)=>x+e.cents,0);
+    const inn=cash.filter(e=>inS(e)&&!['expense','opening'].includes(e.kind)).reduce((x,e)=>x+e.cents,0),out=cash.filter(e=>inS(e)&&e.kind==='expense').reduce((x,e)=>x+e.cents,0);
     const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});doc.setProperties({title:'Mannschaftskasse – '+title,author:s.meta.team});
     if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
     doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(brand);doc.text(s.meta.team,30,40);
