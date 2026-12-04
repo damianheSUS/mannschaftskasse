@@ -72,7 +72,11 @@ const Theme=(()=>{
     c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));
     const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
     // Weiße Flächen werden durchsichtig, auch innen (Schrift, Ball). So sieht ein Logo mit weißem Hintergrund aus wie eines mit transparentem.
-    if(cutout(c)){const im=x.getImageData(0,0,c.width,c.height),d=im.data;for(let q=0;q<d.length;q+=4){const m=Math.min(d[q],d[q+1],d[q+2]);if(m>=225)d[q+3]=0;else if(m>195)d[q+3]=Math.round(d[q+3]*(225-m)/30)}x.putImageData(im,0,0)}
+    // gilt für weißen und für transparenten Hintergrund (dann oft mit weißen Innenflächen)
+    cutout(c);const im=x.getImageData(0,0,c.width,c.height),d=im.data,orig=new Uint8ClampedArray(d);let left=0,total=0;
+    for(let q=0;q<d.length;q+=4){if(d[q+3]>40)total++;const m=Math.min(d[q],d[q+1],d[q+2]);if(m>=225)d[q+3]=0;else if(m>195)d[q+3]=Math.round(d[q+3]*(225-m)/30);if(d[q+3]>40)left++}
+    // ein komplett weißes Logo nicht verschwinden lassen
+    if(left>total*0.08)x.putImageData(im,0,0);else{x.putImageData(new ImageData(orig,c.width,c.height),0,0)}
     return c.toDataURL('image/png');
   }
   // Vereinsfarbe = Hauptfarbe des Logos
