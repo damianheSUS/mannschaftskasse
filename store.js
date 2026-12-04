@@ -17,7 +17,7 @@ const Store=(()=>{
   const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`};
   const clone=o=>JSON.parse(JSON.stringify(o));
   function empty(){const d=new Date();const y=d.getMonth()+1>=7?d.getFullYear():d.getFullYear()-1;
-    return {format:FORMAT,version:VERSION,meta:{version:'1',team:'Meine Mannschaft',season:y+'-07'},players:[],catalog:[],entries:[],allocations:[],audit:[],seq:{players:0,catalog:0,entries:0,audit:0}}}
+    return {format:FORMAT,version:VERSION,meta:{version:'1',team:'teamtaler',season:y+'-07'},players:[],catalog:[],entries:[],allocations:[],audit:[],seq:{players:0,catalog:0,entries:0,audit:0}}}
   function money(v){
     const s=String(v??'').trim().replace(/\s|€/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');
     if(!/^\d+(\.\d{1,2})?$/.test(s))throw Error('Bitte einen gültigen Eurobetrag mit höchstens zwei Nachkommastellen eingeben.');
