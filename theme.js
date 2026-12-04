@@ -36,6 +36,7 @@ const Theme=(()=>{
     for(const [k,v] of Object.entries(t))root.style.setProperty(k,v);
     root.toggleAttribute('data-dark',dark);root.dataset.palette=p.key;root.style.colorScheme=dark?'dark':'light';
     root.style.setProperty('--logo-url',`url("${logoUrl()}")`);
+    relief(logoUrl(),dark||!!p.bold);
     root.toggleAttribute('data-hero-light',!dark&&!p.bold);
     document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.setAttribute('content',t['--bg']));
     const fav=document.querySelector('link[rel="icon"]');if(fav)fav.href=current.logo||'icons/favicon.png';
@@ -56,6 +57,37 @@ const Theme=(()=>{
     catch{if(iconFor===src)iconFor=null}
   }
   const logoUrl=()=>current.logo||DEFAULT_LOGO;
+  // Logo als Relief für die Hero-Flächen: Hintergrund (weiß oder transparent) wird entfernt,
+  // die Form bleibt als Ton-in-Ton-Prägung mit Licht- und Schattenkante.
+  const reliefCache=new Map();let reliefFor='';
+  async function relief(src,dark){
+    const key=(dark?'d':'l')+src;if(reliefFor===key)return;reliefFor=key;const root=document.documentElement;
+    try{let url=reliefCache.get(key);
+      if(!url){url=await makeRelief(src,dark);reliefCache.set(key,url)}
+      if(reliefFor===key){root.style.setProperty('--logo-relief',`url("${url}")`);root.setAttribute('data-relief','')}}
+    catch{if(reliefFor===key){root.removeAttribute('data-relief')}}
+  }
+  async function makeRelief(src,dark){
+    const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=src});
+    const M=300,pad=10,k=Math.min((M-2*pad)/img.naturalWidth,(M-2*pad)/img.naturalHeight),w=Math.round(img.naturalWidth*k)+2*pad,h=Math.round(img.naturalHeight*k)+2*pad;
+    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+    x.drawImage(img,pad,pad,w-2*pad,h-2*pad);
+    // weißen Rand entfernen: Rand-Füllung vom Bildrand aus (wie cutout, aber auch ohne weiße Ecken im Originalbild)
+    const tmp=document.createElement('canvas');tmp.width=w-2*pad;tmp.height=h-2*pad;tmp.getContext('2d').drawImage(img,0,0,tmp.width,tmp.height);cutout(tmp);
+    x.clearRect(0,0,w,h);x.drawImage(tmp,pad,pad);
+    const d=x.getImageData(0,0,w,h).data,A=new Float32Array(w*h);
+    for(let n=0;n<w*h;n++){const q=n*4,lum=(0.299*d[q]+0.587*d[q+1]+0.114*d[q+2])/255;A[n]=d[q+3]/255*(0.4+0.6*(1-lum))}
+    // leicht weichzeichnen, damit die Kanten sauber wirken
+    const B=new Float32Array(w*h);for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){let s=0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++)s+=A[(j+dj)*w+i+di];B[j*w+i]=s/9}
+    const out=x.createImageData(w,h),o=out.data,D=2;
+    const fill=dark?[255,255,255,.10]:[20,18,43,.07],hi=dark?.38:.75,sh=dark?.45:.22,shc=dark?[0,0,0]:[20,18,43];
+    for(let j=D;j<h-D;j++)for(let i=D;i<w-D;i++){const n=j*w+i,e=B[n-D*w-D]-B[n+D*w+D];
+      let r=fill[0],g=fill[1],b=fill[2],a=B[n]*fill[3];
+      const lay=(cr,cg,cb,ca)=>{if(ca<=0)return;const na=ca+a*(1-ca);r=(cr*ca+r*a*(1-ca))/na;g=(cg*ca+g*a*(1-ca))/na;b=(cb*ca+b*a*(1-ca))/na;a=na};
+      if(e>0)lay(255,255,255,Math.min(1,e*1.6)*hi);else if(e<0)lay(shc[0],shc[1],shc[2],Math.min(1,-e*1.6)*sh);
+      const q=n*4;o[q]=r;o[q+1]=g;o[q+2]=b;o[q+3]=Math.round(a*255)}
+    x.putImageData(out,0,0);return c.toDataURL('image/png');
+  }
   // Vereinsfarbe = Hauptfarbe des Logos
   function setClubColor(c){const v=PALETTES.find(p=>p.key==='verein');if(!c)return;v.h=c.h;v.h2=(c.h+348)%360;v.s=c.s;v.l=c.l}
   async function logoColor(src){

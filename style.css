@@ -200,6 +200,8 @@ td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.num{t
 
 /* Themes */
 :root[data-hero-light] .hero::before{filter:brightness(0);opacity:.06}
+:root[data-relief] .hero::before{background-image:var(--logo-relief);filter:none;opacity:1;width:150px;height:150px;right:-6px;top:-4px}
+:root[data-relief] .hero>*{position:relative;z-index:1}
 :root[data-hero-light] .hero{box-shadow:0 10px 30px color-mix(in srgb,var(--brand) 18%,transparent)}
 .palettes{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin:4px 0 14px}
 .palette{position:relative;display:flex;flex-direction:column;gap:8px;align-items:stretch;border:2px solid var(--line);background:var(--surface);border-radius:16px;padding:8px;cursor:pointer;font-size:13px;font-weight:650;text-align:center}
