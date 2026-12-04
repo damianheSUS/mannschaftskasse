@@ -2,6 +2,8 @@
 
 Web-App für die Mannschaftskasse: Strafen, Getränke, Zahlungen, Kassenbuch und Monatsbericht als PDF.
 
+Adresse: https://teamtaler.org
+
 - Läuft im Browser und lässt sich auf dem Handy zum Startbildschirm hinzufügen.
 - Kein Konto, kein Server: Alle Daten bleiben im Browser auf dem jeweiligen Gerät (IndexedDB).
 - Dieses Repository enthält nur den Programmcode, keine Kassendaten.

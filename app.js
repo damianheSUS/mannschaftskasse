@@ -732,7 +732,7 @@ function gamesView(){
   <li>Auf <b>fussball.de</b> als Fan registrieren und anmelden.</li>
   <li>Oben rechts <b>Profil</b> → Menü (…) → <b>Meine Widgets</b> → <b>Neues Widget erstellen</b>.</li>
   <li>Widget-Art wählen, z. B. „Spiele deiner Mannschaft“ oder „Tabelle“, und eure Mannschaft bzw. Liga suchen.</li>
-  <li>Als Webseite <code>${esc(location.host||'damianhesus.github.io')}</code> angeben, falls danach gefragt wird.</li>
+  <li>Als Webseite <code>${esc(location.host||'teamtaler.org')}</code> angeben, falls danach gefragt wird.</li>
   <li>Den <b>Widget-Code kopieren</b> und hier einfügen. Du kannst auch mehrere Codes (Spiele und Tabelle) untereinander einfügen.</li></ol>
   <button class="btn primary" id="addWidget">${icon('plus')}Widget-Code einfügen</button></section>`);
  bindBack('more');
