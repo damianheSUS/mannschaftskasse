@@ -722,7 +722,16 @@ async function mountWidget(box,code){
  for(const x of parts)if(x.el)box.append(x.el);
  for(const x of parts){
   if(x.script){if(document.querySelector(`script[data-fb="${CSS.escape(x.script)}"]`))continue;await new Promise((ok,bad)=>{const sc=document.createElement('script');sc.src=x.script;sc.dataset.fb=x.script;sc.async=false;sc.onload=ok;sc.onerror=()=>bad(Error('fussball.de ist gerade nicht erreichbar. Bist du online?'));document.head.append(sc)})}
-  else if(x.inline){const sc=document.createElement('script');sc.textContent=x.inline;box.append(sc)}}
+  else if(x.inline)runFbInline(x.inline)}
+}
+// Die erlaubten fussball.de-Befehle direkt ausführen statt als eingebettetes Skript (nötig für die Sicherheitsrichtlinie).
+function runFbInline(code){
+ for(const l of code.split(/;|\n/).map(x=>x.trim()).filter(Boolean)){
+  let m=l.match(/^var\s+([A-Za-z_]\w*)\s*=\s*new\s+fussballdeAPI\(\s*\)$/);
+  if(m){if(typeof window.fussballdeAPI!=='function')throw Error('fussball.de ist gerade nicht erreichbar. Bist du online?');window[m[1]]=new window.fussballdeAPI();continue}
+  m=l.match(/^([A-Za-z_]\w*)\.((?:setze|zeige)[A-Za-z]+)\(\s*(?:'([\w.-]*)'|"([\w.-]*)")?\s*\)$/);
+  if(m){const o=window[m[1]];if(o&&typeof o[m[2]]==='function'){const v=m[3]??m[4];v===undefined?o[m[2]]():o[m[2]](v)}}
+ }
 }
 function gamesView(){
  const code=state.meta.fbWidget||'';
