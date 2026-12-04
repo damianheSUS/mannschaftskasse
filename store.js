@@ -66,6 +66,8 @@ const Store=(()=>{
     if(data)return view();
     data=await get('data');
     if(!data){data=empty();await putMany([['data',data]])}
+    // Früherer Platzhaltername vor der Einrichtung → Marke „teamtaler“
+    else if(data.meta.team==='Meine Mannschaft'&&isEmpty()){data.meta.team='teamtaler';await putMany([['data',data]])}
     try{navigator.storage?.persist?.()}catch{}
     return view();
   }
