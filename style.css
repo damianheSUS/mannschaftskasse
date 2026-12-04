@@ -195,6 +195,7 @@ td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.num{t
 .clublogo{display:block;width:40px;height:40px;object-fit:contain;flex:none}
 .clublogo.sm{width:30px;height:30px}.clublogo.big{width:88px;height:88px;margin:0 auto}
 :root[data-dark] .clublogo{background:#fff;border-radius:12px;padding:4px}:root[data-dark] .clublogo.big{border-radius:24px;padding:10px}
+:root[data-dark][data-default-logo] .clublogo{background:none;padding:0;border-radius:0}
 .hero::before{content:"";position:absolute;right:14px;top:14px;width:96px;height:112px;background:var(--logo-mark,var(--logo-url,url(icons/logo.png))) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.08;pointer-events:none}
 .savebar .btn.primary{background:var(--surface);border-color:var(--surface);color:var(--brand)}:root[data-dark] .savebar .btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
 
