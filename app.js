@@ -31,6 +31,9 @@ const kindLabel=k=>({charge:'Belastung',payment:'Zahlung',income:'Einnahme',expe
 
 // ---------- Icons ----------
 const ICONS={
+ tshirt:'<path d="M8.5 3 3 6l1.8 4L7 9v12h10V9l2.2 1L21 6l-5.5-3a3.5 3.5 0 0 1-7 0z"/>',
+ jacket:'<path d="M9 3 5.5 4.5 3 20h3.2L7.5 12v9h9v-9l1.3 8H21L18.5 4.5 15 3"/><path d="M9 3l3 3.5L15 3M12 6.5V21"/>',
+ pants:'<path d="M6.5 3h11l1.5 18h-5.2L12 10.5 10.2 21H5z"/><path d="M6.3 6.5h11.4"/>',
  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  book:'<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V4.5M8 7h8M8 11h6"/>',
  home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>',
@@ -457,8 +460,8 @@ function remindDialog(p,es,idx=0){
 }
 function profileChips(p){
  const bd=p.birthday?`${new Date(p.birthday+'T12:00:00').toLocaleDateString('de-DE',{day:'numeric',month:'long'})} · ${age(p.birthday)} Jahre`:'';
- const items=[p.number?['shirt-running','Nr. '+p.number]:null,bd?['cake-birthday',bd]:null,p.shirt?['shirt','Trikot '+p.shirt]:null,p.jacket?['shirt-running','Jacke/Pulli '+p.jacket]:null,p.shorts?['socks','Hose '+p.shorts]:null].filter(Boolean);
- return items.length?`<div class="profile-chips">${items.map(([i,t])=>`<span class="pchip">${fi(i)}${esc(t)}</span>`).join('')}</div>`:`<button class="profile-empty textbtn" id="addProfile">${icon('plus')}Trikotnummer, Geburtstag und Größen eintragen</button>`;
+ const items=[p.number?['shirt-running','Nr. '+p.number]:null,bd?['cake-birthday',bd]:null,p.shirt?['@tshirt','Trikot '+p.shirt]:null,p.jacket?['@jacket','Jacke/Pulli '+p.jacket]:null,p.shorts?['@pants','Hose '+p.shorts]:null].filter(Boolean);
+ return items.length?`<div class="profile-chips">${items.map(([i,t])=>`<span class="pchip">${i[0]==='@'?icon(i.slice(1)):fi(i)}${esc(t)}</span>`).join('')}</div>`:`<button class="profile-empty textbtn" id="addProfile">${icon('plus')}Trikotnummer, Geburtstag und Größen eintragen</button>`;
 }
 // Alles Offene eines Spielers in einem Schritt als bezahlt buchen
 function payOpenDialog(p,es,back){
