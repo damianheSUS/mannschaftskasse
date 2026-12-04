@@ -79,7 +79,7 @@ const icon=(n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden=
 const NAV=[['overview','home','Übersicht'],['players','users','Spieler'],['charge','plus','Erfassen'],['cash','wallet','Kasse'],['more','more','Mehr']];
 const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['funds','bus','Sonderkassen'],['report','file','Monatsbericht'],['stats','chart','Saison-Statistik'],['kit','kit','Kader & Größen'],['games','football','Spiele & Tabelle'],['settings','settings','Verwaltung']];
 function shell(){
- $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${logoSrc()}" alt=""><div><b>Mannschaftskasse</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span>Daten nur auf diesem Gerät</span></div>`;
+ $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${logoSrc()}" alt=""><div><b>Mannschaftskasse</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span id="sideNote">Daten nur auf diesem Gerät</span></div>`;
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
  $$('[data-view]').forEach(b=>b.onclick=()=>{if(b.dataset.view==='players')playerId=null;if(b.dataset.view==='funds')fundId=null;show(b.dataset.view)});
  $('#seasonSelect').onchange=e=>{season=e.target.value;render()};
@@ -96,7 +96,7 @@ let settingsSec=null;
 function show(v){if(v!==view)settingsSec=null;view=v;render();window.scrollTo(0,0)}
 const parentOf=v=>['recent','funds','report','stats','kit','games','settings'].includes(v)?'more':v;
 function render(){
- $('#topTeam').textContent=state.meta.team;$('#sideTeam').textContent=state.meta.team;
+ $('#topTeam').textContent=state.meta.team;$('#sideTeam').textContent=state.meta.team;$('#sideNote').textContent=hasSync()?'Cloud-Sync aktiv, verschlüsselt':'Daten nur auf diesem Gerät';
  const seasons=new Set([state.meta.season,season]);const start=state.meta.season.slice(5);state.entries.forEach(e=>{let y=+e.date.slice(0,4);if(e.date.slice(5,7)<start)y--;seasons.add(y+'-'+start)});
  $('#seasonSelect').innerHTML=options([...seasons].sort().reverse(),x=>x,x=>`Saison ${x.slice(0,4)}/${String(+x.slice(0,4)+1).slice(2)}`,season);
  $$('.sidenav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
@@ -418,7 +418,7 @@ function bulkRemind(){
  const msg=next?fillTemplate(tpls[bulkTpl][1],reminderData(next.p,next.es)):'';
  dialog(`<h2>Monatsabrechnung</h2><div class="bulkprog"><div style="width:${list.length?Math.round(ndone/list.length*100):0}%"></div></div><p class="muted small">${ndone} von ${list.length} erledigt${state.meta.paypal?'':' · Tipp: PayPal-Link in der Verwaltung hinterlegen'}</p>
  <div class="chips tplchips">${tpls.map(([n],i)=>`<button type="button" class="chip ${i===bulkTpl?'checked':''}" data-btpl="${i}">${esc(n)}</button>`).join('')}</div>
- ${next?`<div class="bulknext">${avatar(next.p.name,next.p.photo)}<div><b>${esc(next.p.name)}</b><small>${eur(next.open)} offen</small></div><button type="button" class="textbtn" id="bulkPaid">Hat bezahlt</button><button type="button" class="textbtn" id="bulkSkip">Überspringen</button></div>${field('Nachricht',`<textarea name="msg" rows="7">${esc(msg)}</textarea>`)}`:`<div class="summary-box"><b>Alle erledigt 🎉</b><span>Für diesen Monat ist niemand mehr übrig.</span></div>`}
+ ${next?`<div class="bulknext">${avatar(next.p.name,next.p.photo)}<div><b>${esc(next.p.name)}</b><small>${eur(next.open)} offen</small></div><span class="bulkbtns"><button type="button" class="textbtn" id="bulkPaid">Hat bezahlt</button><button type="button" class="textbtn" id="bulkSkip">Überspringen</button></span></div>${field('Nachricht',`<textarea name="msg" rows="7">${esc(msg)}</textarea>`)}`:`<div class="summary-box"><b>Alle erledigt 🎉</b><span>Für diesen Monat ist niemand mehr übrig.</span></div>`}
  <div class="bulklist">${list.map(x=>`<div><span>${esc(x.p.name)}</span>${x.open?`<button type="button" class="textbtn paidbtn" data-paid="${x.p.id}">Hat bezahlt</button>`:''}<span class="amount ${!x.open||sent.includes(x.p.id)?'ok':skip.includes(x.p.id)?'':'warn'}">${!x.open?'✓ bezahlt':sent.includes(x.p.id)?'erinnert · '+eur(x.open):skip.includes(x.p.id)?'übersprungen':eur(x.open)}</span></div>`).join('')}</div>
  ${ndone?'<button type="button" class="textbtn" id="bulkReset">Liste zurücksetzen</button>':''}`,
  next?`WhatsApp an ${esc(next.p.name.split(' ')[0])}`:'Fertig',f=>{
@@ -531,12 +531,12 @@ async function paypalImport(file){
  const h=rows[0].map(x=>x.trim().toLowerCase()),col=(...ns)=>{for(const n of ns){const i=h.findIndex(x=>x===n);if(i>=0)return i}for(const n of ns){const i=h.findIndex(x=>x.includes(n));if(i>=0)return i}return -1};
  const C={date:col('datum','date'),name:col('name'),gross:col('brutto','gross','betrag','amount'),status:col('status'),type:col('typ','type','beschreibung','description'),tx:col('transaktionscode','transaction id','transaktions-id','transaktion'),note:col('hinweis','note','betreff','subject','nachricht','message'),cur:col('währung','currency')};
  if(C.gross<0||C.name<0||C.date<0)return toast('Das sieht nicht nach einem PayPal-Export aus. Es fehlen die Spalten Datum, Name oder Brutto.',true);
- const done=new Set(state.meta.paypalTx||[]),players=state.players,map=(()=>{try{return JSON.parse(localStorage.getItem('mk-pp-map')||'{}')}catch{return {}}})();
+ const booked=new Set(state.meta.paypalTx||[]),players=state.players,map=(()=>{try{return JSON.parse(localStorage.getItem('mk-pp-map')||'{}')}catch{return {}}})();
  let skipped=0,known=0;const items=[];
  for(const r of rows.slice(1)){const g=ppMoney(r[C.gross]),st=C.status>=0?String(r[C.status]||''):'',ty=C.type>=0?String(r[C.type]||''):'',cur=C.cur>=0?String(r[C.cur]||'EUR').trim():'EUR';
   if(!(g>0)||(st&&!/abgeschlossen|completed|erfolgreich|gutgeschrieben/i.test(st))||/bank|umrechnung|conversion|einbehalt|hold|rückbuchung|reversal|erstattung|refund/i.test(ty)||(cur&&cur!=='EUR')){skipped++;continue}
   const tx=C.tx>=0?String(r[C.tx]||'').trim():'',date=ppDate(r[C.date]);if(!date){skipped++;continue}
-  if(tx&&done.has(tx)){known++;continue}
+  if(tx&&booked.has(tx)){known++;continue}
   const nm=String(r[C.name]||'').trim(),note=C.note>=0?String(r[C.note]||''):'',mapped=players.find(p=>p.id===map[nm.toLowerCase()]);
   const p=mapped||ppMatch(nm,note,players);items.push({date,name:nm,note,cents:g,tx,player:p?.id||''})}
  if(!items.length)return toast(known?`Alle ${known} Zahlungen aus der Datei sind schon gebucht.`:'Keine passenden PayPal-Eingänge in der Datei gefunden.',known?false:true);
@@ -646,14 +646,14 @@ function fundRemind(f){
 // ---------- Monatsbericht ----------
 function reportView(){
  if(!months().includes(month))month=months()[0];
- const rows=state.players.map(p=>{const es=charges(p.id,month);return {p,fine:sum(es.filter(e=>e.category==='Strafen')),drinks:sum(es.filter(e=>e.category==='Getränke')),total:sum(es),paid:sum(es)-openAmount(es),open:openAmount(es),count:es.length}}).filter(r=>r.p.active||r.count);
- const tot=k=>rows.reduce((s,r)=>s+r[k],0);
+ const rows=state.players.map(p=>{const es=charges(p.id,month);return {p,fine:sum(es.filter(e=>e.category==='Strafen')),drinks:sum(es.filter(e=>e.category==='Getränke')),other:sum(es.filter(e=>!['Strafen','Getränke'].includes(e.category))),total:sum(es),paid:sum(es)-openAmount(es),open:openAmount(es),count:es.length}}).filter(r=>r.p.active||r.count);
+ const tot=k=>rows.reduce((s,r)=>s+r[k],0),cols=['fine','drinks',...(tot('other')?['other']:[]),'total','paid','open'],colName={fine:'Strafen',drinks:'Getränke',other:'Beiträge',total:'Gesamt',paid:'Bezahlt',open:'Offen'};
  $('#content').innerHTML=head('Monatsbericht','Die Übersicht zum Ausdrucken und Aushängen.','','back')+
  `<div class="toolbar"><select id="reportMonth" aria-label="Berichtsmonat">${options(months(),x=>x,x=>monthLabel(x),month)}</select></div>
  <div class="duo"><button class="btn primary" id="sharePdf">${icon('share')}Teilen</button><button class="btn" id="downloadPdf">${icon('download')}PDF laden</button><button class="btn" id="openPdf">${icon('printer')}Drucken</button></div>
  <div class="kpis"><div><span>Gesamt</span><b>${eur(tot('total'))}</b></div><div><span>Bezahlt</span><b>${eur(tot('paid'))}</b></div><div><span>Offen</span><b>${eur(tot('open'))}</b></div></div>
  <article class="report-sheet"><div class="report-top"><div><small>${esc(state.meta.team)}</small><h2>${monthLabel(month)}</h2></div><img class="clublogo" src="${logoSrc()}" alt=""></div><p class="muted small">Zahlungsstand ${dateLabel(today())}. „Offen“ bezieht sich nur auf diesen Monat.</p>
- <div class="tablewrap"><table><thead><tr><th>Spieler</th><th class="num">Strafen</th><th class="num">Getränke</th><th class="num">Gesamt</th><th class="num">Bezahlt</th><th class="num">Offen</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.p.name)}</td>${['fine','drinks','total','paid','open'].map(k=>`<td class="num">${eur(r[k])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Summe</td>${['fine','drinks','total','paid','open'].map(k=>`<td class="num">${eur(tot(k))}</td>`).join('')}</tr></tfoot></table></div></article>`;
+ <div class="tablewrap"><table><thead><tr><th>Spieler</th>${cols.map(k=>`<th class="num">${colName[k]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.p.name)}</td>${cols.map(k=>`<td class="num">${eur(r[k])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Summe</td>${cols.map(k=>`<td class="num">${eur(tot(k))}</td>`).join('')}</tr></tfoot></table></div></article>`;
  bindBack('more');$('#reportMonth').onchange=e=>{month=e.target.value;reportView()};const pdf=async m=>{try{Store.reportPdf(month,m,{...Theme.pdfColors(),logo:await Theme.pdfLogo()})}catch(err){toast(err.message,true)}};$('#downloadPdf').onclick=()=>pdf('download');$('#openPdf').onclick=()=>pdf('open');$('#sharePdf').onclick=()=>shareReport(month);
 }
 async function shareReport(m){
@@ -736,7 +736,7 @@ function settingsSections(){
  const cols=$('#content > .cols');
  $$('#content .cols section.panel').forEach(el=>{const t=(el.querySelector('h2,summary')?.textContent||'').trim();const g=SETTINGS_SECS.find(x=>x[4].some(h=>t.startsWith(h)));el.hidden=!sec||!g||g!==sec});
  const cr=$('#content .credits');if(cr)cr.hidden=!sec||sec[0]!=='catalog';
- if(!sec){const due=backupDue();cols.insertAdjacentHTML('beforebegin',`<section class="panel"><div class="list">${SETTINGS_SECS.map(([k,i,t,sub])=>`<button class="row nav-row" data-sec="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${sub}${k==='safety'&&due?' · <span class="warn-text">Sicherung fällig</span>':''}</small></span>${icon('chevron','chev')}</button>`).join('')}</div></section>`);
+ if(!sec){const due=backupDue();cols.insertAdjacentHTML('beforebegin',`<section class="panel"><div class="list">${SETTINGS_SECS.map(([k,i,t,sub])=>`<button class="row nav-row" data-sec="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${sub}</small></span>${k==='safety'&&due?'<span class="pill warn">Sicherung fällig</span>':''}${icon('chevron','chev')}</button>`).join('')}</div></section>`);
   $$('[data-sec]').forEach(b=>b.onclick=()=>{settingsSec=b.dataset.sec;settingsView();window.scrollTo(0,0)});cols.hidden=true}
  else{cols.classList.toggle('single',true);$('#backBtn').onclick=()=>{settingsSec=null;settingsView();window.scrollTo(0,0)}}
 }

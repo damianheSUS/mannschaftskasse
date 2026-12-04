@@ -1,5 +1,5 @@
 // Offline-Cache. Bei jeder Änderung an den Dateien VERSION erhöhen.
-const VERSION='mk-v27';
+const VERSION='mk-v28';
 const FILES=['./','index.html','style.css','app.js','store.js','theme.js','sync.js','manifest.webmanifest','icons/logo.png','icons/favicon.png','icons/apple-touch-icon.png','icons/icon-maskable.png','icons/icon-192.png','icons/icon-512.png','vendor/jspdf.umd.min.js','vendor/jspdf.plugin.autotable.min.js','vendor/sql-wasm.js','vendor/sql-wasm.wasm','vendor/uicons/uicons-mk.css','vendor/uicons/uicons-mk.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
