@@ -89,7 +89,7 @@ function toast(text,error=false,undo=false){let t=$('#toast');if(t.showPopover){
 const done=text=>toast(text,false,Store.canUndo());
 async function load(){state=await Store.load()}
 const hasSync=()=>typeof Sync!=='undefined'&&Sync.enabled();
-async function post(action,data){const r=await Store.mutate(action,data);if(hasSync())Sync.queue({action,data});return r}
+async function post(action,data){const r=await Store.mutate(action,data);if(hasSync())Sync.queue({action,data});pushSoon();return r}
 const syncFull=()=>{if(hasSync())Sync.queue({action:'__full'})};
 async function save(action,data,button){if(button)button.disabled=true;try{await post(action,data);await load();closeSheet();render();done('Gespeichert')}catch(e){const err=$('#formError');if(err)err.textContent=e.message;else toast(e.message,true)}finally{if(button)button.disabled=false}}
 let settingsSec=null;
@@ -745,6 +745,7 @@ function gamesView(){
 const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal, Zahlungsarten, Beiträge, Saisonabschluss',['Mannschaft & Saison','Zahlungsarten','Wiederkehrende Beiträge','Saisonabschluss']],
  ['catalog','whistle','Strafen & Getränke','Katalog, Preise, Symbole und Farben',['Strafen & Getränke','Übernahme aus Excel']],
  ['remind','send','Zahlungserinnerung','Eigene WhatsApp-Vorlage',['Zahlungserinnerung']],
+ ['notify','clock','Benachrichtigungen','Erinnerungen aufs Handy: Abrechnung, Geburtstage, eigene',['Benachrichtigungen']],
  ['look','settings','Darstellung','Farben, hell oder dunkel, Logo',['Darstellung']],
  ['safety','shield','Daten & Sicherheit','Cloud-Sync, PIN, Sicherungen, Verlauf',['Cloud-Synchronisation','PIN-Sperre','Sicherungen','Änderungsverlauf']]];
 function settingsSections(){
@@ -770,6 +771,7 @@ function settingsView(){
 <section class="panel" id="methodPanel"><div class="panel-head"><h2>Zahlungsarten</h2><span class="muted small">optional</span></div><p class="muted small">Wenn ihr Zahlungen nach Art unterscheiden wollt, hier einschalten. Bei mehreren Arten fragt die App beim Bezahlen nach. Ist nur eine an, wird sie automatisch vermerkt.</p>
  ${Object.entries(METHOD_LABELS).map(([k,l])=>`<label class="switchline"><span>${l}</span><input type="checkbox" class="switch" data-method="${k}" ${payMethods().includes(k)?'checked':''}></label>`).join('')}</section>
 ${syncPanel()}
+ <section class="panel" id="notifyPanel"><div class="panel-head"><h2>Benachrichtigungen</h2><span class="muted small">optional</span></div><div id="notifyBody"><p class="muted">Wird geladen …</p></div></section>
  <section class="panel" id="reminderPanel"><div class="panel-head"><h2>Zahlungserinnerung</h2></div><form id="reminderForm">${field('Eigene Vorlage (optional)',`<textarea name="template" rows="10" maxlength="3000" placeholder="Leer lassen, um nur die mitgelieferten Vorlagen zu nutzen.">${esc(state.meta.reminderTpl||'')}</textarea>`)}<p class="muted small">Platzhalter: <code>{vorname}</code> <code>{name}</code> <code>{betrag}</code> <code>{monate}</code> <code>{monat}</code> <code>{link}</code> <code>{mannschaft}</code>. Mit *Sternchen* wird Text in WhatsApp fett.</p><div class="btnrow"><button class="btn primary">Speichern</button><button type="button" class="btn ghost" id="tplFromDefault">„Klassisch“ als Start übernehmen</button></div></form></section>
  <section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
   <div class="field"><label>Farbpalette</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
@@ -798,7 +800,7 @@ ${syncPanel()}
  $('#reminderForm').onsubmit=async e=>{e.preventDefault();try{await post('reminder',{template:new FormData(e.target).get('template')});await load();render();toast('Vorlage gespeichert')}catch(err){toast(err.message,true)}};
  $('#tplFromDefault').onclick=()=>{const t=$('#reminderForm').template;if(!t.value.trim()||confirmReplace(t))t.value=REMINDER_TPLS[0][1]};
  $('#settingsForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await post('settings',{team:f.get('team'),season:f.get('season'),paypal:f.get('paypal')});season=f.get('season');await load();render();toast('Einstellungen gespeichert')}catch(err){toast(err.message,true);b.disabled=false}};
- $('#downloadBackup').onclick=downloadBackup;pinSettings();
+ $('#downloadBackup').onclick=downloadBackup;pinSettings();notifySettings();
  $$('input[name=palette]').forEach(i=>i.onchange=async()=>{await Theme.set({palette:i.value});toast('Farbpalette „'+Theme.PALETTES.find(p=>p.key===i.value).name+'“ aktiv')});
  $$('input[name=mode]').forEach(i=>i.onchange=()=>Theme.set({mode:i.value}));
  $('#logoFile').onchange=async e=>{try{const d=await Theme.readLogo(e.target.files[0]);await Theme.set({logo:d});settingsView();toast('Logo übernommen')}catch(err){toast(err.message,true)}};
@@ -822,7 +824,7 @@ const looksDrink=c=>c.unit!=='Getränke'&&DRINK_RE.test(c.name)&&!/verschütt|\b
 function catalogDialog(c){dialog(`<h2>${c?'Eintrag bearbeiten':'Neuer Eintrag'}</h2>${field('Bezeichnung',`<input name="name" value="${esc(c?.name||'')}" required maxlength="180">`)}<div class="formgrid">${field('Preis in Euro',`<input name="amount" value="${c?(c.cents/100).toFixed(2).replace('.',','):''}" inputmode="decimal" required>`)}${field('Berechnung',`<select name="unit">${options(['fix','Anzahl','Getränke'],x=>x,x=>({'fix':'Strafe je Vorkommnis','Anzahl':'Strafe je Einheit / Gegentor','Getränke':'Getränk je Stück'})[x],c?.unit)}</select>`)}</div>${field('Kontext',`<select name="context">${options(['Beides','Training','Spiel'],x=>x,x=>x,c?.context)}</select>`)}${field('Symbol',`<div class="iconpick"><label title="Automatisch"><input type="radio" name="icon" value="" ${c?.icon?'':'checked'}><span class="auto">Auto</span></label>${CAT_ICONS.map(([k,l])=>`<label title="${esc(l)}"><input type="radio" name="icon" value="${k}" ${c?.icon===k?'checked':''}><span>${fi(k)}</span></label>`).join('')}</div><p class="muted small">„Auto“ wählt ein passendes Symbol anhand des Namens. Icons: Uicons von Flaticon.</p>`)}${field('Farbe',`<div class="colorpick"><label title="Automatisch"><input type="radio" name="color" value="" ${c?.color?'':'checked'}><span class="auto">Auto</span></label>${CAT_COLORS.map(([k,l,h,sat])=>`<label title="${l}"><input type="radio" name="color" value="${k}" ${c?.color===k?'checked':''}><span style="--ch:${h};--cs:${sat}%" aria-label="${l}"></span></label>`).join('')}</div><p class="muted small">„Auto“: Strafen orange, Getränke blau.</p>`)}${c?`<label class="checkline" id="recatBox" hidden><input type="checkbox" name="recat"><span>Auch die bisherigen ${usedCount(c)} Buchungen „${esc(c.name)}“ umstellen (zählen dann in Berichten als ${c.unit==='Getränke'?'Strafen':'Getränke'})</span></label>`:''}${field('Hinweis (optional)',`<input name="note" value="${esc(c?.note||'')}" maxlength="300">`)}${c?field('Status','<div class="segmented">'+`<label><input type="radio" name="active" value="1" ${c.active?'checked':''}><span>Aktiv</span></label><label><input type="radio" name="active" value="0" ${!c.active?'checked':''}><span>Inaktiv</span></label>`+'</div>'):''}`,'Speichern',f=>({action:'catalog',data:{id:c?.id,name:f.get('name'),amount:f.get('amount'),unit:f.get('unit'),context:f.get('context'),note:f.get('note'),active:f.get('active')!=='0',icon:f.get('icon')||'',color:f.get('color')||'',recategorize:!!f.get('recat')}}));
  if(c){const box=$('#recatBox'),sel=$('#modalForm').unit,upd=()=>{box.hidden=(sel.value==='Getränke')===(c.unit==='Getränke')};sel.onchange=upd;upd()}}
 const cloudSafe=()=>{if(!hasSync())return false;const st=Sync.status();return !!st&&!st.error&&!!st.last&&Date.now()-new Date(st.last).getTime()<14*864e5};
-async function downloadBackup(){try{await Store.exportBackup();await load();render();toast('Sicherung heruntergeladen')}catch(err){toast(err.message,true)}}
+async function downloadBackup(){try{await Store.exportBackup();await load();render();pushSoon();toast('Sicherung heruntergeladen')}catch(err){toast(err.message,true)}}
 function backupDue(){if(state.empty)return false;if(cloudSafe())return false;if(!state.lastExport)return true;return Date.now()-new Date(state.lastExport).getTime()>30*864e5}
 
 // ---------- Sperre & Start ----------
@@ -887,6 +889,70 @@ function shareDialog(){
 function joinDialog(pre){
  dialog(`<h2>Mit Sync-Code verbinden</h2><p class="muted small">Den Code vom anderen Gerät einfügen. <b>Die Daten auf diesem Gerät werden durch den Stand aus der Cloud ersetzt</b> (vorher wird automatisch gesichert).</p>${field('Sync-Code',`<textarea name="code" rows="4" spellcheck="false" placeholder="MK1-…">${esc(pre||'')}</textarea>`)}`,'Verbinden',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await Sync.join(f.get('code'));await Theme.init();await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();toast('Verbunden. Die Kasse ist jetzt synchron.')}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
 }
+// ---------- Push-Benachrichtigungen (optional, nur für den Kassenwart) ----------
+const WEEKDAYS=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const atTime=(d,t)=>{const [h,m]=String(t||'18:00').split(':').map(Number);const x=new Date(d);x.setHours(h||0,m||0,0,0);return x};
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const addMonths=(d,n)=>{const x=new Date(d),day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+n);x.setDate(Math.min(day,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));return x};
+// Die nächsten Erinnerungen (120 Tage) aus den Einstellungen und dem aktuellen Stand berechnen
+function pushPlan(s){
+ const now=new Date(),end=addDays(now,120),out=[],add=(at,title,body,url,tag)=>{if(at>now&&at<end)out.push({at:at.toISOString(),title,body,url,tag})};
+ if(s.close.on){for(let i=0;i<5;i++){const d=new Date(now.getFullYear(),now.getMonth()+i,Math.min(28,Math.max(1,+s.close.day||1)));const pm=addMonths(new Date(d.getFullYear(),d.getMonth(),1),-1);
+  add(atTime(d,s.close.time),'Monatsabrechnung',`Zeit für die Abrechnung ${monthLabel(ymd(pm).slice(0,7))}: Buchungen prüfen und alle erinnern.`,'./#go=close','close')}}
+ if(s.open.on){const es=charges(),open=openAmount(es),n=state.players.filter(p=>openAmount(es.filter(e=>e.player===p.id))>0).length;
+  if(open>0){let d=atTime(now,s.open.time);while(d.getDay()!==(+s.open.weekday)||d<=now)d=addDays(d,1);
+   for(let i=0;i<40&&d<end;i++){add(d,'Offene Beträge',`Laut letztem Stand sind noch ${eur(open)} offen bei ${n} ${n===1?'Spieler':'Spielern'}.`,'./#go=overview','open');d=s.open.every==='month'?addMonths(d,1):addDays(d,s.open.every==='2weeks'?14:7)}}}
+ if(s.backup.on&&!state.empty){const days=Math.max(1,+s.backup.days||30),last=state.lastExport?new Date(state.lastExport):addDays(now,-days);let d=atTime(addDays(last,days),s.backup.time);
+  if(d<=now){d=atTime(now,s.backup.time);if(d<=now)d=addDays(d,1)}
+  for(let i=0;i<12&&d<end;i++){const age=Math.round((d-last)/864e5);add(d,'Sicherung',state.lastExport?`Deine letzte Sicherung ist ${age} Tage alt. Jetzt eine neue speichern.`:'Du hast noch keine Sicherung gespeichert. Jetzt eine speichern.','./#go=backup','backup');d=addDays(d,7)}}
+ if(s.bday.on)for(const x of upcomingBirthdays(120)){const before=s.bday.when==='before',d=atTime(addDays(x.date,before?-1:0),s.bday.time);add(d,'Geburtstag',`${x.p.name} wird ${before?'morgen':'heute'} ${x.turns}.`,'./#go=player-'+x.p.id,'bday-'+x.p.id)}
+ if(s.funds.on)for(const f of state.funds.filter(f=>!f.closed&&f.due)){const st=fundStats(f);if(!st.open)continue;const d=atTime(addDays(new Date(f.due+'T12:00:00'),-(+s.funds.before||0)),s.funds.time);
+  add(d,f.name,`Noch ${st.open} ${st.open===1?'Zahlung':'Zahlungen'} offen, fällig am ${dateLabel(f.due)}.`,'./#go=fund-'+f.id,'fund-'+f.id)}
+ for(const c of s.custom||[]){if(!c.text||!c.date)continue;let d=atTime(new Date(c.date+'T12:00:00'),c.time);
+  for(let i=0;i<60&&d<end;i++){add(d,'Erinnerung',c.text,'./','custom-'+c.id);if(c.repeat==='once')break;d=c.repeat==='week'?addDays(d,7):c.repeat==='year'?addMonths(d,12):addMonths(d,1)}}
+ return out.sort((a,b)=>a.at<b.at?-1:1).slice(0,300);
+}
+let pushTimer=null;
+function pushSoon(ms=4000){if(typeof Push==='undefined'||!state)return;clearTimeout(pushTimer);pushTimer=setTimeout(async()=>{try{const c=await Push.load();if(c.on)await Push.refresh(pushPlan(c.s))}catch{}},ms)}
+function handleGo(h){const m=/go=([\w-]+)/.exec(h||'');if(!m)return;if(location.hash)history.replaceState(null,'',location.pathname+location.search);const g=m[1];closeSheet();
+ if(g==='close'){show('overview');closeMonthDialog()}else if(g==='backup'){settingsSec='safety';view='settings';render();window.scrollTo(0,0)}
+ else if(g.startsWith('player-')){playerId=+g.slice(7);show('players')}else if(g.startsWith('fund-')){fundId=+g.slice(5);show('funds')}else show('overview')}
+window.addEventListener('hashchange',()=>handleGo(location.hash));
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data&&e.data.go)handleGo(e.data.go)});
+const timeOpts=v=>{const o=[];for(let h=6;h<=23;h++)for(const m of ['00','30'])o.push(String(h).padStart(2,'0')+':'+m);if(v&&!o.includes(v))o.push(v);return o.sort()};
+const timeSel=(n,v)=>`<select name="${n}">${options(timeOpts(v),x=>x,x=>x+' Uhr',v)}</select>`;
+const NOTIFY=[
+ ['close','Monatsabrechnung',s=>`Am ${s.day}. des Monats, ${s.time} Uhr`,s=>`<div class="formgrid">${field('Tag im Monat',`<select name="day">${options(Array.from({length:28},(_,i)=>i+1),x=>x,x=>x+'.',s.day)}</select>`)}${field('Uhrzeit',timeSel('time',s.time))}</div>`,f=>({day:+f.get('day'),time:f.get('time')})],
+ ['open','Offene Beträge',s=>`${({week:'Jede Woche',['2weeks']:'Alle 2 Wochen',month:'Jeden Monat'})[s.every]} ${s.every==='month'?'':'am '+WEEKDAYS[s.weekday]+','} ${s.time} Uhr, nur wenn etwas offen ist`,s=>`${field('Wie oft?',`<select name="every">${options([['week','Jede Woche'],['2weeks','Alle 2 Wochen'],['month','Jeden Monat']],x=>x[0],x=>x[1],s.every)}</select>`)}<div class="formgrid">${field('Wochentag',`<select name="weekday">${options([1,2,3,4,5,6,0],x=>x,x=>WEEKDAYS[x],s.weekday)}</select>`)}${field('Uhrzeit',timeSel('time',s.time))}</div><p class="muted small">Bei „Jeden Monat“ zählt der erste passende Wochentag als Start.</p>`,f=>({every:f.get('every'),weekday:+f.get('weekday'),time:f.get('time')})],
+ ['backup','Sicherung',s=>`Wenn die letzte Sicherung ${s.days} Tage alt ist, ${s.time} Uhr`,s=>`<div class="formgrid">${field('Nach wie vielen Tagen?',`<select name="days">${options([7,14,30,60],x=>x,x=>x+' Tage',s.days)}</select>`)}${field('Uhrzeit',timeSel('time',s.time))}</div><p class="muted small">Danach wöchentlich, bis eine neue Sicherung gespeichert ist.</p>`,f=>({days:+f.get('days'),time:f.get('time')})],
+ ['bday','Geburtstage',s=>`${s.when==='before'?'Am Vortag':'Am Geburtstag'}, ${s.time} Uhr`,s=>`<div class="formgrid">${field('Wann?',`<select name="when">${options([['day','Am Geburtstag'],['before','Am Vortag']],x=>x[0],x=>x[1],s.when)}</select>`)}${field('Uhrzeit',timeSel('time',s.time))}</div><p class="muted small">Die Nachricht enthält Name und Alter des Spielers.</p>`,f=>({when:f.get('when'),time:f.get('time')})],
+ ['funds','Sonderkassen',s=>`${s.before?s.before+' Tage vor Fälligkeit':'Am Tag der Fälligkeit'}, ${s.time} Uhr, wenn noch etwas offen ist`,s=>`<div class="formgrid">${field('Wann?',`<select name="before">${options([0,1,3,7,14],x=>x,x=>x?x+' Tage vorher':'Am Fälligkeitstag',s.before)}</select>`)}${field('Uhrzeit',timeSel('time',s.time))}</div>`,f=>({before:+f.get('before'),time:f.get('time')})]];
+const REPEAT={once:'Einmalig',week:'Jede Woche',month:'Jeden Monat',year:'Jedes Jahr'};
+async function notifySettings(){
+ const box=$('#notifyBody');if(!box||typeof Push==='undefined')return;
+ if(!Push.supported()){box.innerHTML='<p class="muted">Dieser Browser unterstützt keine Benachrichtigungen.</p>';return}
+ const c=await Push.load(),s=c.s;if($('#notifyBody')!==box)return;
+ const ios=Push.isIOS()&&!Push.standalone();
+ if(!c.on){box.innerHTML=`<p class="muted small">Erinnerungen kommen als Mitteilung auf dieses Gerät, auch wenn die App geschlossen ist. Nur für dich als Kassenwart, nicht für die Spieler. Was, wann und wie oft stellst du danach hier ein.</p>${ios?notice('Auf dem iPhone geht das nur in der App vom Home-Bildschirm: In Safari auf „Teilen“ und „Zum Home-Bildschirm“ tippen, die Kasse dort öffnen und hier einschalten.','warn'):''}<button class="btn primary" id="notifyOn" ${ios?'disabled':''}>${icon('clock')}Benachrichtigungen einschalten</button>`;
+  if(!ios)$('#notifyOn').onclick=async e=>{const btn=e.currentTarget;btn.disabled=true;try{await Push.enable(pushPlan(s));toast('Benachrichtigungen sind aktiv');notifySettings()}catch(err){toast(err.message,true);btn.disabled=false}};return}
+ const when=c.last?new Date(c.last).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+ box.innerHTML=`<p class="muted small">Aktiv auf diesem Gerät${when?' · zuletzt abgeglichen '+when:''}. Die Termine werden bei jedem Öffnen der App aktualisiert.</p>${c.error?`<p class="error-text">${esc(c.error)}</p>`:''}
+ <div class="list">${NOTIFY.map(([k,t,sum])=>`<div class="row notifyrow"><button type="button" class="row-main textlike" data-nedit="${k}"><b>${t}</b><small>${esc(sum(s[k]))}</small></button><input type="checkbox" class="switch" data-ntoggle="${k}" ${s[k].on?'checked':''} aria-label="${t}"></div>`).join('')}</div>
+ <div class="panel-head" style="margin-top:14px"><h2>Eigene Erinnerungen</h2><button class="btn small" id="customAdd">${icon('plus')}Erinnerung</button></div>
+ <div class="list">${(s.custom||[]).map(x=>`<button type="button" class="row" data-cedit="${x.id}"><span class="row-main"><b>${esc(x.text)}</b><small>${REPEAT[x.repeat]||''} · ab ${dateLabel(x.date)}, ${esc(x.time)} Uhr</small></span>${icon('chevron','chev')}</button>`).join('')||empty('Keine. Z. B. „Kiste Bier bestellen“ jeden Monat.')}</div>
+ <div class="btnrow"><button class="btn" id="notifyTest">Testnachricht senden</button></div><button class="textbtn danger-text" id="notifyOff">Auf diesem Gerät ausschalten</button>`;
+ const saveS=async()=>{await Push.setSettings(s);await Push.refresh(pushPlan(s));notifySettings()};
+ $$('[data-ntoggle]').forEach(i=>i.onchange=async()=>{s[i.dataset.ntoggle].on=i.checked;await saveS();toast(i.checked?'Erinnerung eingeschaltet':'Erinnerung ausgeschaltet')});
+ $$('[data-nedit]').forEach(b=>b.onclick=()=>{const [k,t,,form,read]=NOTIFY.find(x=>x[0]===b.dataset.nedit);
+  dialog(`<h2>${t}</h2>${form(s[k])}`,'Speichern',f=>{(async()=>{Object.assign(s[k],read(f),{on:true});await saveS();closeSheet();toast('Gespeichert')})();return null})});
+ const customDlg=x=>{dialog(`<h2>${x?'Erinnerung bearbeiten':'Eigene Erinnerung'}</h2>${field('Text',`<input name="text" required maxlength="120" value="${esc(x?.text||'')}" placeholder="z. B. Kiste Bier bestellen">`)}<div class="formgrid">${field('Ab',`<input type="date" name="date" required value="${x?.date||today()}">`)}${field('Uhrzeit',timeSel('time',x?.time||'18:00'))}</div>${field('Wiederholen',`<select name="repeat">${options(Object.entries(REPEAT),r=>r[0],r=>r[1],x?.repeat||'once')}</select>`)}${x?'<button type="button" class="textbtn danger-text" id="customDel">Erinnerung löschen</button>':''}`,'Speichern',f=>{(async()=>{const v={id:x?.id||Date.now(),text:String(f.get('text')||'').trim(),date:f.get('date'),time:f.get('time'),repeat:f.get('repeat')};if(!v.text||!/^\d{4}-\d{2}-\d{2}$/.test(v.date)){$('#formError').textContent='Bitte Text und Datum eingeben.';return}
+   s.custom=[...(s.custom||[]).filter(c=>c.id!==v.id),v];await saveS();closeSheet();toast('Gespeichert')})();return null});
+  if(x)$('#customDel').onclick=async()=>{s.custom=s.custom.filter(c=>c.id!==x.id);await saveS();closeSheet();toast('Erinnerung gelöscht')}};
+ $('#customAdd').onclick=()=>customDlg();$$('[data-cedit]').forEach(b=>b.onclick=()=>customDlg(s.custom.find(c=>c.id===+b.dataset.cedit)));
+ $('#notifyTest').onclick=async e=>{const btn=e.currentTarget;btn.disabled=true;try{await Push.refresh([{at:new Date(Date.now()+5000).toISOString(),title:'Mannschaftskasse',body:'Testnachricht: Benachrichtigungen funktionieren.',url:'./',tag:'test'},...pushPlan(s)]);if((await Push.load()).error)throw Error((await Push.load()).error);setTimeout(()=>Push.kick(),6000);toast('Testnachricht kommt gleich')}catch(err){toast(err.message,true)}finally{btn.disabled=false}};
+ $('#notifyOff').onclick=()=>dialog('<h2>Benachrichtigungen ausschalten?</h2><p class="muted">Auf diesem Gerät kommen dann keine Erinnerungen mehr. Deine Einstellungen bleiben gespeichert.</p>','Ausschalten',()=>{(async()=>{await Push.disable();closeSheet();notifySettings();toast('Benachrichtigungen ausgeschaltet')})();return null},{danger:true});
+}
 // Startschutz: zeigt bei Problemen eine Meldung mit Reparatur-Knopf statt einer leeren Seite.
 let booted=false;
 function bootError(msg){if(booted)return;const c=$('#content');if(!c)return;document.body.classList.remove('locked');$('#lockscreen')?.remove();
@@ -896,5 +962,5 @@ window.addEventListener('error',e=>bootError(e.message));
 window.addEventListener('unhandledrejection',e=>bootError(e.reason?.message||String(e.reason)));
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(r,ms))]);
 try{shell()}catch(e){bootError(e.message)}
-withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=(()=>{const d=new Date();if(d.getDate()<=10)d.setDate(0);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();render();booted=true;migrateLogo();startSync();runRecurring();migrateMarks()}).catch(e=>bootError(e.message));
+withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=(()=>{const d=new Date();if(d.getDate()<=10)d.setDate(0);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();render();booted=true;migrateLogo();startSync();runRecurring();migrateMarks();pushSoon(1500);handleGo(location.hash)}).catch(e=>bootError(e.message));
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});

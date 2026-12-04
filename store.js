@@ -333,6 +333,9 @@ const Store=(()=>{
   // ---------- Für die optionale Cloud-Synchronisation ----------
   async function getSync(){return (await get('sync'))||null}
   async function setSync(v){await putMany([['sync',v]])}
+  // Push-Benachrichtigungen: Einstellungen nur für dieses Gerät (nicht in Sicherungen)
+  async function getPush(){return (await get('push'))||null}
+  async function setPush(v){await putMany([['push',v]])}
   async function snapshot(){const p=await getPrefs();return {data:clone(data),prefs:{palette:p.palette||null,mode:p.mode||null,logo:p.logo||null}}}
   async function applyRemote(snap){
     const d=check(clone(snap.data));d.lastExport=data?.lastExport||d.lastExport||null;
@@ -490,5 +493,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,getPush,setPush,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();

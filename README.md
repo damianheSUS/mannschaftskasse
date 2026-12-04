@@ -22,3 +22,9 @@ Standardmäßig bleiben alle Daten auf dem Gerät. Wer die Kasse auf mehreren Ha
 - Server: ein kostenloses [Supabase](https://supabase.com)-Projekt ist voreingestellt (`DEFAULT_SERVER` in `sync.js`), man muss nur „Einschalten“ tippen. Wer einen eigenen Server will: `supabase-setup.sql` im SQL-Editor ausführen und „Project URL“ sowie „publishable key“ in der App unter „Eigenen Server verwenden“ eintragen.
 - Weitere Geräte verbinden sich über „Gerät hinzufügen“ → Sync-Code.
 - Gleichzeitige Änderungen auf zwei Geräten werden zusammengeführt: Das spätere Gerät holt den neuen Stand und wendet seine Änderungen erneut an.
+
+## Push-Benachrichtigungen (optional)
+
+Unter Verwaltung › Benachrichtigungen lassen sich Erinnerungen für den Kassenwart einschalten: Monatsabrechnung, offene Beträge, Sicherung, Geburtstage, Sonderkassen und eigene Erinnerungen, jeweils mit Zeitpunkt und Wiederholung. Sie kommen nur auf die eigenen Geräte, nicht an die Spieler. Auf dem iPhone funktioniert das ab iOS 16.4, wenn die Kasse über „Zum Home-Bildschirm“ als App geöffnet wird.
+
+Die App berechnet die nächsten Termine (120 Tage) selbst und legt nur Zeitpunkt, Titel und Text auf dem Server ab. Kassendaten werden nicht übertragen. Bei jedem Öffnen der App werden die Termine aktualisiert. Server-Teil: `supabase-push.sql` und die Edge Function in `supabase/functions/mk-push-send`. Läuft im kostenlosen Supabase-Plan.
