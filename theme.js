@@ -40,7 +40,7 @@ const Theme=(()=>{
     watermark(logoUrl());
     root.toggleAttribute('data-hero-light',!dark&&!p.bold);
     document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.setAttribute('content',t['--bg']));
-    const fav=document.querySelector('link[rel="icon"]');if(fav)fav.href=current.logo||'icons/favicon.png';
+    const fav=document.querySelector('link[rel="icon"][type="image/png"]');if(fav)fav.href=current.logo||'icons/favicon.png';
     document.querySelectorAll('img.clublogo').forEach(i=>{i.src=logoUrl()});
     touchIcon();
   }
