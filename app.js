@@ -121,9 +121,9 @@ $('#dialog')?.addEventListener('click',e=>{if(e.target.id==='dialog')closeSheet(
 
 // ---------- Willkommen / Import ----------
 function welcomeView(){
- $('#content').innerHTML=`<div class="welcome"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h1>Willkommen bei teamtaler</h1><p>Alles läuft direkt in diesem Browser. Deine Daten bleiben auf diesem Gerät, ohne Konto und ohne Cloud.</p>
- <div class="welcome-cards"><label class="choice" for="welcomeFile">${icon('upload')}<b>Daten übernehmen</b><span>Die Datei <i>mannschaftskasse.sqlite</i> aus der PC-App oder eine Sicherung (.json) auswählen.</span><input type="file" id="welcomeFile" accept=".sqlite,.json,application/json" hidden></label>
- <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison, Logo und Farben in wenigen Schritten einrichten.</span></button></div></div>`;
+ $('#content').innerHTML=`<div class="welcome"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h1>Willkommen bei teamtaler</h1><p class="welcome-lead">Die Mannschaftskasse, die einfach funktioniert.</p><p>Strafen, Getränke und Beiträge mit zwei Fingertipps erfassen. Wer noch offen hat, siehst du auf einen Blick und erinnerst ihn direkt per WhatsApp. Monatsbericht und Kassenbuch kommen als fertiges PDF.</p><p class="small">Kein Konto, keine Zettel, keine Excel-Liste. Deine Daten bleiben auf deinem Gerät, Cloud-Sync ist optional.</p>
+ <div class="welcome-cards"><label class="choice" for="welcomeFile">${icon('upload')}<b>Bestehende Daten übernehmen</b><span>Eine teamtaler-Sicherung (.json), zum Beispiel von einem anderen Gerät, oder die Datenbank der früheren Windows-App (.sqlite) auswählen.</span><span class="small">Mit Cloud-Sync? Unter Verwaltung → Cloud-Synchronisation mit deinem Sync-Code verbinden.</span><input type="file" id="welcomeFile" accept=".sqlite,.json,application/json" hidden></label>
+ <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison, Logo und Farben in wenigen Schritten einrichten. Ein Beispiel-Strafenkatalog ist auf Wunsch gleich dabei.</span></button></div></div>`;
  $('#welcomeNew').onclick=setupWizard;$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
 }
 function setupWizard(){

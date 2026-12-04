@@ -129,7 +129,7 @@ dialog::backdrop{background:rgba(8,14,11,.45);backdrop-filter:blur(2px)}
 #toast.show{opacity:1;transform:translate(-50%,0)}#toast.error{background:var(--danger);color:#fff}#toast .ico{width:18px;height:18px}
 
 /* Willkommen, Sperre */
-.welcome{text-align:center;padding:24px 0}.welcome h1{margin:18px 0 8px}.welcome>p{color:var(--muted);max-width:520px;margin:0 auto 22px}
+.welcome{text-align:center;padding:24px 0}.welcome h1{margin:18px 0 8px}.welcome>p{color:var(--muted);max-width:540px;margin:0 auto 12px}.welcome>p.welcome-lead{color:var(--brand);font-size:18px;font-weight:650;margin:0 auto 12px}.welcome>p.small{margin-bottom:24px}.choice .small{color:var(--muted)}
 .welcome-cards{display:grid;gap:12px;text-align:left}
 .choice{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;cursor:pointer;box-shadow:var(--shadow);text-align:left}.choice .ico{width:28px;height:28px;color:var(--brand)}.choice b{font-size:17px}.choice span{color:var(--muted);font-size:14px}
 body.locked .app,body.locked #tabbar,body.locked #side{visibility:hidden}
