@@ -325,3 +325,17 @@ i.pen,.sbar.pen i{background:var(--pen)}i.drk{background:var(--drk)}
 .sheet-actions .btn.primary,.sheet-actions .btn.danger-solid{flex:1.5}
 .sheet-actions .btn{white-space:nowrap}
 .bulklist>div{align-items:center}.bulklist>div>span:first-child{flex:1;min-width:0}.bulklist .paidbtn{flex:none}
+
+/* Verbesserungen */
+#toast[popover]{margin:0;right:auto;border:0;overflow:visible}
+#toast[popover]:not(:popover-open){display:none}
+@media (min-width:900px){#toast[popover]{top:auto;bottom:28px}}
+@media (max-width:899px){.row-main b,.row-main small,.statrow .sl b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
+.mgroup+.mgroup{margin-top:14px}
+.mhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 0 8px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.mhead b{font-size:15px}.mhead span{color:var(--muted);font-size:13px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.profile-empty .ico{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
+.amount .ico{width:14px;height:14px;vertical-align:-2px;margin-right:2px}
+.stepno .ico{width:14px;height:14px}
+.segmented.filter{overflow-x:auto}
+.mhead b{white-space:nowrap;flex:none}
