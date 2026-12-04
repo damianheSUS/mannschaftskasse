@@ -35,6 +35,10 @@ const Store=(()=>{
   function addEntry(d,kind,date,player,category,label,cents,quantity=1,note='',source=''){const e={id:nextId(d,'entries'),kind,date,player,category,label,cents,quantity,note,cancelled:0,created:stamp(),source};d.entries.push(e);return e}
   function audit(d,action,details){d.audit.push({id:nextId(d,'audit'),time:stamp(),action,details:JSON.stringify(details)});if(d.audit.length>2000)d.audit.splice(0,d.audit.length-2000)}
   const METHODS=['paypal','bar','konto'];
+  const nextMonth=m=>{let [y,mo]=m.split('-').map(Number);mo++;if(mo>12){mo=1;y++}return `${y}-${String(mo).padStart(2,'0')}`};
+  const prevMonth=m=>{let [y,mo]=m.split('-').map(Number);mo--;if(mo<1){mo=12;y--}return `${y}-${String(mo).padStart(2,'0')}`};
+  const prevDay=v=>{const d=new Date(v+'T12:00:00');d.setDate(d.getDate()-1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+  const seasonLabel=s=>s.slice(0,4)+'/'+String(+s.slice(0,4)+1).slice(2);
   function payMethod(d,v){const on=Array.isArray(d.meta.payMethods)?d.meta.payMethods:[];if(!on.length)return '';v=String(v||'');if(!v&&on.length===1)return on[0];if(!on.includes(v))throw Error('Bitte eine Zahlungsart auswählen.');return v}
   const byName=(a,b)=>a.name.localeCompare(b.name,'de',{sensitivity:'base'});
 
@@ -166,13 +170,53 @@ const Store=(()=>{
       if(!name||!['fix','Anzahl','Getränke'].includes(unit))throw Error('Bitte Name und gültige Berechnungsart angeben.');
       if(d.catalog.find(c=>c.name.toLowerCase()===name.toLowerCase()&&c.id!==+b.id))throw Error('Dieser Name existiert bereits.');
       const icon=clean(b.icon,40);if(icon&&!/^[a-z0-9-]+$/.test(icon))throw Error('Ungültiges Symbol.');
-      const v={name,cents:amount,unit,context,note:clean(b.note),active:b.active===false?0:1,icon};
+      const color=clean(b.color,12);if(color&&!['rot','blau','gruen','gelb','orange','lila','pink','tuerkis','grau'].includes(color))throw Error('Ungültige Farbe.');
+      const v={name,cents:amount,unit,context,note:clean(b.note),active:b.active===false?0:1,icon,color};
       if(b.id){const c=d.catalog.find(c=>c.id===+b.id);if(!c)throw Error('Katalogeintrag nicht gefunden.');Object.assign(c,v)}
       else d.catalog.push({id:nextId(d,'catalog'),...v});
     }else if(action==='settings'){
       const team=clean(b.team,100),season=validMonth(b.season);if(!team)throw Error('Bitte den Mannschaftsnamen eingeben.');
       d.meta.team=team;d.meta.season=season;
       if('paypal' in b){let v=clean(b.paypal,200);if(v&&!/^https?:\/\//i.test(v))v='https://'+v;if(v&&!/^https:\/\/[^\s/]+\.[^\s]+$/i.test(v))throw Error('Bitte einen gültigen PayPal-Link eingeben, z. B. paypal.me/deinname.');d.meta.paypal=v}
+    }else if(action==='recurring'){
+      // Wiederkehrender Beitrag, z. B. 5 € Mannschaftskasse jeden Monat für alle aktiven Spieler
+      const list=Array.isArray(d.meta.recurring)?d.meta.recurring:(d.meta.recurring=[]);
+      if(b.remove){d.meta.recurring=list.filter(r=>r.id!==+b.remove);b={removed:+b.remove}}
+      else{const label=clean(b.label,100),amount=money(b.amount),start=validMonth(b.start);if(!label||amount<=0)throw Error('Bitte Bezeichnung und einen positiven Betrag eingeben.');
+        if(b.id){const r=list.find(r=>r.id===+b.id);if(!r)throw Error('Beitrag nicht gefunden.');Object.assign(r,{label,cents:amount,start,active:b.active===false?0:1});if(r.last&&r.last<start)r.last=prevMonth(start)}
+        else list.push({id:(list.reduce((m,r)=>Math.max(m,r.id),0)+1),label,cents:amount,start,active:1,last:prevMonth(start)});
+        b={label,cents:amount,start,active:b.active!==false}}
+    }else if(action==='recurring_run'){
+      // Fehlende Monate bis einschließlich b.month buchen. Mehrfaches Ausführen bucht nichts doppelt.
+      const until=validMonth(b.month),made=[];
+      for(const r of (d.meta.recurring||[]).filter(r=>r.active)){
+        let m=r.last&&r.last>=prevMonth(r.start)?nextMonth(r.last):r.start,guard=0;
+        while(m<=until&&guard++<24){
+          const ps=d.players.filter(p=>p.active);
+          for(const p of ps)addEntry(d,'charge',m+'-01',p.id,'Beitrag',r.label,r.cents,1,'Automatisch (wiederkehrend)');
+          made.push({label:r.label,month:m,players:ps.length});r.last=m;m=nextMonth(m);
+        }
+      }
+      if(!made.length)return {ok:true,made};
+      b={made};audit(d,action,b);await commit(d,before);lastChange={before,after:data,action};return {ok:true,made};
+    }else if(action==='season_close'){
+      const old=d.meta.season,next=validMonth(b.season);if(next<=old)throw Error('Die neue Saison muss nach der aktuellen beginnen.');
+      const dt=next+'-01',oldLabel=seasonLabel(old);let carried=0,players=0,payout=0;
+      if(b.carry){
+        for(const p of d.players){
+          const rows=d.entries.filter(e=>e.kind==='charge'&&!e.cancelled&&e.player===p.id&&e.date.slice(0,7)>=old&&e.date.slice(0,7)<next).map(e=>({e,open:e.cents-allocatedTo(d,e.id)})).filter(r=>r.open>0);
+          const sum=rows.reduce((s,r)=>s+r.open,0);if(!sum)continue;
+          const t=addEntry(d,'payment',prevDay(dt),p.id,'Übertrag','Übertrag in die neue Saison',sum,1,'Offener Betrag in die Saison '+seasonLabel(next)+' übernommen');t.transfer=1;
+          for(const r of rows)d.allocations.push({payment:t.id,charge:r.e.id,cents:r.open});
+          addEntry(d,'charge',dt,p.id,'Übertrag','Übertrag aus Saison '+oldLabel,sum,1,'Offener Betrag aus der Vorsaison');
+          carried+=sum;players++;
+        }
+      }
+      if(b.payout){
+        const bal=d.entries.filter(e=>!e.cancelled&&!e.transfer&&['opening','income','expense','payment'].includes(e.kind)).reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0);
+        if(bal>0){addEntry(d,'expense',prevDay(dt),null,'Kasse',clean(b.payoutLabel)||'Kassenstand zum Saisonende abgegeben',bal,1,'Saisonabschluss '+oldLabel);payout=bal}
+      }
+      d.meta.season=next;b={from:old,to:next,carried,players,payout};
     }else if(action==='paymethods'){
       const v=[...new Set(b.methods||[])].filter(m=>METHODS.includes(m));d.meta.payMethods=v;b={methods:v};
     }else if(action==='reminder'){
@@ -295,6 +339,31 @@ const Store=(()=>{
       return [p.name,fine,drinks,fine+drinks,pd,fine+drinks-pd]}).filter(Boolean);
   }
   const euro=c=>(c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+  function seasonPdf(season,mode='download',opt={}){
+    const brand=opt.brand||'#2a166f',soft=opt.soft||'#e6e2f6',zebra=opt.zebra||'#f4f3fb',logo=opt.logo||null;
+    const s=view(),end=String(+season.slice(0,4)+1)+season.slice(4),title='Saison '+seasonLabel(season);
+    const inS=e=>e.date.slice(0,7)>=season&&e.date.slice(0,7)<end,paid={};for(const a of s.allocations)paid[a.charge]=(paid[a.charge]||0)+a.cents;
+    const transfers=new Set(s.entries.filter(e=>e.transfer).map(e=>e.id));const realPaid={};for(const a of s.allocations)if(!transfers.has(a.payment))realPaid[a.charge]=(realPaid[a.charge]||0)+a.cents;
+    const rows=s.players.map(p=>{const es=s.entries.filter(e=>e.player===p.id&&e.kind==='charge'&&!e.cancelled&&inS(e));if(!es.length)return null;
+      const c=k=>es.filter(e=>e.category===k).reduce((x,e)=>x+e.cents,0),tot=es.reduce((x,e)=>x+e.cents,0),pd=es.reduce((x,e)=>x+(realPaid[e.id]||0),0),open=es.reduce((x,e)=>x+e.cents-(paid[e.id]||0),0);
+      return [p.name,c('Strafen'),c('Getränke'),tot-c('Strafen')-c('Getränke'),tot,pd,tot-pd-open,open]}).filter(Boolean);
+    const cash=s.entries.filter(e=>!e.cancelled&&!e.transfer&&inS(e)&&['income','expense','payment'].includes(e.kind)),inn=cash.filter(e=>e.kind!=='expense').reduce((x,e)=>x+e.cents,0),out=cash.filter(e=>e.kind==='expense').reduce((x,e)=>x+e.cents,0);
+    const bal=s.entries.filter(e=>!e.cancelled&&!e.transfer&&e.date.slice(0,7)<end&&['opening','income','expense','payment'].includes(e.kind)).reduce((x,e)=>x+(e.kind==='expense'?-e.cents:e.cents),0);
+    const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});doc.setProperties({title:'Mannschaftskasse – '+title,author:s.meta.team});
+    if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(brand);doc.text(s.meta.team,30,40);
+    doc.setFontSize(22);doc.setTextColor('#14122b');doc.text('Jahresübersicht · '+title,30,70);
+    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(`Einnahmen ${euro(inn)}  ·  Ausgaben ${euro(out)}  ·  Kassenstand zum Saisonende ${euro(bal)}`,30,90);
+    const totals=[1,2,3,4,5,6,7].map(i=>rows.reduce((x,r)=>x+r[i],0));
+    doc.autoTable({startY:104,margin:{left:30,right:30,bottom:40},head:[['Spieler','Strafen','Getränke','Beiträge','Gesamt','Bezahlt','Übertragen','Offen']],
+      body:rows.map(r=>[r[0],...r.slice(1).map(euro)]),foot:[['SUMME',...totals.map(euro)]],showFoot:'lastPage',
+      styles:{font:'helvetica',fontSize:7.8,cellPadding:{top:2.4,bottom:2.4,left:3,right:3},textColor:'#14122b',lineWidth:0},
+      headStyles:{fillColor:brand,textColor:'#ffffff',fontStyle:'bold'},footStyles:{fillColor:soft,textColor:'#14122b',fontStyle:'bold'},alternateRowStyles:{fillColor:zebra},
+      columnStyles:{0:{cellWidth:135}},didParseCell:c=>{if(c.column.index>0)c.cell.styles.halign='right'}});
+    const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor('#6a6884');doc.text('Mannschaftskasse · '+title,30,822);doc.text('Seite '+i,565,822,{align:'right'})}
+    const name=`Jahresuebersicht_${season.slice(0,4)}.pdf`;
+    if(mode==='file')return new File([doc.output('blob')],name,{type:'application/pdf'});doc.save(name);
+  }
   function reportPdf(month,mode='download',opt={}){
     const brand=opt.brand||'#2a166f',soft=opt.soft||'#e6e2f6',zebra=opt.zebra||'#f4f3fb',logo=opt.logo||null;
     const s=view(),rows=reportRows(s,month),title=MONTHS[+month.slice(5)-1]+' '+month.slice(0,4);
@@ -367,5 +436,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();

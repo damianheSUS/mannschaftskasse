@@ -65,6 +65,9 @@ const ICONS={
 const CAT_ICONS=[["whistle", "Pfeife"], ["football", "Fußball"], ["goal-net", "Tor"], ["rectangle-vertical", "Karte"], ["shirt-running", "Trikot"], ["shirt", "Shirt"], ["socks", "Stutzen"], ["shoe-prints", "Schuhe"], ["running", "Laufen"], ["stopwatch", "Stoppuhr"], ["clock", "Uhr"], ["alarm-clock", "Wecker"], ["hourglass", "Sanduhr"], ["time-fast", "Zu spät"], ["calendar-xmark", "Abgesagt"], ["smartphone", "Handy"], ["phone-call", "Anruf"], ["comment-alt-dots", "Chat"], ["megaphone", "Megafon"], ["volume", "Laut"], ["microphone", "Mikro"], ["beer", "Bier"], ["beer-mug-empty", "Bierkrug"], ["glass-cheers", "Anstoßen"], ["drink-alt", "Getränk"], ["cocktail-alt", "Cocktail"], ["mug-hot", "Kaffee"], ["cup-straw", "Becher"], ["bottle-droplet", "Flasche"], ["water", "Wasser"], ["glass", "Glas"], ["pizza-slice", "Pizza"], ["hamburger-soda", "Essen"], ["ice-cream", "Eis"], ["cake-birthday", "Geburtstag"], ["party-horn", "Party"], ["gift", "Geschenk"], ["smoking", "Rauchen"], ["car-side", "Auto"], ["bus", "Bus"], ["bed", "Verschlafen"], ["door-open", "Tür"], ["sign-out-alt", "Gehen"], ["key", "Schlüssel"], ["ban", "Verbot"], ["cross", "Kreuz"], ["angry", "Wütend"], ["sad-tear", "Traurig"], ["heart-crack", "Herz"], ["flame", "Feuer"], ["bolt", "Blitz"], ["flag", "Fahne"], ["trophy", "Pokal"], ["medal", "Medaille"], ["ticket", "Ticket"], ["hand", "Hand"], ["hands-clapping", "Klatschen"], ["trash-xmark", "Müll"], ["user-slash", "Fehlt"], ["euro", "Euro"], ["coins", "Münzen"], ["receipt", "Beleg"], ["broom", "Besen"], ["umbrella", "Schirm"], ["snowflake", "Kälte"], ["sun", "Sonne"], ["moon", "Nacht"], ["camera", "Foto"], ["music", "Musik"], ["book", "Buch"], ["star", "Stern"], ["exclamation", "Achtung"], ["interrogation", "Frage"], ["triangle-warning", "Warnung"], ["dice", "Würfel"], ["bomb", "Bombe"], ["skull", "Totenkopf"], ["dizzy", "Schwindlig"]];
 const CAT_HINTS=[[/gelb.?rot|rote? karte/i,'rectangle-vertical'],[/gelb|karte/i,'rectangle-vertical'],[/handy|telefon|klingel/i,'smartphone'],[/versp|zu sp|unpünkt|pünktlich/i,'time-fast'],[/verschlaf/i,'bed'],[/gegentor|tor\b|eigentor/i,'goal-net'],[/einwurf|ball|schuss|elfmeter/i,'football'],[/trikot|kleidung|outfit|schienbein|stutzen/i,'shirt-running'],[/schuh/i,'shoe-prints'],[/bier|beini|20er|runde|kiste/i,'beer'],[/getränk|wasser|cola|limo|saft/i,'drink-alt'],[/schnaps|kurzer|cocktail/i,'cocktail-alt'],[/kaffee/i,'mug-hot'],[/rauch|zigarette/i,'smoking'],[/geburtstag/i,'cake-birthday'],[/fehlen|abwesen|nicht da|abgesagt/i,'user-slash'],[/zaun|müll/i,'trash-xmark'],[/schiri|schiedsrichter|meckern|beleidig/i,'whistle'],[/auto|fahr/i,'car-side']];
 const catIcon=c=>c?.icon||(CAT_HINTS.find(([r])=>r.test(c?.name||''))||[])[1]||(c?.unit==='Getränke'?'beer':'whistle');
+// Farben für Katalogeinträge (leer = automatisch: Strafen orange, Getränke blau)
+const CAT_COLORS=[['rot','Rot',4,75],['orange','Orange',24,85],['gelb','Gelb',45,90],['gruen','Grün',140,55],['tuerkis','Türkis',180,60],['blau','Blau',215,75],['lila','Lila',265,60],['pink','Pink',325,70],['grau','Grau',220,8]];
+const catBadge=c=>{const k=CAT_COLORS.find(x=>x[0]===c?.color);return k?`badge-ico cc" style="--ch:${k[2]};--cs:${k[3]}%`:`badge-ico ${c?.unit==='Getränke'?'drink':'fine'}`};
 const fi=n=>`<i class="fi fi-${esc(n)}" aria-hidden="true"></i>`;
 const catByName=n=>state.catalog.find(c=>c.name===n);
 const logoSrc=()=>typeof Theme!=='undefined'?Theme.logoUrl():'icons/logo.png';
@@ -149,8 +152,8 @@ function birthdayPanel(){
  return `<section class="panel"><div class="panel-head"><h2>Nächste Geburtstage</h2><span class="muted small">30 Tage</span></div><div class="list">${list.slice(0,6).map(x=>`<button class="row account" data-id="${x.p.id}"><span class="badge-ico bday">${fi('cake-birthday')}</span><span class="row-main"><b>${esc(x.p.name)}</b><small>${x.date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'})} · wird ${x.turns}</small></span><span class="amount ${x.inDays===0?'warn':''}">${when(x)}</span></button>`).join('')}</div></section>`;
 }
 function overview(){
- const es=charges(),remaining=openAmount(es),payments=activeEntries().filter(e=>e.kind==='payment'&&inSeason(e));
- const cash=activeEntries().filter(e=>['opening','income','expense','payment'].includes(e.kind));const balance=cash.reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0),hasOpening=cash.some(e=>e.kind==='opening');
+ const es=charges(),remaining=openAmount(es),payments=activeEntries().filter(e=>e.kind==='payment'&&!e.transfer&&inSeason(e));
+ const cash=activeEntries().filter(e=>!e.transfer&&['opening','income','expense','payment'].includes(e.kind));const balance=cash.reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0),hasOpening=cash.some(e=>e.kind==='opening');
  const debtors=state.players.map(p=>({...p,open:openAmount(es.filter(e=>e.player===p.id))})).filter(p=>p.open>0).sort((a,b)=>b.open-a.open);
  const recent=state.entries.filter(inSeason).slice(0,6);
  $('#content').innerHTML=head('Übersicht','',`<button class="btn primary desk-only" id="newCharge">${icon('plus')}Erfassen</button>`)+
@@ -158,11 +161,11 @@ function overview(){
   <div class="hero-stats"><div><span>Eingezahlt</span><b>${eur(sum(payments))}</b></div><div><span>${hasOpening?'Kassenbestand':'Geldbewegungen'}</span><b>${eur(balance)}</b></div></div></section>`+
  (backupDue()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
  (!hasOpening?notice('Für den echten Kassenbestand fehlt noch der Anfangsbestand. <button class="textbtn" id="setOpening">Anfangsbestand eintragen</button>'):'')+
- birthdayPanel()+`<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer hat noch offen?</h2><button class="textbtn" id="allPlayers">Alle</button></div>${debtors.length?`<button class="btn primary bulkbtn" id="bulkRemind">${icon('send')}Alle erinnern (${debtors.length})</button>`:''}
+ birthdayPanel()+`<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer hat noch offen?</h2><span>${debtors.length?`<button class="textbtn" id="debtImg">${icon('share')} Als Bild</button> `:''}<button class="textbtn" id="allPlayers">Alle</button></span></div>${debtors.length?`<button class="btn primary bulkbtn" id="bulkRemind">${icon('send')}Alle erinnern (${debtors.length})</button>`:''}
   <div class="list">${debtors.slice(0,8).map(p=>`<button class="row account" data-id="${p.id}">${avatar(p.name,p.photo||photoOf(p.id))}<span class="row-main"><b>${esc(p.name)}</b></span><span class="amount warn">${eur(p.open)}</span>${icon('chevron','chev')}</button>`).join('')||empty('Alles ausgeglichen. Niemand hat etwas offen.')}</div></section>
  <section class="panel"><div class="panel-head"><h2>Zuletzt erfasst</h2><button class="textbtn" id="goRecent">Alle</button></div><div class="list">${recent.map(entryRow).join('')||empty('Noch keine Buchungen.')}</div></section></div>
  <button class="report-link" id="goClose">${icon('flag')}<span><b>Monatsabschluss</b><small>Prüfen, erinnern, Bericht teilen, sichern</small></span>${icon('chevron','chev')}</button><button class="report-link" id="goReport">${icon('file')}<span><b>Monatsbericht für die Kabine</b><small>A4-Übersicht als PDF zum Ausdrucken</small></span>${icon('chevron','chev')}</button>`;
- if($('#bulkRemind'))$('#bulkRemind').onclick=()=>bulkRemind();$('#newCharge').onclick=()=>show('charge');$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goReport').onclick=()=>show('report');$('#goClose').onclick=()=>closeMonthDialog();$('#goRecent').onclick=()=>show('recent');
+ if($('#bulkRemind'))$('#bulkRemind').onclick=()=>bulkRemind();if($('#debtImg'))$('#debtImg').onclick=()=>debtorImage(debtors);$('#newCharge').onclick=()=>show('charge');$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goReport').onclick=()=>show('report');$('#goClose').onclick=()=>closeMonthDialog();$('#goRecent').onclick=()=>show('recent');
  if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;
  $$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;show('players')});bindEntries();
 }
@@ -172,9 +175,9 @@ function entryRow(e,{account=false}={}){
  const isCharge=e.kind==='charge',drink=e.category==='Getränke',neg=e.kind==='expense',inflow=['payment','income','opening'].includes(e.kind);
  const ic=isCharge?(drink?'beer':'whistle'):(neg?'arrowUp':'arrowDown');
  const title=isCharge?(account?e.label:name(e.player)||e.label):(e.kind==='payment'&&!account?name(e.player):labelOf(e));
- const sub=[isCharge?(account?'':e.label):kindLabel(e.kind)+(e.method?' per '+(METHOD_LABELS[e.method]||e.method):''),shortDate(e.date),isCharge&&e.quantity>1?e.quantity+'×':''].filter(Boolean).join(' · ');
+ const sub=[isCharge?(account?'':e.label):(e.transfer?'Übertrag':kindLabel(e.kind))+(e.method?' per '+(METHOD_LABELS[e.method]||e.method):''),shortDate(e.date),isCharge&&e.quantity>1?e.quantity+'×':''].filter(Boolean).join(' · ');
  const open=account&&isCharge&&!e.cancelled?e.cents-paid(e.id):null;
- return `<button class="row entry ${e.cancelled?'cancelled':''}" data-entry="${e.id}"><span class="badge-ico ${isCharge?(drink?'drink':'fine'):(neg?'out':'in')}">${isCharge?fi(catIcon(catByName(e.label)||{name:e.label,unit:drink?'Getränke':'fix'})):icon(ic)}</span><span class="row-main"><b>${esc(title)}</b><small>${esc(sub)}${e.cancelled?' · storniert':''}</small></span><span class="amount ${neg?'neg':inflow?'pos':''}">${neg?'−':inflow?'+':''}${eur(e.cents)}${open!==null?`<small>${open?'offen '+eur(open):'bezahlt'}</small>`:''}</span></button>`;
+ return `<button class="row entry ${e.cancelled?'cancelled':''}" data-entry="${e.id}">${(()=>{const c=isCharge?(catByName(e.label)||{name:e.label,unit:drink?'Getränke':'fix'}):null;return `<span class="${isCharge?catBadge(c):'badge-ico '+(neg?'out':'in')}">${isCharge?fi(catIcon(c)):icon(ic)}</span>`})()}<span class="row-main"><b>${esc(title)}</b><small>${esc(sub)}${e.cancelled?' · storniert':''}</small></span><span class="amount ${neg?'neg':inflow?'pos':''}">${neg?'−':inflow?'+':''}${eur(e.cents)}${open!==null?`<small>${open?'offen '+eur(open):'bezahlt'}</small>`:''}</span></button>`;
 }
 function bindEntries(){$$('[data-entry]').forEach(b=>b.onclick=()=>entrySheet(state.entries.find(e=>e.id===+b.dataset.entry)))}
 function entrySheet(e){
@@ -199,6 +202,12 @@ const stepper=(n,v,id)=>`<div class="stepper"><button type="button" class="step"
 function bindSteppers(){$$('.step').forEach(b=>b.onclick=()=>{const i=$('#'+b.dataset.for);i.value=Math.max(1,(+i.value||1)+(+b.dataset.step));i.dispatchEvent(new Event('input',{bubbles:true}))})}
 
 // ---------- Erfassen ----------
+function recentNotes(max=6){
+ const ctx=['Training','Spiel','Sonstiges'],catNotes=new Set(state.catalog.map(c=>c.note).filter(Boolean)),out=[];
+ for(const e of [...state.entries].sort((a,b)=>b.id-a.id)){if(e.kind!=='charge'||!e.note||e.source)continue;const seg=e.note.split(' · ');if(!ctx.includes(seg[0])||!seg[1]||catNotes.has(seg[1])||seg[1].startsWith('Automatisch'))continue;
+  if(!out.includes(seg[1]))out.push(seg[1]);if(out.length>=max)break}
+ return out;
+}
 function usageSorted(cats){
  const from=new Date();from.setDate(from.getDate()-120);const f=from.toISOString().slice(0,10),n={};
  for(const e of state.entries)if(e.kind==='charge'&&!e.cancelled&&e.date>=f)n[e.label]=(n[e.label]||0)+1;
@@ -215,14 +224,15 @@ function chargeView(){
   ${field('Strafe oder Getränk',`<select name="catalog" id="catalog" required>${catOptions(cats)}</select>`)}<div class="catpick"><span class="badge-ico" id="catIcon"></span><div id="catNote" class="muted small"></div></div>
   <div class="formgrid">${field('Anzahl',stepper('quantity',1,'quantity'))}${field('Datum','<input type="date" name="date" value="'+today()+'" required>')}</div>
   ${field('Kontext','<div class="segmented">'+['Training','Spiel','Sonstiges'].map((c,i)=>`<label><input type="radio" name="context" value="${c}" ${i?'':'checked'}><span>${c}</span></label>`).join('')+'</div>')}
-  ${field('Gegner oder Notiz (optional)','<input name="note" maxlength="300" placeholder="z. B. Heisinger SV">')}
+  ${field('Gegner oder Notiz (optional)','<input name="note" id="chargeNote" maxlength="300" placeholder="z. B. Heisinger SV">')}${(()=>{const n=recentNotes();return n.length?`<div class="notesugs">${n.map(x=>`<button type="button" class="pchip notesug">${esc(x)}</button>`).join('')}</div>`:''})()}
   <div id="chargeError" class="error-text" role="alert"></div></section>
  <div class="savebar"><div><small id="selectionInfo">0 Spieler</small><b id="total">0,00 €</b></div><button class="btn primary" id="submitCharge">${icon('check')}Buchen</button></div></form>`;
  bindSteppers();
+ $$('.notesug').forEach(b=>b.onclick=()=>{$('#chargeNote').value=b.textContent;$$('.notesug').forEach(x=>x.classList.toggle('on',x===b))});
  const selected=()=>$$('input[name="players"]:checked').map(i=>+i.value);
  const update=()=>{const c=cats.find(x=>x.id===+$('#catalog').value),ids=selected(),q=+$('#quantity').value||0,units=ids.reduce((s,id)=>s+(qtys[id]??q),0);
   $('#count').textContent=ids.length+' ausgewählt';$('#selectionInfo').textContent=`${ids.length} Spieler · ${units}× ${c?eur(c.cents):''}`;$('#total').textContent=eur(units*(c?.cents||0));
-  $('#catIcon').innerHTML=c?fi(catIcon(c)):'';$('#catIcon').className='badge-ico '+(c?.unit==='Getränke'?'drink':'fine');$('#catNote').textContent=c?[c.context,c.note,c.unit==='fix'?'Anzahl 1 = eine Strafe':''].filter(Boolean).join(' · '):'';
+  $('#catIcon').innerHTML=c?fi(catIcon(c)):'';$('#catIcon').outerHTML=`<span id="catIcon" class="${catBadge(c)}">${c?fi(catIcon(c)):''}</span>`;$('#catNote').textContent=c?[c.context,c.note,c.unit==='fix'?'Anzahl 1 = eine Strafe':''].filter(Boolean).join(' · '):'';
   $$('.qtybadge').forEach(b=>{const id=+b.dataset.id;b.textContent=qtys[id]!=null&&ids.includes(id)?qtys[id]+'×':''});$('#submitCharge').disabled=!ids.length||!c};
  $('#chargeForm').oninput=update;$('#chargeForm').onchange=update;
  $('#playerSearch').oninput=()=>{const q=$('#playerSearch').value.toLowerCase();$$('.chip').forEach(l=>l.hidden=!l.dataset.name.includes(q))};
@@ -305,10 +315,52 @@ function fillTemplate(tpl,data){
  return t.trim();
 }
 function reminderTemplates(){return state.meta.reminderTpl?[['Eigene',state.meta.reminderTpl],...REMINDER_TPLS]:REMINDER_TPLS}
+// ---------- Offene Beträge als Bild für die WhatsApp-Gruppe ----------
+async function debtorImage(list){
+ try{
+  const W=1080,P=64,RH=78,top=250,H=top+list.length*RH+190,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const col=Theme.pdfColors(),font=(w,s)=>`${w} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
+  x.fillStyle='#ffffff';x.fillRect(0,0,W,H);x.fillStyle=col.brand;x.fillRect(0,0,W,200);
+  try{const src=await Theme.pdfLogo();if(src){const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=src});const h=130,w=Math.min(180,img.width*h/img.height);x.drawImage(img,W-P-w,35,w,h)}}catch{}
+  x.fillStyle='#ffffff';x.font=font(600,34);x.fillText(state.meta.team,P,78);x.font=font(800,60);x.fillText('Offene Beträge',P,148);
+  x.font=font(500,30);x.fillStyle='#6a6884';x.fillText('Stand '+dateLabel(today())+' · Saison '+season.slice(0,4)+'/'+String(+season.slice(0,4)+1).slice(2),P,top-14);
+  list.forEach((p,i)=>{const y=top+i*RH;if(i%2===0){x.fillStyle=col.zebra;x.fillRect(P-20,y,W-2*P+40,RH)}x.fillStyle='#14122b';x.font=font(600,36);x.fillText(p.name,P,y+50);x.textAlign='right';x.fillStyle='#b4441b';x.font=font(700,36);x.fillText(eur(p.open),W-P,y+50);x.textAlign='left'});
+  const y=top+list.length*RH+20;x.fillStyle=col.soft;x.fillRect(P-20,y,W-2*P+40,RH);x.fillStyle='#14122b';x.font=font(800,38);x.fillText('Gesamt',P,y+52);x.textAlign='right';x.fillText(eur(list.reduce((s,p)=>s+p.open,0)),W-P,y+52);x.textAlign='left';
+  x.font=font(500,28);x.fillStyle='#6a6884';x.fillText(state.meta.paypal?'Bitte zahlen: '+state.meta.paypal.replace(/^https?:\/\/(www\.)?/,''):'Bitte offene Beträge bei der Mannschaftskasse begleichen.',P,y+RH+60);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png')),f=new File([blob],'Offene_Betraege_'+today()+'.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Offene Beträge'});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Bild gespeichert');
+ }catch(e){if(e.name!=='AbortError')toast(e.message||'Das Bild konnte nicht erstellt werden.',true)}
+}
 // ---------- Monatsabschluss: Schritt für Schritt ----------
 const closeKey=m=>'mk-close-'+m;
 const getClose=m=>{try{return JSON.parse(localStorage.getItem(closeKey(m))||'{}')}catch{return {}}};
 function markClose(m,k){const c=getClose(m);c[k]=1;try{localStorage.setItem(closeKey(m),JSON.stringify(c))}catch{}}
+function recurDialog(r){
+ dialog(`<h2>${r?'Beitrag bearbeiten':'Wiederkehrender Beitrag'}</h2>${field('Bezeichnung',`<input name="label" required maxlength="100" value="${esc(r?.label||'')}" placeholder="z. B. Monatsbeitrag">`)}<div class="formgrid">${field('Betrag pro Spieler',`<input name="amount" required inputmode="decimal" value="${r?(r.cents/100).toFixed(2).replace('.',','):''}" placeholder="0,00">`)}${field('Ab Monat',`<input type="month" name="start" required value="${r?.start||today().slice(0,7)}">`)}</div>
+ <p class="muted small">Jeden Monat bekommt jeder aktive Spieler diesen Betrag als Buchung. Er erscheint wie Strafen in den offenen Beträgen und Erinnerungen.</p>${r?`<label class="checkline"><input type="checkbox" name="paused" ${r.active?'':'checked'}><span>Pausieren</span></label><button type="button" class="textbtn danger-text" id="recurDel">Beitrag entfernen</button>`:''}`,
+ 'Speichern',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await post('recurring',{id:r?.id,label:f.get('label'),amount:f.get('amount'),start:f.get('start'),active:!f.get('paused')});await load();closeSheet();render();toast('Gespeichert');await runRecurring()}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
+ if($('#recurDel'))$('#recurDel').onclick=async()=>{try{await post('recurring',{remove:r.id});await load();closeSheet();render();toast('Beitrag entfernt. Bereits gebuchte Beträge bleiben.')}catch(e){toast(e.message,true)}};
+}
+async function runRecurring(){
+ const m=today().slice(0,7);if(!(state.meta.recurring||[]).some(r=>r.active&&r.start<=m&&!(r.last>=m)))return;
+ try{const r=await post('recurring_run',{month:today().slice(0,7)});if(r.made&&r.made.length){await load();render();const n=r.made.length;done(n===1?`${r.made[0].label} für ${monthLabel(r.made[0].month)} gebucht (${r.made[0].players} Spieler)`:`${n} wiederkehrende Beiträge gebucht`)}}catch(e){toast(e.message,true)}
+}
+function seasonCloseDialog(){
+ const cur=state.meta.season,next=String(+cur.slice(0,4)+1)+cur.slice(4),lbl=s=>s.slice(0,4)+'/'+String(+s.slice(0,4)+1).slice(2);
+ const old=activeEntries().filter(e=>e.kind==='charge'&&e.date.slice(0,7)>=cur&&e.date.slice(0,7)<next),openSum=openAmount(old),debt=new Set(old.filter(e=>e.cents-paid(e.id)>0).map(e=>e.player)).size;
+ const bal=activeEntries().filter(e=>!e.transfer&&['opening','income','expense','payment'].includes(e.kind)).reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0);
+ dialog(`<h2>Saison ${lbl(cur)} abschließen</h2>${field('Neue Saison beginnt',`<input type="month" name="season" required value="${next}">`)}
+ <label class="checkline"><input type="checkbox" name="pdf" checked><span><b>Jahresübersicht als PDF</b><br><small class="muted">Alle Spieler mit Strafen, Getränken, Beiträgen, Bezahlt und Offen.</small></span></label>
+ <label class="checkline"><input type="checkbox" name="carry" ${openSum?'checked':'disabled'}><span><b>Offene Beträge übernehmen</b><br><small class="muted">${openSum?`${eur(openSum)} von ${debt} Spieler${debt===1?'':'n'} werden als „Übertrag“ in die neue Saison gebucht. Ohne Haken bleiben sie in der alten Saison stehen.`:'In dieser Saison ist nichts mehr offen.'}</small></span></label>
+ <label class="checkline"><input type="checkbox" name="payout" id="payoutBox"><span><b>Kassenstand ausbuchen</b><br><small class="muted">Nur wenn das Geld abgegeben wird (z. B. an den Verein oder für die Abschlussfeier). Bucht ${eur(Math.max(bal,0))} als Ausgabe. Ohne Haken läuft der Kassenstand einfach weiter.</small></span></label>
+ <div id="payoutWrap" hidden>${field('Wofür?','<input name="payoutLabel" maxlength="300" placeholder="z. B. An den Verein abgegeben">')}</div>`,
+ 'Saison abschließen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;
+  try{if(f.get('pdf'))Store.seasonPdf(cur,'download',{...Theme.pdfColors(),logo:await Theme.pdfLogo()});
+   await post('season_close',{season:f.get('season'),carry:!!f.get('carry'),payout:!!f.get('payout'),payoutLabel:f.get('payoutLabel')});await load();season=state.meta.season;closeSheet();render();done('Neue Saison '+lbl(season)+' gestartet')}
+  catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
+ $('#payoutBox').onchange=e=>$('#payoutWrap').hidden=!e.target.checked;
+}
 function closeMonthDialog(m){
  if(!m){const d=new Date();if(d.getDate()<=10)d.setDate(0);m=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}const c=getClose(m),es=charges(null,m);
  const debtors=state.players.filter(p=>openAmount(charges(p.id))>0).length,noCharges=!es.length;
@@ -413,7 +465,7 @@ function deletePlayerDialog(p){
 
 // ---------- Kasse ----------
 function cashView(){
- const es=state.entries.filter(e=>e.kind!=='charge'&&inSeason(e)),all=activeEntries().filter(e=>e.kind!=='charge');const balance=all.reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0),opening=all.some(e=>e.kind==='opening');
+ const es=state.entries.filter(e=>e.kind!=='charge'&&!e.transfer&&inSeason(e)),all=activeEntries().filter(e=>e.kind!=='charge'&&!e.transfer);const balance=all.reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0),opening=all.some(e=>e.kind==='opening');
  $('#content').innerHTML=head('Kasse','Echte Geldbewegungen, getrennt von offenen Beträgen.',`<button class="iconbtn" id="csvCash" aria-label="CSV exportieren" title="CSV exportieren">${icon('download')}</button>`)+
  `<section class="hero"><div class="hero-label">${opening?'Kassenbestand':'Erfasste Geldbewegungen'}</div><div class="hero-value">${eur(balance)}</div><div class="hero-sub">Über alle Saisons</div><div class="hero-stats"><div><span>Einnahmen Saison</span><b>${eur(sum(es.filter(e=>!e.cancelled&&['income','payment'].includes(e.kind))))}</b></div><div><span>Ausgaben Saison</span><b>${eur(sum(es.filter(e=>!e.cancelled&&e.kind==='expense')))}</b></div></div></section>
  <div class="duo"><button class="btn tile" id="income">${icon('arrowDown')}Einnahme</button><button class="btn tile" id="expense">${icon('arrowUp')}Ausgabe</button></div>
@@ -568,10 +620,13 @@ function gamesView(){
 // ---------- Verwaltung ----------
 function settingsView(){
  const imported=state.entries.filter(e=>e.source).length;
- const catRow=c=>`<button class="row editCatalog" data-id="${c.id}"><span class="badge-ico ${c.unit==='Getränke'?'drink':'fine'}">${fi(catIcon(c))}</span><span class="row-main"><b>${esc(c.name)}</b><small>${esc(({'fix':'je Vorkommnis','Anzahl':'je Einheit','Getränke':'je Getränk'})[c.unit]||c.unit)}${c.active?'':' · inaktiv'}${c.note?' · '+esc(c.note):''}</small></span><span class="amount">${eur(c.cents)}</span>${icon('chevron','chev')}</button>`;
+ const catRow=c=>`<button class="row editCatalog" data-id="${c.id}"><span class="${catBadge(c)}">${fi(catIcon(c))}</span><span class="row-main"><b>${esc(c.name)}</b><small>${esc(({'fix':'je Vorkommnis','Anzahl':'je Einheit','Getränke':'je Getränk'})[c.unit]||c.unit)}${c.active?'':' · inaktiv'}${c.note?' · '+esc(c.note):''}</small></span><span class="amount">${eur(c.cents)}</span>${icon('chevron','chev')}</button>`;
  $('#content').innerHTML=head('Verwaltung','Mannschaft, Katalog, PIN und Sicherungen.','','back')+
  `<div class="cols"><div>
  <section class="panel"><div class="panel-head"><h2>Mannschaft & Saison</h2></div><form id="settingsForm">${field('Mannschaft',`<input name="team" required maxlength="100" value="${esc(state.meta.team)}">`)}${field('Beginn der aktuellen Saison',`<input type="month" name="season" required value="${state.meta.season}">`)}${field('PayPal-Link für Zahlungen (optional)',`<input name="paypal" maxlength="200" inputmode="url" autocomplete="off" placeholder="paypal.me/deinname" value="${esc(state.meta.paypal||'')}">`)}<p class="muted small">Eine neue Saison ändert nur den angezeigten Zeitraum. Alte Buchungen bleiben erhalten, der Kassenbestand läuft weiter.</p><button class="btn primary">Speichern</button></form></section>
+<section class="panel" id="recurPanel"><div class="panel-head"><h2>Wiederkehrende Beiträge</h2><button class="btn small" id="newRecur">${icon('plus')}Beitrag</button></div><p class="muted small">Wird am Monatsanfang automatisch für alle aktiven Spieler gebucht, sobald die App geöffnet wird. Verpasste Monate werden nachgeholt.</p>
+ <div class="list">${(state.meta.recurring||[]).map(r=>`<button class="row editRecur" data-id="${r.id}"><span class="badge-ico">${icon('clock')}</span><span class="row-main"><b>${esc(r.label)}</b><small>monatlich ab ${monthLabel(r.start)}${r.active?'':' · pausiert'}${r.last&&r.last>=r.start?' · zuletzt '+monthLabel(r.last):''}</small></span><span class="amount">${eur(r.cents)}</span>${icon('chevron','chev')}</button>`).join('')||empty('Keine. Z. B. „Monatsbeitrag“ 5 € für alle.')}</div></section>
+ <section class="panel" id="seasonPanel"><div class="panel-head"><h2>Saisonabschluss</h2></div><p class="muted small">Neue Saison starten und dabei auswählen, was mitgenommen wird.</p><button class="btn" id="seasonClose">${icon('flag')}Saison ${state.meta.season.slice(0,4)}/${String(+state.meta.season.slice(0,4)+1).slice(2)} abschließen</button></section>
 <section class="panel" id="methodPanel"><div class="panel-head"><h2>Zahlungsarten</h2><span class="muted small">optional</span></div><p class="muted small">Wenn ihr Zahlungen nach Art unterscheiden wollt, hier einschalten. Bei mehreren Arten fragt die App beim Bezahlen nach. Ist nur eine an, wird sie automatisch vermerkt.</p>
  ${Object.entries(METHOD_LABELS).map(([k,l])=>`<label class="switchline"><span>${l}</span><input type="checkbox" class="switch" data-method="${k}" ${payMethods().includes(k)?'checked':''}></label>`).join('')}</section>
 ${syncPanel()}
@@ -591,11 +646,12 @@ ${syncPanel()}
  <section class="panel"><div class="panel-head"><h2>Strafen & Getränke</h2><button class="btn small" id="newCatalog">${icon('plus')}Eintrag</button></div><p class="muted small">Preisänderungen gelten nur für neue Buchungen.</p><div class="list">${state.catalog.map(catRow).join('')||empty('Noch keine Einträge.')}</div></section>
  ${imported?`<section class="panel"><div class="panel-head"><h2>Übernahme aus Excel</h2></div><p class="muted small">${imported} Buchungen stammen aus der ursprünglichen Excel-Datei. „Bezahlt“-Haken für leere Monate wurden nicht als Zahlung übernommen. Zusätzliche Kisten aus dem Katalog sind nur Hinweise und werden nicht berechnet.</p></section>`:''}
  <p class="muted small credits">Symbole im Strafenkatalog: <a href="https://www.flaticon.com/uicons" target="_blank" rel="noopener">Uicons von Flaticon</a>. Bibliotheken: jsPDF, jsPDF-AutoTable, sql.js.</p>
- <section class="panel"><details><summary>Änderungsverlauf (letzte 200)</summary><div class="audit">${state.audit.map(a=>`<div><small>${esc(a.time.replace('T',' '))} · ${esc(({charge:'Buchung',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',player_delete:'Spieler gelöscht',reminder:'Erinnerungsvorlage',delete:'Buchung gelöscht',setup:'Einrichtung',widget:'fussball.de-Widget',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',undo:'Rückgängig',pay_open:'Alles bezahlt',paymethods:'Zahlungsarten',fund:'Sonderkasse',fund_pay:'Sonderkasse Zahlung',fund_expense:'Sonderkasse Ausgabe',fund_delete:'Sonderkasse gelöscht',import:'Excel-Übernahme'})[a.action]||a.action)}</small><code>${esc(a.details)}</code></div>`).join('')||empty('Noch keine Änderungen.')}</div></details></section>
+ <section class="panel"><details><summary>Änderungsverlauf (letzte 200)</summary><div class="audit">${state.audit.map(a=>`<div><small>${esc(a.time.replace('T',' '))} · ${esc(({charge:'Buchung',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',player_delete:'Spieler gelöscht',reminder:'Erinnerungsvorlage',delete:'Buchung gelöscht',setup:'Einrichtung',widget:'fussball.de-Widget',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',recurring:'Wiederkehrender Beitrag',recurring_run:'Beiträge gebucht',season_close:'Saisonabschluss',undo:'Rückgängig',pay_open:'Alles bezahlt',paymethods:'Zahlungsarten',fund:'Sonderkasse',fund_pay:'Sonderkasse Zahlung',fund_expense:'Sonderkasse Ausgabe',fund_delete:'Sonderkasse gelöscht',import:'Excel-Übernahme'})[a.action]||a.action)}</small><code>${esc(a.details)}</code></div>`).join('')||empty('Noch keine Änderungen.')}</div></details></section>
  </div></div>`;
  bindBack('more');
  $('#newCatalog').onclick=()=>catalogDialog();$$('.editCatalog').forEach(b=>b.onclick=()=>catalogDialog(state.catalog.find(c=>c.id===+b.dataset.id)));
  bindSyncPanel();
+ $('#newRecur').onclick=()=>recurDialog();$$('.editRecur').forEach(b=>b.onclick=()=>recurDialog((state.meta.recurring||[]).find(r=>r.id===+b.dataset.id)));$('#seasonClose').onclick=seasonCloseDialog;
  $$('[data-method]').forEach(i=>i.onchange=async()=>{try{await post('paymethods',{methods:$$('[data-method]').filter(x=>x.checked).map(x=>x.dataset.method)});await load();toast('Zahlungsarten gespeichert')}catch(e){toast(e.message,true)}});
  $('#reminderForm').onsubmit=async e=>{e.preventDefault();try{await post('reminder',{template:new FormData(e.target).get('template')});await load();render();toast('Vorlage gespeichert')}catch(err){toast(err.message,true)}};
  $('#tplFromDefault').onclick=()=>{const t=$('#reminderForm').template;if(!t.value.trim()||confirmReplace(t))t.value=REMINDER_TPLS[0][1]};
@@ -617,7 +673,7 @@ async function pinSettings(){
   $('#modalForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);if(f.get('pin')!==f.get('pin2'))return $('#formError').textContent='Die beiden PINs stimmen nicht überein.';try{await Store.setLock(f.get('pin'));closeSheet();pinSettings();toast('PIN gespeichert')}catch(err){$('#formError').textContent=err.message}}};
  if(on)$('#pinOff').onclick=()=>{dialog('<h2>PIN entfernen?</h2>'+field('Aktuelle PIN','<input name="pin" type="password" inputmode="numeric" maxlength="8" required>'),'PIN entfernen',()=>({}),{danger:true});$('#modalForm').onsubmit=async e=>{e.preventDefault();if(!(await Store.checkPin(new FormData(e.target).get('pin'))))return $('#formError').textContent='Falsche PIN.';await Store.setLock(null);closeSheet();pinSettings();toast('PIN entfernt')}};
 }
-function catalogDialog(c){dialog(`<h2>${c?'Eintrag bearbeiten':'Neuer Eintrag'}</h2>${field('Bezeichnung',`<input name="name" value="${esc(c?.name||'')}" required maxlength="180">`)}<div class="formgrid">${field('Preis in Euro',`<input name="amount" value="${c?(c.cents/100).toFixed(2).replace('.',','):''}" inputmode="decimal" required>`)}${field('Berechnung',`<select name="unit">${options(['fix','Anzahl','Getränke'],x=>x,x=>({'fix':'Strafe je Vorkommnis','Anzahl':'Strafe je Einheit / Gegentor','Getränke':'Getränk je Stück'})[x],c?.unit)}</select>`)}</div>${field('Kontext',`<select name="context">${options(['Beides','Training','Spiel'],x=>x,x=>x,c?.context)}</select>`)}${field('Symbol',`<div class="iconpick"><label title="Automatisch"><input type="radio" name="icon" value="" ${c?.icon?'':'checked'}><span class="auto">Auto</span></label>${CAT_ICONS.map(([k,l])=>`<label title="${esc(l)}"><input type="radio" name="icon" value="${k}" ${c?.icon===k?'checked':''}><span>${fi(k)}</span></label>`).join('')}</div><p class="muted small">„Auto“ wählt ein passendes Symbol anhand des Namens. Icons: Uicons von Flaticon.</p>`)}${field('Hinweis (optional)',`<input name="note" value="${esc(c?.note||'')}" maxlength="300">`)}${c?field('Status','<div class="segmented">'+`<label><input type="radio" name="active" value="1" ${c.active?'checked':''}><span>Aktiv</span></label><label><input type="radio" name="active" value="0" ${!c.active?'checked':''}><span>Inaktiv</span></label>`+'</div>'):''}`,'Speichern',f=>({action:'catalog',data:{id:c?.id,name:f.get('name'),amount:f.get('amount'),unit:f.get('unit'),context:f.get('context'),note:f.get('note'),active:f.get('active')!=='0',icon:f.get('icon')||''}}))}
+function catalogDialog(c){dialog(`<h2>${c?'Eintrag bearbeiten':'Neuer Eintrag'}</h2>${field('Bezeichnung',`<input name="name" value="${esc(c?.name||'')}" required maxlength="180">`)}<div class="formgrid">${field('Preis in Euro',`<input name="amount" value="${c?(c.cents/100).toFixed(2).replace('.',','):''}" inputmode="decimal" required>`)}${field('Berechnung',`<select name="unit">${options(['fix','Anzahl','Getränke'],x=>x,x=>({'fix':'Strafe je Vorkommnis','Anzahl':'Strafe je Einheit / Gegentor','Getränke':'Getränk je Stück'})[x],c?.unit)}</select>`)}</div>${field('Kontext',`<select name="context">${options(['Beides','Training','Spiel'],x=>x,x=>x,c?.context)}</select>`)}${field('Symbol',`<div class="iconpick"><label title="Automatisch"><input type="radio" name="icon" value="" ${c?.icon?'':'checked'}><span class="auto">Auto</span></label>${CAT_ICONS.map(([k,l])=>`<label title="${esc(l)}"><input type="radio" name="icon" value="${k}" ${c?.icon===k?'checked':''}><span>${fi(k)}</span></label>`).join('')}</div><p class="muted small">„Auto“ wählt ein passendes Symbol anhand des Namens. Icons: Uicons von Flaticon.</p>`)}${field('Farbe',`<div class="colorpick"><label title="Automatisch"><input type="radio" name="color" value="" ${c?.color?'':'checked'}><span class="auto">Auto</span></label>${CAT_COLORS.map(([k,l,h,sat])=>`<label title="${l}"><input type="radio" name="color" value="${k}" ${c?.color===k?'checked':''}><span style="--ch:${h};--cs:${sat}%" aria-label="${l}"></span></label>`).join('')}</div><p class="muted small">„Auto“: Strafen orange, Getränke blau.</p>`)}${field('Hinweis (optional)',`<input name="note" value="${esc(c?.note||'')}" maxlength="300">`)}${c?field('Status','<div class="segmented">'+`<label><input type="radio" name="active" value="1" ${c.active?'checked':''}><span>Aktiv</span></label><label><input type="radio" name="active" value="0" ${!c.active?'checked':''}><span>Inaktiv</span></label>`+'</div>'):''}`,'Speichern',f=>({action:'catalog',data:{id:c?.id,name:f.get('name'),amount:f.get('amount'),unit:f.get('unit'),context:f.get('context'),note:f.get('note'),active:f.get('active')!=='0',icon:f.get('icon')||'',color:f.get('color')||''}}))}
 async function downloadBackup(){try{await Store.exportBackup();await load();render();toast('Sicherung heruntergeladen')}catch(err){toast(err.message,true)}}
 function backupDue(){if(state.empty)return false;if(!state.lastExport)return true;return Date.now()-new Date(state.lastExport).getTime()>30*864e5}
 
@@ -692,5 +748,5 @@ window.addEventListener('error',e=>bootError(e.message));
 window.addEventListener('unhandledrejection',e=>bootError(e.reason?.message||String(e.reason)));
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(r,ms))]);
 try{shell()}catch(e){bootError(e.message)}
-withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=today().slice(0,7);render();booted=true;migrateLogo();startSync()}).catch(e=>bootError(e.message));
+withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=today().slice(0,7);render();booted=true;migrateLogo();startSync();runRecurring()}).catch(e=>bootError(e.message));
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});

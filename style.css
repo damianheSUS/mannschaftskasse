@@ -285,3 +285,16 @@ textarea{resize:vertical;line-height:1.45}
 .switch:checked{background:var(--brand);border-color:var(--brand)}.switch:checked::after{left:20px}
 /* Sonderkassen */
 .fundrow .row-main{gap:2px}.fundrow .bulkprog{display:block;margin:6px 0 0;height:6px}.fundrow .bulkprog span{display:block;height:100%;background:var(--brand);border-radius:99px}
+
+/* Notiz-Vorschläge */
+.notesugs{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}.notesug{border:1px solid var(--line);background:var(--surface);cursor:pointer;font:inherit;font-size:13px}.notesug.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+.panel-head>span{display:flex;gap:12px;align-items:center}#debtImg .ico{width:16px;height:16px;vertical-align:-3px}
+#seasonClose{width:100%}
+
+/* Farben im Strafenkatalog */
+.badge-ico.cc{background:hsl(var(--ch) var(--cs) 92%);color:hsl(var(--ch) calc(var(--cs) * .8) 36%)}
+[data-dark] .badge-ico.cc{background:hsl(var(--ch) calc(var(--cs) * .5) 22%);color:hsl(var(--ch) var(--cs) 72%)}
+.colorpick{display:flex;flex-wrap:wrap;gap:8px}.colorpick input{position:absolute;opacity:0;pointer-events:none}
+.colorpick span{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;cursor:pointer;background:hsl(var(--ch) var(--cs) 55%);border:3px solid transparent;box-shadow:inset 0 0 0 2px var(--surface)}
+.colorpick span.auto{width:auto;padding:0 10px;background:var(--surface-2);font-size:13px;font-weight:700;color:var(--ink)}
+.colorpick input:checked+span{border-color:var(--ink)}.colorpick input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}
