@@ -3,6 +3,7 @@
 const Theme=(()=>{
   // h = Grundton, h2 = zweiter Ton für den Verlauf, s = Sättigung der Akzentfarbe, l = Helligkeit der Akzentfarbe
   const PALETTES=[
+    {key:'teamtaler',name:'Teamtaler',h:208,h2:198,s:61,l:18,bold:true},
     {key:'lavendel',name:'Lavendel',h:258,h2:318,s:52,l:56},
     {key:'salbei',name:'Salbei',h:140,h2:75,s:24,l:42},
     {key:'pfirsich',name:'Pfirsich',h:20,h2:42,s:58,l:52},
@@ -12,7 +13,7 @@ const Theme=(()=>{
     {key:'sand',name:'Sand',h:36,h2:15,s:30,l:44},
     {key:'verein',name:'Vereinsfarbe',h:252,h2:240,s:67,l:26,bold:true}
   ];
-  const DEFAULT='lavendel',DEFAULT_LOGO='icons/logo.png';
+  const DEFAULT='teamtaler',DEFAULT_LOGO='icons/logo.png';
   let current={palette:DEFAULT,mode:'system',logo:null};
   const mq=window.matchMedia?.('(prefers-color-scheme: dark)');
   const hsl=(h,s,l)=>`hsl(${h} ${s}% ${l}%)`;
