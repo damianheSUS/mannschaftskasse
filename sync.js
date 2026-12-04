@@ -5,7 +5,8 @@
 const Sync=(()=>{
   // Standard-Server für alle Mannschaften (Supabase "Project URL" und "anon/publishable key").
   // Leer = jede Mannschaft trägt ihren eigenen Server in der Verwaltung ein.
-  const DEFAULT_SERVER={url:'',key:''};
+  // Der Schlüssel ist ein öffentlicher "publishable key": Er erlaubt nur den Aufruf von mk_pull/mk_push.
+  const DEFAULT_SERVER={url:'https://hhnlnnmwqntmaflanyle.supabase.co',key:'sb_publishable_QbZiSpAhzWVPfNu2Go3JBA_5ywehEXu'};
   const te=new TextEncoder(),td=new TextDecoder();
   let conf=null,keys=null,running=null,timer=null;
 
