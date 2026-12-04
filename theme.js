@@ -3,7 +3,7 @@
 const Theme=(()=>{
   // h = Grundton, h2 = zweiter Ton für den Verlauf, s = Sättigung der Akzentfarbe, l = Helligkeit der Akzentfarbe
   const PALETTES=[
-    {key:'teamtaler',name:'Teamtaler',h:208,h2:198,s:61,l:18,bold:true},
+    {key:'teamtaler',name:'teamtaler',h:208,h2:198,s:61,l:18,bold:true},
     {key:'lavendel',name:'Lavendel',h:258,h2:318,s:52,l:56},
     {key:'salbei',name:'Salbei',h:140,h2:75,s:24,l:42},
     {key:'pfirsich',name:'Pfirsich',h:20,h2:42,s:58,l:52},

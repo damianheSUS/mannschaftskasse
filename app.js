@@ -79,7 +79,7 @@ const icon=(n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden=
 const NAV=[['overview','home','Übersicht'],['players','users','Spieler'],['charge','plus','Erfassen'],['cash','wallet','Kasse'],['more','more','Mehr']];
 const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['funds','bus','Sonderkassen'],['report','file','Monatsbericht'],['stats','chart','Saison-Statistik'],['kit','kit','Kader & Größen'],['games','football','Spiele & Tabelle'],['settings','settings','Verwaltung']];
 function shell(){
- $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${logoSrc()}" alt=""><div><b>teamtaler</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span id="sideNote">Daten nur auf diesem Gerät</span></div>`;
+ $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${logoSrc()}" alt=""><div><b id="sideBrand">teamtaler</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span id="sideNote">Daten nur auf diesem Gerät</span></div>`;
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
  $$('[data-view]').forEach(b=>b.onclick=()=>{if(b.dataset.view==='players')playerId=null;if(b.dataset.view==='funds')fundId=null;show(b.dataset.view)});
  $('#seasonSelect').onchange=e=>{season=e.target.value;render()};
@@ -96,7 +96,7 @@ let settingsSec=null;
 function show(v){if(v!==view)settingsSec=null;view=v;render();window.scrollTo(0,0)}
 const parentOf=v=>['recent','funds','report','stats','kit','games','settings'].includes(v)?'more':v;
 function render(){
- $('#topTeam').textContent=state.meta.team;$('#sideTeam').textContent=state.meta.team;$('#sideNote').textContent=hasSync()?'Cloud-Sync aktiv, verschlüsselt':'Daten nur auf diesem Gerät';
+ $('#topTeam').textContent=state.meta.team;$('#sideBrand').textContent=state.empty?'teamtaler':state.meta.team;$('#sideTeam').textContent=state.empty?'':'Mannschaftskasse';document.title=state.empty?'teamtaler':state.meta.team;$('#sideNote').textContent=hasSync()?'Cloud-Sync aktiv, verschlüsselt':'Daten nur auf diesem Gerät';
  const seasons=new Set([state.meta.season,season]);const start=state.meta.season.slice(5);state.entries.forEach(e=>{let y=+e.date.slice(0,4);if(e.date.slice(5,7)<start)y--;seasons.add(y+'-'+start)});
  $('#seasonSelect').innerHTML=options([...seasons].sort().reverse(),x=>x,x=>`Saison ${x.slice(0,4)}/${String(+x.slice(0,4)+1).slice(2)}`,season);
  $$('.sidenav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
@@ -121,7 +121,7 @@ $('#dialog')?.addEventListener('click',e=>{if(e.target.id==='dialog')closeSheet(
 
 // ---------- Willkommen / Import ----------
 function welcomeView(){
- $('#content').innerHTML=`<div class="welcome"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h1>Willkommen bei deiner Mannschaftskasse</h1><p>Alles läuft direkt in diesem Browser. Deine Daten bleiben auf diesem Gerät, ohne Konto und ohne Cloud.</p>
+ $('#content').innerHTML=`<div class="welcome"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h1>Willkommen bei teamtaler</h1><p>Alles läuft direkt in diesem Browser. Deine Daten bleiben auf diesem Gerät, ohne Konto und ohne Cloud.</p>
  <div class="welcome-cards"><label class="choice" for="welcomeFile">${icon('upload')}<b>Daten übernehmen</b><span>Die Datei <i>mannschaftskasse.sqlite</i> aus der PC-App oder eine Sicherung (.json) auswählen.</span><input type="file" id="welcomeFile" accept=".sqlite,.json,application/json" hidden></label>
  <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison, Logo und Farben in wenigen Schritten einrichten.</span></button></div></div>`;
  $('#welcomeNew').onclick=setupWizard;$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
@@ -829,12 +829,12 @@ function backupDue(){if(state.empty)return false;if(cloudSafe())return false;if(
 async function unlock(){
  if(!(await Store.hasLock()))return;
  document.body.classList.add('locked');const box=document.createElement('div');box.id='lockscreen';
- box.innerHTML=`<form id="lockForm"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h2>Mannschaftskasse</h2><p class="muted">Bitte PIN eingeben</p><input id="lockPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" aria-label="PIN"><div id="lockError" class="error-text" role="alert"></div><button class="btn primary">Entsperren</button></form>`;
+ box.innerHTML=`<form id="lockForm"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h2>${esc(state&&!state.empty?state.meta.team:'teamtaler')}</h2><p class="muted">Bitte PIN eingeben</p><input id="lockPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" aria-label="PIN"><div id="lockError" class="error-text" role="alert"></div><button class="btn primary">Entsperren</button></form>`;
  document.body.append(box);$('#lockPin').focus();
  await new Promise(res=>{$('#lockForm').onsubmit=async e=>{e.preventDefault();if(await Store.checkPin($('#lockPin').value)){box.remove();document.body.classList.remove('locked');res()}else{$('#lockError').textContent='Falsche PIN';$('#lockPin').value='';$('#lockPin').focus()}}});
 }
 let hiddenAt=0;document.addEventListener('visibilitychange',async()=>{if(document.hidden){hiddenAt=Date.now();return}if(hiddenAt&&Date.now()-hiddenAt>5*60e3&&!$('#lockscreen')){closeSheet();await unlock()}});
-// Standardlogo ist das Teamtaler-Logo. Ein eigenes Vereinslogo kann unter Verwaltung → Aussehen hochgeladen werden.
+// Standardlogo ist das teamtaler-Logo. Ein eigenes Vereinslogo kann unter Verwaltung → Aussehen hochgeladen werden.
 async function migrateLogo(){try{const p=await Store.getPrefs();if(!p.neutral)await Store.setPrefs({neutral:1})}catch{}}
 // ---------- Optionale Cloud-Synchronisation ----------
 let syncBusy=false;
