@@ -93,14 +93,18 @@ const Store=(()=>{
     if(action==='charge'){
       const dt=validDate(b.date),ids=[...new Set((b.players||[]).map(Number))];
       if(!ids.length)throw Error('Bitte mindestens einen Spieler auswählen.');
-      const cat=d.catalog.find(c=>c.id===+b.catalog&&c.active);if(!cat)throw Error('Bitte einen gültigen Eintrag im Katalog auswählen.');
-      const qty=wholeQty(b.quantity,'Die Anzahl muss zwischen 1 und 10.000 liegen.');
       const context=clean(b.context,30);if(!['Training','Spiel','Sonstiges'].includes(context))throw Error('Ungültiger Kontext.');
-      let note=clean(b.note);if(cat.note)note=[note,cat.note].filter(Boolean).join(' · ');
-      for(const pid of ids){
-        if(!d.players.find(p=>p.id===pid&&p.active))throw Error('Ein ausgewählter Spieler ist nicht aktiv.');
-        const q=b.quantities?.[pid]!=null&&b.quantities[pid]!==''?wholeQty(b.quantities[pid],'Jede Anzahl muss eine ganze Zahl zwischen 1 und 10.000 sein.'):qty;
-        addEntry(d,'charge',dt,pid,cat.unit==='Getränke'?'Getränke':'Strafen',cat.name,cat.cents*q,q,context+(note?' · '+note:''));
+      // Erster Eintrag = Hauptbuchung (mit Anzahl je Spieler), weitere Einträge optional über b.extra
+      const items=[{catalog:b.catalog,quantity:b.quantity,main:true},...(Array.isArray(b.extra)?b.extra:[])].slice(0,10);
+      for(const it of items){
+        const cat=d.catalog.find(c=>c.id===+it.catalog&&c.active);if(!cat)throw Error('Bitte einen gültigen Eintrag im Katalog auswählen.');
+        const qty=wholeQty(it.quantity,'Die Anzahl muss zwischen 1 und 10.000 liegen.');
+        let note=clean(b.note);if(cat.note)note=[note,cat.note].filter(Boolean).join(' · ');
+        for(const pid of ids){
+          if(!d.players.find(p=>p.id===pid&&p.active))throw Error('Ein ausgewählter Spieler ist nicht aktiv.');
+          const q=it.main&&b.quantities?.[pid]!=null&&b.quantities[pid]!==''?wholeQty(b.quantities[pid],'Jede Anzahl muss eine ganze Zahl zwischen 1 und 10.000 sein.'):qty;
+          addEntry(d,'charge',dt,pid,cat.unit==='Getränke'?'Getränke':'Strafen',cat.name,cat.cents*q,q,context+(note?' · '+note:''));
+        }
       }
     }else if(action==='edit_entry'){
       const e=d.entries.find(x=>x.id===+b.id&&!x.cancelled);if(!e)throw Error('Die Buchung ist nicht mehr aktiv. Bitte die Übersicht neu öffnen.');
@@ -156,6 +160,7 @@ const Store=(()=>{
       if('birthday' in b){const v=String(b.birthday||'').trim();if(v){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v),dt=m&&new Date(v+'T12:00:00');if(!m||isNaN(dt)||dt.toISOString().slice(0,10)!==v||+m[1]<1900||dt>new Date())throw Error('Bitte einen gültigen Geburtstag eingeben.')}prof.birthday=v}
       if('number' in b){const v=String(b.number??'').trim();if(v&&!/^\d{1,3}$/.test(v))throw Error('Die Trikotnummer muss eine Zahl von 0 bis 999 sein.');prof.number=v}
       for(const k of ['shirt','jacket','shorts'])if(k in b)prof[k]=clean(b[k],12);
+      if('phone' in b){const v=String(b.phone||'').replace(/[\s\/()-]/g,'');if(v&&!/^\+?\d{6,16}$/.test(v))throw Error('Bitte eine gültige Handynummer eingeben, z. B. 0171 1234567.');prof.phone=v}
       if('photo' in b){const v=String(b.photo||'');if(v&&(!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)||v.length>120000))throw Error('Das Profilbild ist ungültig oder zu groß.');prof.photo=v}
       if(b.id){const p=d.players.find(p=>p.id===+b.id);if(!p)throw Error('Spieler nicht gefunden.');p.name=name;p.active=b.active===false?0:1;Object.assign(p,prof)}
       else d.players.push({id:nextId(d,'players'),name,active:1,...prof});
@@ -172,7 +177,9 @@ const Store=(()=>{
       const icon=clean(b.icon,40);if(icon&&!/^[a-z0-9-]+$/.test(icon))throw Error('Ungültiges Symbol.');
       const color=clean(b.color,12);if(color&&!['rot','blau','gruen','gelb','orange','lila','pink','tuerkis','grau'].includes(color))throw Error('Ungültige Farbe.');
       const v={name,cents:amount,unit,context,note:clean(b.note),active:b.active===false?0:1,icon,color};
-      if(b.id){const c=d.catalog.find(c=>c.id===+b.id);if(!c)throw Error('Katalogeintrag nicht gefunden.');Object.assign(c,v)}
+      if(b.id){const c=d.catalog.find(c=>c.id===+b.id);if(!c)throw Error('Katalogeintrag nicht gefunden.');
+        if(b.recategorize){const cat=unit==='Getränke'?'Getränke':'Strafen';let n=0;for(const e of d.entries)if(e.kind==='charge'&&(e.label===c.name||e.label===name)&&['Strafen','Getränke'].includes(e.category)&&e.category!==cat){e.category=cat;n++}v.recategorized=n}
+        const {recategorized,...keep}=v;Object.assign(c,keep);b={...b,recategorized:recategorized||0}}
       else d.catalog.push({id:nextId(d,'catalog'),...v});
     }else if(action==='settings'){
       const team=clean(b.team,100),season=validMonth(b.season);if(!team)throw Error('Bitte den Mannschaftsnamen eingeben.');
@@ -230,13 +237,18 @@ const Store=(()=>{
       const dt=validDate(b.date),pid=+b.player,ms=[...new Set((b.months||[]).map(validMonth))].sort(),note=clean(b.note);
       if(!d.players.find(p=>p.id===pid))throw Error('Spieler nicht gefunden.');
       const method=payMethod(d,b.method);let total=0;const made=[];
+      let budget=b.amount!=null&&b.amount!==''?money(b.amount):Infinity;if(budget<=0)throw Error('Der Betrag muss größer als null sein.');
+      const tx=clean(b.tx,80);if(tx&&(d.meta.paypalTx||[]).includes(tx))throw Error('Diese PayPal-Zahlung wurde schon gebucht.');
       for(const month of ms){
+        if(budget<=0)break;
         const rows=d.entries.filter(e=>e.kind==='charge'&&!e.cancelled&&e.player===pid&&e.date.slice(0,7)===month).sort((a,c)=>a.date<c.date?-1:a.date>c.date?1:a.id-c.id).map(e=>({id:e.id,open:e.cents-allocatedTo(d,e.id)})).filter(r=>r.open>0);
-        const amount=rows.reduce((s,r)=>s+r.open,0);if(!amount)continue;
-        const p=addEntry(d,'payment',dt,pid,'Zahlung','Zahlung für '+month,amount,1,note);if(method)p.method=method;
-        for(const r of rows)d.allocations.push({payment:p.id,charge:r.id,cents:r.open});
+        const alloc=[];for(const r of rows){const take=Math.min(r.open,budget);if(take<=0)break;alloc.push({id:r.id,cents:take});budget-=take}
+        const amount=alloc.reduce((s,r)=>s+r.cents,0);if(!amount)continue;
+        const p=addEntry(d,'payment',dt,pid,'Zahlung','Zahlung für '+month,amount,1,note);if(method)p.method=method;if(tx)p.tx=tx;
+        for(const r of alloc)d.allocations.push({payment:p.id,charge:r.id,cents:r.cents});
         total+=amount;made.push(month);
       }
+      if(tx&&total){d.meta.paypalTx=[...(d.meta.paypalTx||[]),tx].slice(-1000)}
       if(!total)throw Error('Bei diesem Spieler ist nichts mehr offen.');
       b={player:pid,months:made,cents:total,date:dt,note,method};
     }else if(action==='fund'){
@@ -259,6 +271,21 @@ const Store=(()=>{
       if(b.remove){f.expenses=f.expenses.filter(x=>x.id!==+b.remove);b={fund:f.id,removed:+b.remove}}
       else{const label=clean(b.label),amount=money(b.amount),dt=validDate(b.date);if(!label||amount<=0)throw Error('Bitte Text und einen positiven Betrag eingeben.');
         f.expenses.push({id:nextId(d,'fundExpenses'),date:dt,label,cents:amount});b={fund:f.id,label,cents:amount,date:dt}}
+    }else if(action==='mark'){
+      // Kleine Merker (erinnert, übersprungen, Monatsabschluss), damit sie über den Sync auf allen Geräten gleich sind
+      const key=String(b.key||'');if(!/^(sent|skip|paid)-\d{4}-\d{2}$|^close-\d{4}-\d{2}$|^fsent-\d+$/.test(key))throw Error('Ungültiger Merker.');
+      const m=d.meta.marks&&typeof d.meta.marks==='object'?d.meta.marks:(d.meta.marks={});
+      if(b.reset)delete m[key];else{const v=String(b.add??'').slice(0,40);if(!v)throw Error('Ungültiger Merker.');m[key]=[...new Set([...(m[key]||[]),v])]}
+      // alte Monate aufräumen (älter als 13 Monate)
+      const keys=Object.keys(m).filter(k=>/\d{4}-\d{2}$/.test(k)).sort((a,c)=>a.slice(-7)<c.slice(-7)?-1:1);const months=[...new Set(keys.map(k=>k.slice(-7)))];
+      if(months.length>13)for(const k of keys)if(k.slice(-7)<months[months.length-13])delete m[k];
+      await commit(d,null);return {ok:true};
+    }else if(action==='players_bulk'){
+      const names=[...new Set((b.names||[]).map(n=>clean(n,100)).filter(Boolean))];if(!names.length)throw Error('Bitte mindestens einen Namen eingeben.');
+      let added=0,skipped=0;
+      for(const name of names){if(d.players.find(p=>p.name.toLowerCase()===name.toLowerCase())){skipped++;continue}d.players.push({id:nextId(d,'players'),name,active:1});added++}
+      b={added,skipped};if(!added){await commit(d,null);return {ok:true,added,skipped}}
+      audit(d,action,b);await commit(d,before);lastChange={before,after:data,action};return {ok:true,added,skipped};
     }else if(action==='fund_delete'){
       const f=d.funds.find(f=>f.id===+b.id);if(!f)throw Error('Sonderkasse nicht gefunden.');
       d.funds=d.funds.filter(x=>x.id!==f.id);b={id:f.id,name:f.name};
@@ -400,6 +427,32 @@ const Store=(()=>{
     const keys=Object.keys(c).sort((a,b)=>{const ia=SIZE_ORDER.indexOf(a),ib=SIZE_ORDER.indexOf(b);if(ia>=0&&ib>=0)return ia-ib;if(ia>=0||ib>=0)return ia>=0?-1:1;return (parseFloat(a)||0)-(parseFloat(b)||0)||a.localeCompare(b)});
     return keys.map(x=>[x,c[x]])}
   const bdLabel=b=>b?b.slice(8,10)+'.'+b.slice(5,7)+'.'+b.slice(0,4):'';
+  // Kassenbuch der Saison: alle echten Geldbewegungen mit laufendem Bestand
+  function cashbookPdf(season,mode='download',opt={}){
+    const brand=opt.brand||'#2a166f',soft=opt.soft||'#e6e2f6',zebra=opt.zebra||'#f4f3fb',logo=opt.logo||null;
+    const s=view(),end=String(+season.slice(0,4)+1)+season.slice(4),title='Kassenbuch Saison '+seasonLabel(season);
+    const names=Object.fromEntries(s.players.map(p=>[p.id,p.name]));
+    const cash=s.entries.filter(e=>!e.cancelled&&!e.transfer&&['opening','income','expense','payment'].includes(e.kind)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id);
+    const sign=e=>e.kind==='expense'?-e.cents:e.cents;
+    const start=cash.filter(e=>e.date.slice(0,7)<season).reduce((x,e)=>x+sign(e),0);
+    let bal=start;const rows=cash.filter(e=>e.date.slice(0,7)>=season&&e.date.slice(0,7)<end).map(e=>{bal+=sign(e);
+      const m=/^Zahlung für (\d{4})-(\d{2})$/.exec(e.label),text=e.kind==='payment'?`Zahlung ${names[e.player]||''}${m?' ('+MONTHS[+m[2]-1]+' '+m[1]+')':''}`:e.label;
+      return [e.date.split('-').reverse().join('.'),text+(e.note&&e.kind!=='payment'?' · '+e.note:''),e.kind==='expense'?'':euro(e.cents),e.kind==='expense'?euro(e.cents):'',euro(bal)]});
+    const inn=cash.filter(e=>e.date.slice(0,7)>=season&&e.date.slice(0,7)<end&&e.kind!=='expense').reduce((x,e)=>x+e.cents,0),out=cash.filter(e=>e.date.slice(0,7)>=season&&e.date.slice(0,7)<end&&e.kind==='expense').reduce((x,e)=>x+e.cents,0);
+    const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});doc.setProperties({title:'Mannschaftskasse – '+title,author:s.meta.team});
+    if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(brand);doc.text(s.meta.team,30,40);
+    doc.setFontSize(22);doc.setTextColor('#14122b');doc.text(title,30,70);
+    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(`Anfangsbestand ${euro(start)}  ·  Einnahmen ${euro(inn)}  ·  Ausgaben ${euro(out)}  ·  Endbestand ${euro(bal)}`,30,90);
+    doc.autoTable({startY:104,margin:{left:30,right:30,bottom:40},head:[['Datum','Buchung','Einnahme','Ausgabe','Bestand']],
+      body:[['','Anfangsbestand','','',euro(start)],...rows],foot:[['','Summe Saison',euro(inn),euro(out),euro(bal)]],showFoot:'lastPage',
+      styles:{font:'helvetica',fontSize:8,cellPadding:{top:2.4,bottom:2.4,left:4,right:4},textColor:'#14122b',lineWidth:0},
+      headStyles:{fillColor:brand,textColor:'#ffffff',fontStyle:'bold'},footStyles:{fillColor:soft,textColor:'#14122b',fontStyle:'bold'},alternateRowStyles:{fillColor:zebra},
+      columnStyles:{0:{cellWidth:58},2:{halign:'right',cellWidth:68},3:{halign:'right',cellWidth:68},4:{halign:'right',cellWidth:72}},didParseCell:c=>{if(c.column.index>1)c.cell.styles.halign='right'}});
+    const y=Math.min(doc.lastAutoTable.finalY+40,780);doc.setFontSize(8);doc.setTextColor('#6a6884');doc.text('Geprüft: ______________________        Datum: ____________',30,y);
+    const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor('#6a6884');doc.text('Mannschaftskasse · '+title,30,822);doc.text('Seite '+i,565,822,{align:'right'})}
+    doc.save(`Kassenbuch_${season.slice(0,4)}.pdf`);
+  }
   function kitPdf(mode='download',opt={},all=false){
     const brand=opt.brand||'#2a166f',soft=opt.soft||'#e6e2f6',zebra=opt.zebra||'#f4f3fb',logo=opt.logo||null;
     const rows=kitRows(all),{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});
@@ -436,5 +489,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();
