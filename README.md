@@ -16,6 +16,8 @@ Verwendete Bibliotheken (im Ordner `vendor/`, mit Lizenzen): jsPDF, jsPDF-AutoTa
 
 Symbole im Strafenkatalog: [Uicons by Flaticon](https://www.flaticon.com/uicons) (Auswahl als Schriftdatei in `vendor/uicons/`). Die Flaticon-Lizenz verlangt eine Nennung; sie steht in der App unter „Verwaltung“ und hier.
 
+Schrift: [Inter](https://rsms.me/inter/) (SIL Open Font License 1.1, siehe `vendor/LICENSE-inter.txt`), als Auswahl in `vendor/inter/`.
+
 ## Optionale Cloud-Synchronisation
 
 Standardmäßig bleiben alle Daten auf dem Gerät. Wer die Kasse auf mehreren Handys nutzen will, kann unter „Verwaltung › Cloud-Synchronisation“ die Synchronisation einschalten.

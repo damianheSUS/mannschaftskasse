@@ -1,3 +1,4 @@
+@font-face{font-family:"Inter";src:url("vendor/inter/Inter.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 /* Mannschaftskasse – modernes, mobiles Design */
 :root{
  --bg:#f4f5fa;--surface:#ffffff;--surface-2:#f6f7fb;--ink:#14122b;--muted:#6a6884;--line:#e5e6f0;
@@ -6,7 +7,7 @@
  --warn:#b45309;--warn-soft:#fdf3e2;--ok:#1f7a4d;--danger:#c0392b;--danger-soft:#fbeceb;
  --fine:#fff1e6;--fine-ink:#c2560c;--drink:#e8f1ff;--drink-ink:#2b62c4;--in:#e5f5ec;--in-ink:#1f7a4d;--out:#fdecea;--out-ink:#c0392b;
  --radius:20px;--radius-sm:14px;--shadow:0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06);
- --font:system-ui,-apple-system,"Segoe UI Variable Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+ --font:"Inter",system-ui,-apple-system,"Segoe UI Variable Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
  color-scheme:light;
 }
 
