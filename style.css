@@ -194,14 +194,12 @@ td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.num{t
 .clublogo{display:block;width:40px;height:40px;object-fit:contain;flex:none}
 .clublogo.sm{width:30px;height:30px}.clublogo.big{width:88px;height:88px;margin:0 auto}
 :root[data-dark] .clublogo{background:#fff;border-radius:12px;padding:4px}:root[data-dark] .clublogo.big{border-radius:24px;padding:10px}
-.hero::before{content:"";position:absolute;right:14px;top:14px;width:96px;height:112px;background:var(--logo-url,url(icons/logo.png)) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.08;pointer-events:none}
+.hero::before{content:"";position:absolute;right:14px;top:14px;width:96px;height:112px;background:var(--logo-mark,var(--logo-url,url(icons/logo.png))) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.08;pointer-events:none}
 .savebar .btn.primary{background:var(--surface);border-color:var(--surface);color:var(--brand)}:root[data-dark] .savebar .btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
 
 
 /* Themes */
 :root[data-hero-light] .hero::before{filter:brightness(0);opacity:.06}
-:root[data-relief] .hero::before{background-image:var(--logo-relief);filter:none;opacity:1;width:150px;height:150px;right:-6px;top:-4px}
-:root[data-relief] .hero>*{position:relative;z-index:1}
 :root[data-hero-light] .hero{box-shadow:0 10px 30px color-mix(in srgb,var(--brand) 18%,transparent)}
 .palettes{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin:4px 0 14px}
 .palette{position:relative;display:flex;flex-direction:column;gap:8px;align-items:stretch;border:2px solid var(--line);background:var(--surface);border-radius:16px;padding:8px;cursor:pointer;font-size:13px;font-weight:650;text-align:center}
