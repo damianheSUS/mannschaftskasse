@@ -114,7 +114,7 @@ const notice=(text,kind='')=>`<div class="notice ${kind}">${icon(kind==='warn'?'
 
 // ---------- Sheets (Dialoge) ----------
 function dialog(content,submit,handler,{danger=false}={}){
- $('#dialogContent').innerHTML=`<form id="modalForm" novalidate><div class="sheet-grip"></div>${content}<div id="formError" class="error-text" role="alert"></div><div class="sheet-actions"><button type="button" class="btn ghost" id="closeDialog">Abbrechen</button><button class="btn ${danger?'danger-solid':'primary'}" id="modalSubmit">${submit}</button></div></form>`;
+ $('#dialogContent').innerHTML=`<form id="modalForm" novalidate><div class="sheet-grip" tabindex="-1" autofocus></div>${content}<div id="formError" class="error-text" role="alert"></div><div class="sheet-actions"><button type="button" class="btn ghost" id="closeDialog">Abbrechen</button><button class="btn ${danger?'danger-solid':'primary'}" id="modalSubmit">${submit}</button></div></form>`;
  $('#closeDialog').onclick=closeSheet;
  $('#modalForm').onsubmit=e=>{e.preventDefault();if(!e.target.reportValidity())return;const r=handler(new FormData(e.target));if(r&&r.action)save(r.action,r.data,$('#modalSubmit'))};
  const d=$('#dialog');if(!d.open)d.showModal();
@@ -188,7 +188,7 @@ function entryRow(e,{account=false}={}){
 function bindEntries(){$$('[data-entry]').forEach(b=>b.onclick=()=>entrySheet(state.entries.find(e=>e.id===+b.dataset.entry)))}
 function entrySheet(e){
  const rows=[['Art',e.cancelled?'Storniert':kindLabel(e.kind)],['Datum',dateLabel(e.date)],e.player?['Spieler',name(e.player)]:null,['Buchung',labelOf(e)],e.kind==='charge'?['Anzahl',e.quantity]:null,['Betrag',eur(e.cents)],e.kind==='charge'&&!e.cancelled?['Davon bezahlt',eur(paid(e.id))]:null,e.method?['Bezahlt per',METHOD_LABELS[e.method]||e.method]:null,e.note?['Notiz',e.note]:null,['Nr.','#'+e.id+(e.source?' · aus Excel übernommen':'')]].filter(Boolean);
- $('#dialogContent').innerHTML=`<div class="sheet-grip"></div><h2>${esc(labelOf(e))}</h2><dl class="details">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="sheet-actions">${e.cancelled?'<button class="btn ghost" id="closeDialog">Schließen</button>':`<button class="btn ghost danger" id="sheetCancel">Stornieren</button><button class="btn primary" id="sheetEdit">${icon('edit')}Bearbeiten</button>`}</div><button class="textbtn danger-text" id="sheetDelete">Endgültig löschen</button>`;
+ $('#dialogContent').innerHTML=`<div class="sheet-grip" tabindex="-1" autofocus></div><h2>${esc(labelOf(e))}</h2><dl class="details">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="sheet-actions">${e.cancelled?'<button class="btn ghost" id="closeDialog">Schließen</button>':`<button class="btn ghost danger" id="sheetCancel">Stornieren</button><button class="btn primary" id="sheetEdit">${icon('edit')}Bearbeiten</button>`}</div><button class="textbtn danger-text" id="sheetDelete">Endgültig löschen</button>`;
  if(e.cancelled)$('#closeDialog').onclick=closeSheet;else{$('#sheetEdit').onclick=()=>editDialog(e);$('#sheetCancel').onclick=()=>cancelDialog(e)}$('#sheetDelete').onclick=()=>deleteDialog(e);
  if(!$('#dialog').open)$('#dialog').showModal();
 }
@@ -228,15 +228,16 @@ function chargeView(){
  `<form id="chargeForm" class="charge"><section class="panel"><div class="panel-head"><h2><span class="stepno">1</span>Spieler</h2><span class="pill" id="count">0 ausgewählt</span></div>
   <div class="searchbox">${icon('search')}<input id="playerSearch" type="search" placeholder="Spieler suchen" aria-label="Spieler suchen"></div>
   <div class="chips-actions"><button type="button" class="textbtn" id="selectAll">Alle sichtbaren</button><button type="button" class="textbtn" id="selectNone">Leeren</button><button type="button" class="textbtn" id="individual">Anzahl je Spieler</button></div>
-  <div class="chips">${players.map(p=>`<label class="chip" data-name="${esc(p.name.toLowerCase())}"><input type="checkbox" name="players" value="${p.id}"><span>${esc(p.name)}</span><em class="qtybadge" data-id="${p.id}"></em></label>`).join('')||empty('Noch keine aktiven Spieler. Lege sie unter „Spieler“ an.')}</div></section>
+  <div class="chips">${players.map(p=>`<label class="chip" data-name="${esc(p.name.toLowerCase())}"><input type="checkbox" name="players" value="${p.id}"><span>${esc(p.name)}</span><em class="qtybadge" data-id="${p.id}"></em></label>`).join('')||empty('Noch keine aktiven Spieler. <button type="button" class="textbtn" id="toPlayers">Spieler anlegen</button>')}</div></section>
  <section class="panel"><div class="panel-head"><h2><span class="stepno">2</span>Was ist passiert?</h2></div>
-  ${field('Strafe oder Getränk',`<select name="catalog" id="catalog" required>${catOptions(cats)}</select>`)}<div class="catpick"><span class="badge-ico" id="catIcon"></span><div id="catNote" class="muted small"></div></div>
+  ${field('Strafe oder Getränk',`<select name="catalog" id="catalog" required>${catOptions(cats)}</select>`)}${cats.length?'':`<p class="muted small" id="noCatalog">Noch keine Strafen oder Getränke im Katalog. <button type="button" class="textbtn" id="toCatalog">Katalog anlegen</button></p>`}<div class="catpick"><span class="badge-ico" id="catIcon"></span><div id="catNote" class="muted small"></div></div>
   <div class="formgrid">${field('Anzahl',stepper('quantity',1,'quantity'))}${field('Datum','<input type="date" name="date" id="chargeDate" value="'+lastDate()+'" required>')}</div>${lastDate()!==today()?'<p class="muted small" id="dateHint">Datum von deiner letzten Buchung übernommen.</p>':''}
   <div id="extras"></div><button type="button" class="textbtn" id="addExtra">${icon('plus')}Weitere Strafe oder Getränk</button>
   ${field('Kontext','<div class="segmented">'+['Training','Spiel','Sonstiges'].map((c,i)=>`<label><input type="radio" name="context" value="${c}" ${i?'':'checked'}><span>${c}</span></label>`).join('')+'</div>')}
   ${field('Gegner oder Notiz (optional)','<input name="note" id="chargeNote" maxlength="300" placeholder="z. B. Heisinger SV">')}${(()=>{const n=recentNotes();return n.length?`<div class="notesugs">${n.map(x=>`<button type="button" class="pchip notesug">${esc(x)}</button>`).join('')}</div>`:''})()}
   <div id="chargeError" class="error-text" role="alert"></div></section>
  <div class="savebar"><div><small id="selectionInfo">0 Spieler</small><b id="total">0,00 €</b></div><button class="btn primary" id="submitCharge">${icon('check')}Buchen</button></div></form>`;
+ $('#toCatalog')&&($('#toCatalog').onclick=()=>{show('settings');settingsSec='catalog';settingsView()});$('#toPlayers')&&($('#toPlayers').onclick=()=>{playerId=null;show('players')});
  bindSteppers();
  $$('.notesug').forEach(b=>b.onclick=()=>{$('#chargeNote').value=b.textContent;$$('.notesug').forEach(x=>x.classList.toggle('on',x===b))});
  const selected=()=>$$('input[name="players"]:checked').map(i=>+i.value);
@@ -835,7 +836,7 @@ function catalogDialog(c){dialog(`<h2>${c?'Eintrag bearbeiten':'Neuer Eintrag'}<
  if(c){const box=$('#recatBox'),sel=$('#modalForm').unit,upd=()=>{box.hidden=(sel.value==='Getränke')===(c.unit==='Getränke')};sel.onchange=upd;upd()}}
 const cloudSafe=()=>{if(!hasSync())return false;const st=Sync.status();return !!st&&!st.error&&!!st.last&&Date.now()-new Date(st.last).getTime()<14*864e5};
 async function downloadBackup(){try{await Store.exportBackup();await load();render();toast('Sicherung heruntergeladen')}catch(err){toast(err.message,true)}}
-function backupDue(){if(state.empty)return false;if(cloudSafe())return false;if(!state.lastExport)return true;return Date.now()-new Date(state.lastExport).getTime()>30*864e5}
+function backupDue(){if(state.empty||(!state.players.length&&!state.entries.length))return false;if(cloudSafe())return false;if(!state.lastExport)return true;return Date.now()-new Date(state.lastExport).getTime()>30*864e5}
 
 // ---------- Sperre & Start ----------
 async function unlock(){

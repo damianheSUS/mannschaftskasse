@@ -121,7 +121,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:650;color:var(--brand
 /* Sheets */
 dialog{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100%;height:100%;margin:0;color:var(--ink)}
 dialog::backdrop{background:rgba(8,14,11,.45);backdrop-filter:blur(2px)}
-#dialogContent{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--surface);border-radius:26px 26px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+#dialogContent{position:absolute;left:0;right:0;bottom:0;max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;background:var(--surface);border-radius:26px 26px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));animation:up .22s ease-out}
 #dialogContent h2{font-size:21px;margin:6px 0 16px}
 @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 .sheet-grip{width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 10px}
@@ -186,12 +186,12 @@ td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.num{t
  body{display:block;background:#fff;color:#000}.app{padding:0}.report-sheet{border:0;box-shadow:none;padding:0}td,th{font-size:9px;padding:4px}
 }
 /* Feinschliff */
-.topbar .season{width:auto;min-height:0}
+.topbar .season{width:auto;min-height:0;flex:none;min-width:150px;max-width:none}
+.sheet-grip:focus{outline:none}
 .stepper input{padding:8px 2px}
 @media (max-width:899px){
  .charge .formgrid{grid-template-columns:1fr}
  #toast{top:calc(12px + env(safe-area-inset-top));bottom:auto;transform:translate(-50%,-20px)}#toast.show{transform:translate(-50%,0)}
- .season{max-width:44vw}
 }
 .cols>*{min-width:0}.panel{min-width:0}
 
