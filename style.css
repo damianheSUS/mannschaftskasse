@@ -366,3 +366,4 @@ i.pen,.sbar.pen i{background:var(--pen)}i.drk{background:var(--drk)}
 .receiptpick{display:block;margin-top:12px;cursor:pointer}.receiptpick.textbtn{display:inline-flex;align-items:center;gap:6px}
 .support p{margin:8px 0 14px;font-size:14px;line-height:1.5}.support .btn{display:inline-flex}
 #receiptPrev{max-height:160px;width:auto;max-width:100%}
+.support a.btn{color:var(--text,inherit);text-decoration:none}

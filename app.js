@@ -881,7 +881,7 @@ function kitView(){
 
 // ---------- Verwaltung ----------
 // Freiwillige Unterstützung (alles bleibt kostenlos). Leer = Knopf ausgeblendet.
-const SUPPORT_URL='';
+const SUPPORT_URL='https://www.paypal.me/HeineDamian';
 const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal-Link, Saisonabschluss',['Mannschaft & Saison','Saisonabschluss','Weitere Mannschaften']],
  ['catalog','whistle','Strafen & Getränke','Katalog, Preise, Symbole und Farben',['Strafen & Getränke','Übernahme aus Excel']],
  ['look','settings','Darstellung','Farben, hell oder dunkel, Logo',['Darstellung']],
