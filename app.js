@@ -105,8 +105,11 @@ function render(){
  $$('.sidenav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  $$('#tabbar [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===parentOf(view)));
  document.body.dataset.view=view;
+ document.body.classList.toggle('demo',!!state.meta.demo);
  if(state.empty&&view==='overview')return welcomeView();
+ if(state.empty&&!['more','settings'].includes(view))return setupFirstView();
  ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,games:gamesView,kit:kitView,settings:settingsView,more:moreView}[view])();
+ if(state.meta.demo)$('#content').insertAdjacentHTML('afterbegin',`<div class="demobar"><span><b>Demo</b> mit erfundenen Beispieldaten</span><button class="textbtn" id="endDemo">Demo beenden</button></div>`),$('#endDemo').onclick=endDemo;
 }
 const head=(title,sub='',action='',back='')=>`<div class="pagehead">${back?`<button class="iconbtn back" id="backBtn" aria-label="Zurück">${icon('back')}</button>`:''}<div class="ph-text"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action?`<div class="ph-actions">${action}</div>`:''}</div>`;
 const empty=(text)=>`<div class="empty">${text}</div>`;
@@ -126,15 +129,50 @@ $('#dialog')?.addEventListener('click',e=>{if(e.target.id==='dialog')closeSheet(
 function welcomeView(){
  $('#content').innerHTML=`<div class="welcome"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h1>Willkommen bei teamtaler</h1><p class="welcome-lead">Die Mannschaftskasse, die einfach funktioniert.</p><p>Strafen, Getränke und Beiträge mit zwei Fingertipps erfassen. Wer noch zahlen muss, siehst du auf einen Blick und erinnerst ihn direkt per WhatsApp. Monatsbericht und Kassenbuch kommen als fertiges PDF.</p><p class="small">Kein Konto, keine Zettel, keine Excel-Liste. Deine Daten bleiben auf deinem Gerät, Cloud-Sync ist optional.</p>
  <div class="welcome-cards"><label class="choice" for="welcomeFile">${icon('upload')}<b>Bestehende Daten übernehmen</b><span>Eine teamtaler-Sicherung (.json), zum Beispiel von einem anderen Gerät, oder die Datenbank der früheren Windows-App (.sqlite) auswählen.</span><span class="small">Mit Cloud-Sync? Unter Verwaltung → Cloud-Synchronisation mit deinem Sync-Code verbinden.</span><input type="file" id="welcomeFile" accept=".sqlite,.json,application/json" hidden></label>
- <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison, Logo und Farben in wenigen Schritten einrichten. Ein Beispiel-Strafenkatalog ist auf Wunsch gleich dabei.</span></button></div></div>`;
- $('#welcomeNew').onclick=setupWizard;$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
+ <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison, Logo und Farben in wenigen Schritten einrichten. Ein Beispiel-Strafenkatalog ist auf Wunsch gleich dabei.</span></button></div><p class="welcome-demo"><button class="textbtn" id="welcomeDemo">Erst mal mit Beispieldaten ansehen</button></p></div>`;
+ $('#welcomeNew').onclick=setupWizard;$('#welcomeDemo').onclick=startDemo;$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
+}
+// Demo: erfundene Beispielmannschaft, nur auf diesem Gerät, mit „Demo beenden“ wieder weg
+async function startDemo(){
+ const btn=$('#welcomeDemo');if(btn)btn.disabled=true;
+ try{
+  const t0=Store.demoBegin(),M=(a,b)=>Store.mutate(a,b);let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280,pick=xs=>xs[Math.floor(rnd()*xs.length)];
+  const now=new Date(),y=now.getMonth()+1>=7?now.getFullYear():now.getFullYear()-1,iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  await M('setup',{team:'FC Beispielstadt',season:y+'-07',starter:true});
+  for(const n of ['Jonas Becker','Lukas Wagner','Tim Hoffmann','Niklas Schulz','Felix Koch','Leon Richter','Paul Klein','Ben Wolf','Elias Neumann','Moritz Schwarz','Jan Zimmermann','David Krüger'])await M('player',{name:n});
+  let v=await Store.load();const ids=v.players.map(p=>p.id),cats=v.catalog;
+  const start=new Date(now.getFullYear(),now.getMonth()-2,1);
+  await M('cash',{kind:'opening',date:iso(start),amount:'80,00',label:'Anfangsbestand'});
+  for(let d=new Date(start);d<=now;d.setDate(d.getDate()+1)){
+   const wd=d.getDay();if(![2,4,0].includes(wd))continue;const n=1+Math.floor(rnd()*3),who=[...new Set(Array.from({length:n},()=>pick(ids)))],c=pick(cats);
+   await M('charge',{date:iso(d),players:who,catalog:c.id,quantity:c.unit==='Getränke'?1+Math.floor(rnd()*3):1,context:wd===0?'Spiel':'Training',note:''});
+  }
+  v=await Store.load();const thisMonth=iso(now).slice(0,7);
+  for(const pid of ids){for(const m of [...new Set(v.entries.filter(e=>e.kind==='charge'&&e.player===pid&&e.date.slice(0,7)<thisMonth).map(e=>e.date.slice(0,7)))]){
+   if(rnd()<.25)continue;const open=v.entries.filter(e=>e.kind==='charge'&&!e.cancelled&&e.player===pid&&e.date.startsWith(m)).reduce((s,e)=>s+e.cents,0);if(!open)continue;
+   const pd=new Date(m+'-01T12:00:00');pd.setMonth(pd.getMonth()+1);pd.setDate(2+Math.floor(rnd()*5));if(pd>now)continue;
+   await M('payment',{date:iso(pd),month:m,player:pid,amount:(open/100).toFixed(2).replace('.',','),note:''});
+  }}
+  const ex=new Date(now.getFullYear(),now.getMonth()-1,15);await M('cash',{kind:'expense',date:iso(ex),amount:'42,50',label:'Getränke für die Kabine'});
+  await Store.demoFinish(t0);await load();season=state.meta.season;playerId=null;view='overview';render();window.scrollTo(0,0);toast('Beispieldaten geladen. Oben kannst du die Demo jederzeit beenden.');
+ }catch(e){toast(e.message,true);if(btn)btn.disabled=false}
+}
+function endDemo(){
+ dialog(`<h2>Demo beenden?</h2><p class="muted">Alle Beispieldaten werden von diesem Gerät gelöscht. Danach richtest du deine eigene Mannschaft ein.</p>`,'Demo beenden',()=>({}),{danger:true});
+ $('#modalForm').onsubmit=async e=>{e.preventDefault();try{await Store.demoEnd();await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();window.scrollTo(0,0);toast('Demo beendet')}catch(err){$('#formError').textContent=err.message}};
+}
+// Vor dem Einrichten: andere Ansichten verweisen auf den Assistenten statt leer zu sein
+function setupFirstView(){
+ const t=(SIDE.find(x=>x[0]===view)||[])[2]||'teamtaler';
+ $('#content').innerHTML=head(esc(t))+`<section class="panel setupfirst"><img class="clublogo big" src="${logoSrc()}" alt=""><h2>Zuerst die Mannschaft einrichten</h2><p class="muted">Name, Saison und auf Wunsch ein Beispiel-Strafenkatalog. Das dauert etwa eine Minute, danach ist alles hier nutzbar.</p><div class="btnrow"><button class="btn primary" id="sfSetup">${icon('plus')}Jetzt einrichten</button><button class="btn" id="sfImport">${icon('upload')}Bestehende Daten übernehmen</button></div></section>`;
+ $('#sfSetup').onclick=setupWizard;$('#sfImport').onclick=()=>show('overview');
 }
 function setupWizard(){
  const d=new Date(),y=d.getMonth()+1>=7?d.getFullYear():d.getFullYear()-1;let logo=null;
  dialog(`<h2>Neue Mannschaft einrichten</h2>${field('Name der Mannschaft',`<input name="team" required maxlength="100" placeholder="z. B. FC Musterstadt II" autocomplete="off">`)}${field('Beginn der Saison',`<input type="month" name="season" required value="${y}-07">`)}
  <div class="field"><label>Logo (optional)</label><div class="logo-edit"><img class="clublogo" id="wizLogo" src="${logoSrc()}" alt=""><label class="btn">${icon('upload')}Logo auswählen<input type="file" id="wizLogoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label></div></div>
  <div class="field"><label>Farbe</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
- <label class="checkline"><input type="checkbox" name="starter" checked><span>Beispiel-Strafenkatalog anlegen (z. B. Zu spät, Gelbe Karte, Getränk). Lässt sich danach frei ändern.</span></label>`,
+ <label class="checkline"><input type="checkbox" name="starter" checked><span>Beispiel-Strafenkatalog anlegen (z. B. Zu spät, Training verpasst, Getränk). Lässt sich danach frei ändern.</span></label>`,
  'Los geht’s',f=>{(async()=>{const btn=$('#modalSubmit');btn.disabled=true;try{await post('setup',{team:f.get('team'),season:f.get('season'),starter:!!f.get('starter')});await Theme.set({palette:f.get('palette')||Theme.get().palette,...(logo?{logo}:{})});await load();season=state.meta.season;closeSheet();view='players';render();toast('Mannschaft angelegt. Jetzt die Spieler hinzufügen.')}catch(err){$('#formError').textContent=err.message;btn.disabled=false}})();return null});
  $$('#modalForm input[name=palette]').forEach(i=>i.onchange=()=>Theme.set({palette:i.value}));
  $('#wizLogoFile').onchange=async e=>{try{logo=await Theme.readLogo(e.target.files[0]);$('#wizLogo').src=logo}catch(err){$('#formError').textContent=err.message}};
@@ -157,6 +195,25 @@ function birthdayPanel(){
  const when=x=>x.inDays===0?'Heute':x.inDays===1?'Morgen':`in ${x.inDays} Tagen`;
  return `<section class="panel"><div class="panel-head"><h2>Nächste Geburtstage</h2><span class="muted small">30 Tage</span></div><div class="list">${list.slice(0,6).map(x=>`<button class="row account" data-id="${x.p.id}"><span class="badge-ico bday">${fi('cake-birthday')}</span><span class="row-main"><b>${esc(x.p.name)}</b><small>${x.date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'})} · wird ${x.turns}</small></span><span class="amount ${x.inDays===0?'warn':''}">${when(x)}</span></button>`).join('')}</div></section>`;
 }
+// Erste Schritte: Checkliste auf der Übersicht, bis alles erledigt oder ausgeblendet ist
+const START_STEPS=()=>[
+ ['players','users','Spieler anlegen','Einzeln oder als Liste, z. B. aus der WhatsApp-Gruppe',state.players.length>0],
+ ['catalog','whistle','Strafen und Getränke festlegen','Preise und Bezeichnungen wie in eurem Strafenkatalog',state.catalog.length>0],
+ ['paypal','send','PayPal-Link eintragen','Erscheint in jeder Zahlungserinnerung',!!state.meta.paypal],
+ ['charge','plus','Erste Strafe buchen','Über den Plus-Knopf unten',state.entries.some(e=>e.kind==='charge')],
+ ['backup','shield','Daten sichern','Sicherungsdatei speichern oder Cloud-Sync einschalten',!!state.lastExport||hasSync()]];
+const startHidden=()=>!!(state.meta.marks&&state.meta.marks.start);
+function startPanel(){
+ if(startHidden()||state.meta.demo)return '';const steps=START_STEPS(),n=steps.filter(s=>s[4]).length;if(n===steps.length)return '';
+ return `<section class="panel startpanel"><div class="panel-head"><h2>Erste Schritte</h2><button class="textbtn" id="startHide">Ausblenden</button></div><p class="muted small">${n} von ${steps.length} erledigt</p><div class="bulkprog"><div style="width:${Math.round(n/steps.length*100)}%"></div></div><div class="list">${steps.map(([k,i,t,sub,ok])=>`<button class="row startstep ${ok?'done':''}" data-step="${k}" ${ok?'disabled':''}><span class="badge-ico">${icon(ok?'check':i)}</span><span class="row-main"><b>${t}</b><small>${ok?'Erledigt':sub}</small></span>${ok?'':icon('chevron','chev')}</button>`).join('')}</div></section>`;
+}
+function bindStartPanel(){
+ if(!$('#startHide'))return;
+ $('#startHide').onclick=async()=>{try{await post('mark',{key:'start',add:'hidden'});await load();render();done('Ausgeblendet')}catch(e){toast(e.message,true)}};
+ const sec=k=>{show('settings');settingsSec=k;settingsView();window.scrollTo(0,0)};
+ const go={players:()=>{playerId=null;show('players')},catalog:()=>sec('catalog'),paypal:()=>sec('team'),charge:()=>show('charge'),backup:()=>sec('safety')};
+ $$('[data-step]').forEach(b=>b.onclick=()=>go[b.dataset.step]());
+}
 function overview(){
  const es=charges(),remaining=openAmount(es),payments=activeEntries().filter(e=>e.kind==='payment'&&!e.transfer&&inSeason(e));
  const cash=activeEntries().filter(e=>!e.transfer&&['opening','income','expense','payment'].includes(e.kind));const balance=cash.reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0),hasOpening=cash.some(e=>e.kind==='opening');
@@ -165,14 +222,14 @@ function overview(){
  $('#content').innerHTML=head('Übersicht','',`<button class="btn primary desk-only" id="newCharge">${icon('plus')}Erfassen</button>`)+
  `<section class="hero"><div class="hero-label">Noch offen in dieser Saison</div><div class="hero-value">${eur(remaining)}</div><div class="hero-sub">${debtors.length} ${debtors.length===1?'Spieler hat':'Spieler haben'} offene Beträge</div>
   <div class="hero-stats"><div><span>Eingezahlt</span><b>${eur(sum(payments))}</b></div><div><span>${hasOpening?'Kassenbestand':'Geldbewegungen'}</span><b>${eur(balance)}</b></div></div></section>`+
- (backupDue()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
+ startPanel()+(backupDue()&&!startPanel()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
  (!hasOpening?notice('Für den echten Kassenbestand fehlt noch der Anfangsbestand. <button class="textbtn" id="setOpening">Anfangsbestand eintragen</button>'):'')+
  birthdayPanel()+`<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer muss noch zahlen?</h2><span>${debtors.length?`<button class="textbtn" id="debtImg">${icon('share')} Als Bild</button> `:''}<button class="textbtn" id="allPlayers">Alle</button></span></div>${debtors.length?`<button class="btn primary bulkbtn" id="bulkRemind">${icon('send')}Alle erinnern (${debtors.length})</button>`:''}
   <div class="list">${debtors.slice(0,8).map(p=>`<button class="row account" data-id="${p.id}">${avatar(p.name,p.photo||photoOf(p.id))}<span class="row-main"><b>${esc(p.name)}</b></span><span class="amount warn">${eur(p.open)}</span>${icon('chevron','chev')}</button>`).join('')||empty('Alles ausgeglichen. Niemand hat etwas offen.')}</div></section>
  <section class="panel"><div class="panel-head"><h2>Zuletzt erfasst</h2><button class="textbtn" id="goRecent">Alle</button></div><div class="list">${recent.map(entryRow).join('')||empty('Noch keine Buchungen.')}</div></section></div>
  <button class="report-link" id="goClose">${icon('flag')}<span><b>Monatsabschluss</b><small>Prüfen, erinnern, Bericht teilen, sichern</small></span>${icon('chevron','chev')}</button><button class="report-link" id="goReport">${icon('file')}<span><b>Monatsbericht für die Kabine</b><small>A4-Übersicht als PDF zum Ausdrucken</small></span>${icon('chevron','chev')}</button>`;
  if($('#bulkRemind'))$('#bulkRemind').onclick=()=>bulkRemind();if($('#debtImg'))$('#debtImg').onclick=()=>debtorImage(debtors);$('#newCharge').onclick=()=>show('charge');$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goReport').onclick=()=>show('report');$('#goClose').onclick=()=>closeMonthDialog();$('#goRecent').onclick=()=>show('recent');
- if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;
+ if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;bindStartPanel();
  $$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;show('players')});bindEntries();
 }
 
@@ -836,7 +893,7 @@ function catalogDialog(c){dialog(`<h2>${c?'Eintrag bearbeiten':'Neuer Eintrag'}<
  if(c){const box=$('#recatBox'),sel=$('#modalForm').unit,upd=()=>{box.hidden=(sel.value==='Getränke')===(c.unit==='Getränke')};sel.onchange=upd;upd()}}
 const cloudSafe=()=>{if(!hasSync())return false;const st=Sync.status();return !!st&&!st.error&&!!st.last&&Date.now()-new Date(st.last).getTime()<14*864e5};
 async function downloadBackup(){try{await Store.exportBackup();await load();render();toast('Sicherung heruntergeladen')}catch(err){toast(err.message,true)}}
-function backupDue(){if(state.empty||(!state.players.length&&!state.entries.length))return false;if(cloudSafe())return false;if(!state.lastExport)return true;return Date.now()-new Date(state.lastExport).getTime()>30*864e5}
+function backupDue(){if(state.empty||state.meta.demo||(!state.players.length&&!state.entries.length))return false;if(cloudSafe())return false;if(!state.lastExport)return true;return Date.now()-new Date(state.lastExport).getTime()>30*864e5}
 
 // ---------- Sperre & Start ----------
 async function unlock(){

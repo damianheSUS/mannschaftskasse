@@ -72,7 +72,7 @@ const Store=(()=>{
     return view();
   }
   // Beispiel-Katalog für neue Mannschaften (frei änderbar)
-  const STARTER=[['Zu spät zum Training',2,'fix','alarm-clock'],['Zu spät zum Spiel',5,'fix','clock'],['Training unentschuldigt verpasst',5,'fix','calendar-xmark'],['Gelbe Karte (Meckern)',5,'fix','rectangle-vertical'],['Rote Karte',15,'fix','ban'],['Handy in der Kabine',2,'fix','smartphone'],['Trikot vergessen',3,'fix','shirt-running'],['Getränk',1,'Getränke','beer']];
+  const STARTER=[['Zu spät zum Training',2,'fix','alarm-clock'],['Zu spät zum Spiel',5,'fix','clock'],['Training unentschuldigt verpasst',5,'fix','calendar-xmark'],['Strafe vom Schiri wegen Meckern',5,'fix','rectangle-vertical'],['Platzverweis',15,'fix','ban'],['Handy in der Kabine',2,'fix','smartphone'],['Trikot vergessen',3,'fix','shirt-running'],['Getränk',1,'Getränke','beer']];
   const isEmpty=()=>!data.meta.setup&&!data.players.length&&!data.entries.length&&!data.catalog.length;
   async function commit(next,before){
     const backups=(await get('backups'))||[];
@@ -275,7 +275,7 @@ const Store=(()=>{
         f.expenses.push({id:nextId(d,'fundExpenses'),date:dt,label,cents:amount});b={fund:f.id,label,cents:amount,date:dt}}
     }else if(action==='mark'){
       // Kleine Merker (erinnert, übersprungen, Monatsabschluss), damit sie über den Sync auf allen Geräten gleich sind
-      const key=String(b.key||'');if(!/^(sent|skip|paid)-\d{4}-\d{2}$|^close-\d{4}-\d{2}$|^fsent-\d+$/.test(key))throw Error('Ungültiger Merker.');
+      const key=String(b.key||'');if(!/^(sent|skip|paid)-\d{4}-\d{2}$|^close-\d{4}-\d{2}$|^fsent-\d+$|^start$/.test(key))throw Error('Ungültiger Merker.');
       const m=d.meta.marks&&typeof d.meta.marks==='object'?d.meta.marks:(d.meta.marks={});
       if(b.reset)delete m[key];else{const v=String(b.add??'').slice(0,40);if(!v)throw Error('Ungültiger Merker.');m[key]=[...new Set([...(m[key]||[]),v])]}
       // alte Monate aufräumen (älter als 13 Monate)
@@ -332,6 +332,10 @@ const Store=(()=>{
   }
   function summarize(d){const live=d.entries.filter(e=>!e.cancelled);return {team:d.meta.team,players:d.players.length,catalog:d.catalog.length,entries:d.entries.length,charges:live.filter(e=>e.kind==='charge').reduce((s,e)=>s+e.cents,0)}}
   async function restore(d){if(d.prefs&&typeof d.prefs==='object'){const p={};if(typeof d.prefs.palette==='string')p.palette=d.prefs.palette;if(typeof d.prefs.mode==='string')p.mode=d.prefs.mode;if(typeof d.prefs.logo==='string'&&d.prefs.logo.startsWith('data:image/'))p.logo=d.prefs.logo;await setPrefs(p)}delete d.prefs;const before=isEmpty()?null:clone(data);audit(d,'restore',{note:'Sicherung wiederhergestellt'});await commit(d,before)}
+  // ---------- Demo mit Beispieldaten (rein lokal, rückstandslos entfernbar) ----------
+  const demoBegin=()=>stamp();
+  async function demoFinish(t0){data.meta.demo=1;lastChange=null;const b=((await get('backups'))||[]).filter(x=>x.time<t0);await putMany([['data',data],['backups',b]]);return view()}
+  async function demoEnd(){const b=((await get('backups'))||[]).filter(x=>!x.data?.meta?.demo);data=empty();lastChange=null;await putMany([['data',data],['backups',b]]);return view()}
   // ---------- Für die optionale Cloud-Synchronisation ----------
   async function getSync(){return (await get('sync'))||null}
   async function setSync(v){await putMany([['sync',v]])}
@@ -492,5 +496,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();
