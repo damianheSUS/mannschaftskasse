@@ -275,7 +275,7 @@ const Store=(()=>{
         f.expenses.push({id:nextId(d,'fundExpenses'),date:dt,label,cents:amount});b={fund:f.id,label,cents:amount,date:dt}}
     }else if(action==='mark'){
       // Kleine Merker (erinnert, übersprungen, Monatsabschluss), damit sie über den Sync auf allen Geräten gleich sind
-      const key=String(b.key||'');if(!/^(sent|skip|paid)-\d{4}-\d{2}$|^close-\d{4}-\d{2}$|^fsent-\d+$/.test(key))throw Error('Ungültiger Merker.');
+      const key=String(b.key||'');if(!/^(sent|skip|paid)-\d{4}-\d{2}$|^close-\d{4}-\d{2}$|^fsent-\d+$|^start$/.test(key))throw Error('Ungültiger Merker.');
       const m=d.meta.marks&&typeof d.meta.marks==='object'?d.meta.marks:(d.meta.marks={});
       if(b.reset)delete m[key];else{const v=String(b.add??'').slice(0,40);if(!v)throw Error('Ungültiger Merker.');m[key]=[...new Set([...(m[key]||[]),v])]}
       // alte Monate aufräumen (älter als 13 Monate)

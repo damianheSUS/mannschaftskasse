@@ -345,3 +345,6 @@ i.pen,.sbar.pen i{background:var(--pen)}i.drk{background:var(--drk)}
 .stepno .ico{width:14px;height:14px}
 .segmented.filter{overflow-x:auto}
 .mhead b{white-space:nowrap;flex:none}
+
+/* Erste Schritte */
+.startpanel .bulkprog{margin:6px 0 8px}.startstep.done{cursor:default;opacity:.65}.startstep.done .badge-ico{background:var(--ok-soft,var(--brand-soft));color:var(--ok,var(--brand))}.startstep.done:hover{background:none}

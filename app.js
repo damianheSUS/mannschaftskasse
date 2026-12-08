@@ -157,6 +157,25 @@ function birthdayPanel(){
  const when=x=>x.inDays===0?'Heute':x.inDays===1?'Morgen':`in ${x.inDays} Tagen`;
  return `<section class="panel"><div class="panel-head"><h2>Nächste Geburtstage</h2><span class="muted small">30 Tage</span></div><div class="list">${list.slice(0,6).map(x=>`<button class="row account" data-id="${x.p.id}"><span class="badge-ico bday">${fi('cake-birthday')}</span><span class="row-main"><b>${esc(x.p.name)}</b><small>${x.date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'})} · wird ${x.turns}</small></span><span class="amount ${x.inDays===0?'warn':''}">${when(x)}</span></button>`).join('')}</div></section>`;
 }
+// Erste Schritte: Checkliste auf der Übersicht, bis alles erledigt oder ausgeblendet ist
+const START_STEPS=()=>[
+ ['players','users','Spieler anlegen','Einzeln oder als Liste, z. B. aus der WhatsApp-Gruppe',state.players.length>0],
+ ['catalog','whistle','Strafen und Getränke festlegen','Preise und Bezeichnungen wie in eurem Strafenkatalog',state.catalog.length>0],
+ ['paypal','send','PayPal-Link eintragen','Erscheint in jeder Zahlungserinnerung',!!state.meta.paypal],
+ ['charge','plus','Erste Strafe buchen','Über den Plus-Knopf unten',state.entries.some(e=>e.kind==='charge')],
+ ['backup','shield','Daten sichern','Sicherungsdatei speichern oder Cloud-Sync einschalten',!!state.lastExport||hasSync()]];
+const startHidden=()=>!!(state.meta.marks&&state.meta.marks.start);
+function startPanel(){
+ if(startHidden())return '';const steps=START_STEPS(),n=steps.filter(s=>s[4]).length;if(n===steps.length)return '';
+ return `<section class="panel startpanel"><div class="panel-head"><h2>Erste Schritte</h2><button class="textbtn" id="startHide">Ausblenden</button></div><p class="muted small">${n} von ${steps.length} erledigt</p><div class="bulkprog"><div style="width:${Math.round(n/steps.length*100)}%"></div></div><div class="list">${steps.map(([k,i,t,sub,ok])=>`<button class="row startstep ${ok?'done':''}" data-step="${k}" ${ok?'disabled':''}><span class="badge-ico">${icon(ok?'check':i)}</span><span class="row-main"><b>${t}</b><small>${ok?'Erledigt':sub}</small></span>${ok?'':icon('chevron','chev')}</button>`).join('')}</div></section>`;
+}
+function bindStartPanel(){
+ if(!$('#startHide'))return;
+ $('#startHide').onclick=async()=>{try{await post('mark',{key:'start',add:'hidden'});await load();render();done('Ausgeblendet')}catch(e){toast(e.message,true)}};
+ const sec=k=>{show('settings');settingsSec=k;settingsView();window.scrollTo(0,0)};
+ const go={players:()=>{playerId=null;show('players')},catalog:()=>sec('catalog'),paypal:()=>sec('team'),charge:()=>show('charge'),backup:()=>sec('safety')};
+ $$('[data-step]').forEach(b=>b.onclick=()=>go[b.dataset.step]());
+}
 function overview(){
  const es=charges(),remaining=openAmount(es),payments=activeEntries().filter(e=>e.kind==='payment'&&!e.transfer&&inSeason(e));
  const cash=activeEntries().filter(e=>!e.transfer&&['opening','income','expense','payment'].includes(e.kind));const balance=cash.reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0),hasOpening=cash.some(e=>e.kind==='opening');
@@ -165,14 +184,14 @@ function overview(){
  $('#content').innerHTML=head('Übersicht','',`<button class="btn primary desk-only" id="newCharge">${icon('plus')}Erfassen</button>`)+
  `<section class="hero"><div class="hero-label">Noch offen in dieser Saison</div><div class="hero-value">${eur(remaining)}</div><div class="hero-sub">${debtors.length} ${debtors.length===1?'Spieler hat':'Spieler haben'} offene Beträge</div>
   <div class="hero-stats"><div><span>Eingezahlt</span><b>${eur(sum(payments))}</b></div><div><span>${hasOpening?'Kassenbestand':'Geldbewegungen'}</span><b>${eur(balance)}</b></div></div></section>`+
- (backupDue()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
+ startPanel()+(backupDue()&&!startPanel()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
  (!hasOpening?notice('Für den echten Kassenbestand fehlt noch der Anfangsbestand. <button class="textbtn" id="setOpening">Anfangsbestand eintragen</button>'):'')+
  birthdayPanel()+`<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer muss noch zahlen?</h2><span>${debtors.length?`<button class="textbtn" id="debtImg">${icon('share')} Als Bild</button> `:''}<button class="textbtn" id="allPlayers">Alle</button></span></div>${debtors.length?`<button class="btn primary bulkbtn" id="bulkRemind">${icon('send')}Alle erinnern (${debtors.length})</button>`:''}
   <div class="list">${debtors.slice(0,8).map(p=>`<button class="row account" data-id="${p.id}">${avatar(p.name,p.photo||photoOf(p.id))}<span class="row-main"><b>${esc(p.name)}</b></span><span class="amount warn">${eur(p.open)}</span>${icon('chevron','chev')}</button>`).join('')||empty('Alles ausgeglichen. Niemand hat etwas offen.')}</div></section>
  <section class="panel"><div class="panel-head"><h2>Zuletzt erfasst</h2><button class="textbtn" id="goRecent">Alle</button></div><div class="list">${recent.map(entryRow).join('')||empty('Noch keine Buchungen.')}</div></section></div>
  <button class="report-link" id="goClose">${icon('flag')}<span><b>Monatsabschluss</b><small>Prüfen, erinnern, Bericht teilen, sichern</small></span>${icon('chevron','chev')}</button><button class="report-link" id="goReport">${icon('file')}<span><b>Monatsbericht für die Kabine</b><small>A4-Übersicht als PDF zum Ausdrucken</small></span>${icon('chevron','chev')}</button>`;
  if($('#bulkRemind'))$('#bulkRemind').onclick=()=>bulkRemind();if($('#debtImg'))$('#debtImg').onclick=()=>debtorImage(debtors);$('#newCharge').onclick=()=>show('charge');$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goReport').onclick=()=>show('report');$('#goClose').onclick=()=>closeMonthDialog();$('#goRecent').onclick=()=>show('recent');
- if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;
+ if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;bindStartPanel();
  $$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;show('players')});bindEntries();
 }
 
