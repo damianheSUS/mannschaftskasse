@@ -449,3 +449,5 @@ html[data-nav] #content>*{animation:none}
 .installhint p{margin:4px 0 10px;line-height:1.45}.installhint p .ico{width:16px;height:16px;vertical-align:-3px}
 .installhint .close{position:absolute;top:10px;right:10px;width:34px;height:34px;min-height:0}
 .installhint.leaving{transition:opacity .2s,transform .2s;opacity:0;transform:scale(.98)}
+#toast{width:max-content;border-radius:16px;padding:11px 12px 11px 16px;line-height:1.35}#toast>span{min-width:0}#toast .ico{flex:none}#toast #undoBtn{flex:none;white-space:nowrap}
+#toast:not(.error){background:linear-gradient(135deg,var(--hero-a),var(--hero-b));color:#fff;box-shadow:0 14px 34px -10px color-mix(in srgb,var(--hero-a) 70%,transparent)}
