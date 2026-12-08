@@ -37,6 +37,7 @@ const Store=(()=>{
   function wholeQty(v,msg){const s=String(v??'').trim();const n=parseInt(s,10);if(String(n)!==s||n<1||n>10000)throw Error(msg);return n}
   const nextId=(d,t)=>{d.seq[t]=(d.seq[t]||0)+1;return d.seq[t]};
   const allocatedTo=(d,chargeId)=>d.allocations.filter(a=>a.charge===chargeId&&!d.entries.find(e=>e.id===a.payment)?.cancelled).reduce((s,a)=>s+a.cents,0);
+  const validReceipt=r=>typeof r==='string'&&r.startsWith('data:image/jpeg;base64,')&&r.length<300000;
   function addEntry(d,kind,date,player,category,label,cents,quantity=1,note='',source=''){const e={id:nextId(d,'entries'),kind,date,player,category,label,cents,quantity,note,cancelled:0,created:stamp(),source};d.entries.push(e);return e}
   function audit(d,action,details){d.audit.push({id:nextId(d,'audit'),time:stamp(),action,details:JSON.stringify(details)});if(d.audit.length>2000)d.audit.splice(0,d.audit.length-2000)}
   const METHODS=['paypal','bar','konto'];
@@ -143,7 +144,8 @@ const Store=(()=>{
       if(!label)throw Error('Bitte einen Buchungstext eingeben.');
       if(kind!=='opening'&&amount<=0)throw Error('Bitte einen Betrag größer als null eingeben.');
       if(kind==='opening'&&d.entries.some(e=>e.kind==='opening'&&!e.cancelled))throw Error('Ein Anfangsbestand ist bereits vorhanden. Für eine Korrektur zuerst den alten Eintrag stornieren.');
-      addEntry(d,kind,dt,null,'Kasse',label,amount,1,clean(b.note));
+      const ent=addEntry(d,kind,dt,null,'Kasse',label,amount,1,clean(b.note));
+      if(kind==='expense'&&b.receipt){if(!validReceipt(b.receipt))throw Error('Das Beleg-Foto ist ungültig oder zu groß.');ent.receipt=b.receipt}b={...b,receipt:b.receipt?'(Foto)':''};
     }else if(action==='cancel'){
       const reason=clean(b.reason);if(!reason)throw Error('Bitte einen Grund für die Stornierung eingeben.');
       const e=d.entries.find(x=>x.id===+b.id&&!x.cancelled);if(!e)throw Error('Diese Buchung ist nicht mehr aktiv.');
@@ -235,6 +237,9 @@ const Store=(()=>{
       const v=[...new Set(b.methods||[])].filter(m=>METHODS.includes(m));d.meta.payMethods=v;b={methods:v};
     }else if(action==='reminder'){
       d.meta.reminderTpl=clean(b.template,3000);b={length:d.meta.reminderTpl.length};
+    }else if(action==='receipt'){
+      const e=d.entries.find(x=>x.id===+b.id&&x.kind==='expense'&&!x.cancelled);if(!e)throw Error('Die Ausgabe wurde nicht gefunden.');
+      if(!validReceipt(b.receipt))throw Error('Das Beleg-Foto ist ungültig oder zu groß.');e.receipt=b.receipt;b={id:e.id};
     }else if(action==='menu'){
       if(!['funds','stats','tally','kit'].includes(b.page))throw Error('Unbekannte Seite.');
       d.meta.menu={...(d.meta.menu||{}),[b.page]:!!b.on};delete d.meta.fbWidget;b={page:b.page,on:!!b.on};
