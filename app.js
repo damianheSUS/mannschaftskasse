@@ -232,7 +232,7 @@ async function startDemo(){
  try{
   const t0=Store.demoBegin(),M=(a,b)=>Store.mutate(a,b);let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280,pick=xs=>xs[Math.floor(rnd()*xs.length)];
   const now=new Date(),y=now.getMonth()+1>=7?now.getFullYear():now.getFullYear()-1,iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-  await M('setup',{team:'FC Beispielstadt',season:y+'-07',starter:true});
+  await M('setup',{team:'teamtaler united',season:y+'-07',starter:true});
   for(const n of ['Jonas Becker','Lukas Wagner','Tim Hoffmann','Niklas Schulz','Felix Koch','Leon Richter','Paul Klein','Ben Wolf','Elias Neumann','Moritz Schwarz','Jan Zimmermann','David Krüger'])await M('player',{name:n});
   let v=await Store.load();const ids=v.players.map(p=>p.id),cats=v.catalog;
   const start=new Date(now.getFullYear(),now.getMonth()-2,1);

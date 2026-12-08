@@ -20,13 +20,20 @@ const Theme=(()=>{
   function hex(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
   function tokens(p,dark){
     const {h,h2,s,l}=p;
+    const acc=p.acc?(dark?{'--acc':hsl(p.acc.h,Math.min(80,p.acc.s+5),Math.max(58,p.acc.l+12)),'--acc-ink':hsl(p.acc.h,40,12)}:{'--acc':hsl(p.acc.h,p.acc.s,p.acc.l),'--acc-ink':accInk(p.acc)}):{'--acc':'','--acc-ink':''};
+    return {...tokens0(p,dark),...acc};
+  }
+  // Helle Akzente (Gelb, Hellgrün) bekommen dunkle Schrift, alle anderen weiße
+  const accInk=a=>(a.l>=55||(a.h>=40&&a.h<=170&&a.l>=45))?'#1a2433':'#ffffff';
+  function tokens0(p,dark){
+    const {h,h2,s,l}=p;
     if(dark)return {'--warn':'#f0a548','--warn-soft':'#2c2214','--ok':'#5fd39b','--danger':'#f07b6d','--danger-soft':'#2e1a18','--fine':'#2d2117','--fine-ink':'#f3a46b','--drink':'#17233a','--drink-ink':'#8db4f5','--in':'#16291f','--in-ink':'#6fdba5','--out':'#2e1a18','--out-ink':'#f07b6d','--shadow':'0 1px 2px rgba(0,0,0,.3)','--bg':hsl(h,18,7),'--surface':hsl(h,16,11),'--surface-2':hsl(h,15,14),'--ink':hsl(h,25,94),'--muted':hsl(h,10,66),'--line':hsl(h,14,20),
       '--brand':hsl(h,p.bold?70:72,p.bold?78:76),'--brand-ink':hsl(h,40,12),'--brand-soft':hsl(h,28,20),'--accent':hsl(h,72,80),'--accent-ink':hsl(h,40,12),
       '--hero-a':hsl(h,34,17),'--hero-b':hsl(h2,36,26),'--hero-ink':'#ffffff','--hero-glow':`hsla(${h2},80%,75%,.28)`,'--savebar':hsl(h,30,22),'--savebar-ink':'#ffffff'};
-    if(p.bold)return {'--warn':'#b45309','--warn-soft':'#fdf3e2','--ok':'#1f7a4d','--danger':'#c0392b','--danger-soft':'#fbeceb','--fine':'#fff1e6','--fine-ink':'#c2560c','--drink':'#e8f1ff','--drink-ink':'#2b62c4','--in':'#e5f5ec','--in-ink':'#1f7a4d','--out':'#fdecea','--out-ink':'#c0392b','--shadow':'0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06)','--bg':hsl(h,30,97),'--surface':'#ffffff','--surface-2':hsl(h,30,98),'--ink':hsl(h,40,12),'--muted':hsl(h,10,46),'--line':hsl(h,25,91),
+    if(p.bold)return {'--warn':'#b45309','--warn-soft':'#fdf3e2','--ok':'#1f7a4d','--danger':'#c0392b','--danger-soft':'#fbeceb','--fine':'#fff1e6','--fine-ink':'#c2560c','--drink':'#e8f1ff','--drink-ink':'#2b62c4','--in':'#e5f5ec','--in-ink':'#1f7a4d','--out':'#fdecea','--out-ink':'#c0392b','--shadow':'0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06)','--bg':hsl(h,34,94),'--surface':'#ffffff','--surface-2':hsl(h,34,96.5),'--ink':hsl(h,40,12),'--muted':hsl(h,10,46),'--line':hsl(h,26,89),
       '--brand':hsl(h,s,l),'--brand-ink':'#ffffff','--brand-soft':hsl(h,55,94),'--accent':'#ffffff','--accent-ink':hsl(h,s,l),
       '--hero-a':hsl(h,70,20),'--hero-b':hsl(h2,60,41),'--hero-ink':'#ffffff','--hero-glow':'rgba(140,170,255,.4)','--savebar':hsl(h,40,12),'--savebar-ink':'#ffffff'};
-    return {'--warn':'#b45309','--warn-soft':'#fdf3e2','--ok':'#1f7a4d','--danger':'#c0392b','--danger-soft':'#fbeceb','--fine':'#fff1e6','--fine-ink':'#c2560c','--drink':'#e8f1ff','--drink-ink':'#2b62c4','--in':'#e5f5ec','--in-ink':'#1f7a4d','--out':'#fdecea','--out-ink':'#c0392b','--shadow':'0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06)','--bg':hsl(h,40,97),'--surface':'#ffffff','--surface-2':hsl(h,40,98),'--ink':hsl(h,35,13),'--muted':hsl(h,10,45),'--line':hsl(h,28,91),
+    return {'--warn':'#b45309','--warn-soft':'#fdf3e2','--ok':'#1f7a4d','--danger':'#c0392b','--danger-soft':'#fbeceb','--fine':'#fff1e6','--fine-ink':'#c2560c','--drink':'#e8f1ff','--drink-ink':'#2b62c4','--in':'#e5f5ec','--in-ink':'#1f7a4d','--out':'#fdecea','--out-ink':'#c0392b','--shadow':'0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06)','--bg':hsl(h,42,94),'--surface':'#ffffff','--surface-2':hsl(h,40,96.5),'--ink':hsl(h,35,13),'--muted':hsl(h,10,45),'--line':hsl(h,30,89),
       '--brand':hsl(h,s,l),'--brand-ink':'#ffffff','--brand-soft':hsl(h,62,94),'--accent':'#ffffff','--accent-ink':hsl(h,s,l-6),
       '--hero-a':hsl(h,78,88),'--hero-b':hsl(h2,74,90),'--hero-ink':hsl(h,45,16),'--hero-glow':'rgba(255,255,255,.7)','--savebar':hsl(h,35,14),'--savebar-ink':'#ffffff'};
   }
@@ -95,7 +102,7 @@ const Theme=(()=>{
     return c.toDataURL('image/png');
   }
   // Vereinsfarbe = Hauptfarbe des Logos
-  function setClubColor(c){const v=PALETTES.find(p=>p.key==='verein');if(!c)return;v.h=c.h;v.h2=(c.h+348)%360;v.s=c.s;v.l=c.l}
+  function setClubColor(c){const v=PALETTES.find(p=>p.key==='verein');if(!c)return;v.h=c.h;v.h2=(c.h+348)%360;v.s=c.s;v.l=c.l;v.acc=c.acc||null}
   async function logoColor(src){
     const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
     const N=64,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');x.drawImage(img,0,0,N,N);
@@ -106,7 +113,13 @@ const Theme=(()=>{
       bin.w+=w;bin.h+=h*w;bin.s+=sat*w;bin.l+=l*w}
     let best=null;for(let i=0;i<36;i++){const w=bins[i].w+bins[(i+1)%36].w*0.5+bins[(i+35)%36].w*0.5;if(!best||w>best.w)best={w,i}}
     const b=bins[best.i];if(!b.w)return {h:220,s:18,l:26};
-    return {h:Math.round(b.h/b.w),s:Math.round(Math.min(78,Math.max(40,b.s/b.w*100))),l:Math.round(Math.min(42,Math.max(22,b.l/b.w*100)))};
+    const main={h:Math.round(b.h/b.w),s:Math.round(Math.min(78,Math.max(40,b.s/b.w*100))),l:Math.round(Math.min(42,Math.max(22,b.l/b.w*100)))};
+    // Zweite Farbe nur, wenn sie deutlich vorkommt und sich klar vom Hauptton unterscheidet (Weiß, Schwarz, Grau zählen nicht)
+    const dist=(a,c)=>{const x=Math.abs(a-c)%360;return Math.min(x,360-x)};let sec=null;
+    for(let i=0;i<36;i++){const w=bins[i].w+bins[(i+1)%36].w*0.5+bins[(i+35)%36].w*0.5;if(!bins[i].w)continue;const hh=bins[i].h/bins[i].w;
+      if(dist(hh,main.h)<50||w<best.w*0.22)continue;if(!sec||w>sec.w)sec={w,i}}
+    if(sec){const c=bins[sec.i];main.acc={h:Math.round(c.h/c.w),s:Math.round(Math.min(90,Math.max(55,c.s/c.w*100))),l:Math.round(Math.min(58,Math.max(40,c.l/c.w*100)))}}
+    return main;
   }
   async function refreshClubColor(){try{const c=await logoColor(baseLogo());setClubColor(c);try{localStorage.setItem('mk-club',JSON.stringify(c))}catch{}apply()}catch{}}
   try{setClubColor(JSON.parse(localStorage.getItem('mk-club')||'null'))}catch{}
