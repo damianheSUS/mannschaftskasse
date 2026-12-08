@@ -117,7 +117,7 @@ function render(){sideToggle();
  $$('.sidenav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  $$('#tabbar [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===parentOf(view)));
  document.body.dataset.view=view;
- document.body.classList.toggle('demo',!!state.meta.demo);
+ document.body.classList.toggle('demo',!!state.meta.demo);document.body.classList.toggle('landing',!!state.empty&&view==='overview');
  if(state.empty&&view==='overview')return welcomeView();
  if(state.empty&&!['more','settings','help'].includes(view))return setupFirstView();
  ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,tally:tallyView,kit:kitView,settings:settingsView,more:moreView,help:helpView}[view])();
@@ -204,8 +204,9 @@ function welcomeView(){
  const shot=(n,t)=>`<figure><img src="icons/welcome-${n}.webp" alt="${t}" loading="lazy" width="540" height="1080"><figcaption>${t}</figcaption></figure>`;
  $('#content').innerHTML=`<div class="welcome landing"><img class="clublogo big" src="${logoSrc()}" alt="teamtaler"><p class="brandword">teamtaler</p><h1>Die Mannschaftskasse, die einfach funktioniert.</h1>
  <p class="welcome-lead">Strafen, Getränke und Beiträge in Sekunden erfassen. Sehen, wer noch zahlen muss, und direkt per WhatsApp erinnern.</p>
- <div class="trust"><span>${icon('check')}Kostenlos</span><span>${icon('check')}Ohne Anmeldung</span><span>${icon('check')}Daten auf deinem Gerät</span></div>
+ <div class="trust"><span>${icon('check')}Kostenlos</span><span>${icon('check')}Ohne Anmeldung</span><span>${icon('check')}Daten auf deinem Gerät</span><span>${icon('check')}Handy, Tablet und PC</span></div>
  <div class="shots">${shot(1,'Alles auf einen Blick')}${shot(2,'In Sekunden gebucht')}${shot(3,'Jedes Spielerkonto')}</div>
+ <figure class="pcshot"><div class="pcframe"><img src="icons/welcome-pc.webp" alt="teamtaler am PC" loading="lazy" width="1100" height="687"></div><figcaption>Genauso am PC und Tablet, einfach im Browser</figcaption></figure>
  <div class="landing-cta"><button class="btn primary big" id="welcomeNew">${icon('plus')}Jetzt starten</button>
  <label class="btn big" for="welcomeFile">${icon('upload')}Bestehende Daten übernehmen<input type="file" id="welcomeFile" accept=".xlsx,.csv,.json,.sqlite,application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
  <p class="small muted">Excel- oder CSV-Tabelle, oder eine teamtaler-Sicherung.</p>${typeof Sync!=='undefined'?`<button class="btn big" id="welcomeSync">${icon('lock')}Ich habe einen Sync-Code</button><p class="small muted">Für den zweiten Kassenwart: Code oder Einladung vom anderen Handy, dann ist alles da. ${soGehts('sync')}</p>`:''}</div>
