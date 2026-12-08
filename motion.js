@@ -4,7 +4,7 @@ const Motion=(()=>{
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const calm=()=>reduce.matches;
   let running=null;
-  document.documentElement.classList.add('boot');setTimeout(()=>document.documentElement.classList.remove('boot'),1400);
+  document.documentElement.classList.add('boot');setTimeout(()=>document.documentElement.classList.remove('boot'),900);
 
   // Seitenwechsel: dir = forward (tiefer), back (zurück) oder fade (Tab-Wechsel)
   function go(fn,dir='fade'){
@@ -25,7 +25,7 @@ const Motion=(()=>{
       const k=key+':'+i,to=parse(el.textContent);if(to==null)return;
       const from=last.has(k)?last.get(k):(calm()?to:Math.round(to*.6));last.set(k,to);
       if(from===to||calm())return;
-      const t0=performance.now(),dur=650,fmt=c=>typeof eur==='function'?eur(c):(c/100).toFixed(2);
+      const t0=performance.now(),dur=420,fmt=c=>typeof eur==='function'?eur(c):(c/100).toFixed(2);
       const step=now=>{if(!el.isConnected)return;const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3);el.textContent=fmt(Math.round(from+(to-from)*e));if(p<1)requestAnimationFrame(step)};
       el.textContent=fmt(from);requestAnimationFrame(step);
     });
