@@ -572,14 +572,16 @@ function cashView(){
  $('#content').innerHTML=head('Kasse','Echte Geldbewegungen, getrennt von offenen Beträgen.',`<button class="iconbtn" id="csvCash" aria-label="CSV exportieren" title="CSV exportieren">${icon('download')}</button>`)+
  `<section class="hero"><div class="hero-label">${opening?'Kassenbestand':'Erfasste Geldbewegungen'}</div><div class="hero-value">${eur(balance)}</div><div class="hero-sub">Über alle Saisons</div><div class="hero-stats"><div><span>Einnahmen Saison</span><b>${eur(sum(es.filter(e=>!e.cancelled&&['income','payment'].includes(e.kind))))}</b></div><div><span>Ausgaben Saison</span><b>${eur(sum(es.filter(e=>!e.cancelled&&e.kind==='expense')))}</b></div></div></section>
  <div class="duo"><button class="btn tile" id="income">${icon('arrowDown')}Einnahme</button><button class="btn tile" id="expense">${icon('arrowUp')}Ausgabe</button></div>
- <div class="btnrow"><label class="btn">${icon('upload')}PayPal-Abgleich (CSV)<input type="file" id="ppFile" accept=".csv,text/csv,text/plain" hidden></label><button class="btn" id="cashbook">${icon('book')}Kassenbuch PDF</button></div>
+ <div class="btnrow"><label class="btn">${icon('upload')}PayPal-Abgleich (CSV)<input type="file" id="ppFile" accept=".csv,text/csv,text/plain" hidden></label><button type="button" class="textbtn" id="ppHelp">Wie geht das?</button><button class="btn" id="cashbook">${icon('book')}Kassenbuch PDF</button></div>
  ${!opening?notice('Der Anfangsbestand fehlt. Trage den Bestand vor den hier erfassten Geldbewegungen ein. <button class="textbtn" id="opening">Anfangsbestand erfassen</button>'):''}
  <section class="panel"><div class="panel-head"><h2>Geldbewegungen der Saison</h2></div>${monthGroups(es,cashSum)||empty('Noch keine Geldbewegungen in dieser Saison.')}</section>`;
+ $('#ppHelp').onclick=ppHelp;
  $('#ppFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)paypalImport(f)};
  $('#cashbook').onclick=async()=>{try{Store.cashbookPdf(season,'download',{...Theme.pdfColors(),logo:await Theme.pdfLogo()})}catch(err){toast(err.message,true)}};
  $('#csvCash').onclick=()=>Store.csv();$('#income').onclick=()=>cashDialog('income');$('#expense').onclick=()=>cashDialog('expense');if($('#opening'))$('#opening').onclick=()=>cashDialog('opening');bindEntries();
 }
 // ---------- PayPal-Abgleich ----------
+function ppHelp(){dialog(`<h2>PayPal-Abgleich</h2><p class="muted">Zahlungen, die per PayPal eingegangen sind, verbucht teamtaler aus einer Umsatzliste von PayPal. Die PayPal-App kann diese Liste nicht exportieren, daher im Browser:</p><ol class="steps"><li>paypal.com öffnen und anmelden</li><li><b>Aktivitäten</b> › <b>Kontoauszüge</b> bzw. <b>Aktivitäten herunterladen</b></li><li>Format <b>CSV</b> und den Zeitraum wählen, z. B. letzter Monat</li><li>Hier „PayPal-Abgleich (CSV)“ tippen und die Datei auswählen</li></ol><p class="muted small">teamtaler ordnet die Zahlungen den Spielern zu und merkt sich jede Zuordnung. Schon gebuchte Zahlungen werden übersprungen. Die Datei bleibt auf deinem Gerät.</p>`,'Datei auswählen',()=>{closeSheet();$('#ppFile').click();return null})}
 function parseCsv(text){
  text=text.replace(/^\uFEFF/,'');const first=text.split(/\r?\n/)[0]||'',sep=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':(first.match(/\t/g)||[]).length>(first.match(/,/g)||[]).length?'\t':',';
  const rows=[];let row=[],cell='',q=false;
@@ -610,7 +612,7 @@ async function paypalImport(file){
  const h=rows[0].map(x=>x.trim().toLowerCase()),col=(...ns)=>{for(const n of ns){const i=h.findIndex(x=>x===n);if(i>=0)return i}for(const n of ns){const i=h.findIndex(x=>x.includes(n));if(i>=0)return i}return -1};
  const C={date:col('datum','date'),name:col('name'),gross:col('brutto','gross','betrag','amount'),status:col('status'),type:col('typ','type','beschreibung','description'),tx:col('transaktionscode','transaction id','transaktions-id','transaktion'),note:col('hinweis','note','betreff','subject','nachricht','message'),cur:col('währung','currency')};
  if(C.gross<0||C.name<0||C.date<0)return toast('Das sieht nicht nach einem PayPal-Export aus. Es fehlen die Spalten Datum, Name oder Brutto.',true);
- const booked=new Set(state.meta.paypalTx||[]),players=state.players,map=(()=>{try{return JSON.parse(localStorage.getItem('mk-pp-map')||'{}')}catch{return {}}})();
+ const booked=new Set(state.meta.paypalTx||[]),players=state.players,map={...(()=>{try{return JSON.parse(localStorage.getItem('mk-pp-map')||'{}')}catch{return {}}})(),...(state.meta.ppMap||{})};
  let skipped=0,known=0;const items=[];
  for(const r of rows.slice(1)){const g=ppMoney(r[C.gross]),st=C.status>=0?String(r[C.status]||''):'',ty=C.type>=0?String(r[C.type]||''):'',cur=C.cur>=0?String(r[C.cur]||'EUR').trim():'EUR';
   if(!(g>0)||(st&&!/abgeschlossen|completed|erfolgreich|gutgeschrieben/i.test(st))||/bank|umrechnung|conversion|einbehalt|hold|rückbuchung|reversal|erstattung|refund/i.test(ty)||(cur&&cur!=='EUR')){skipped++;continue}
@@ -618,9 +620,10 @@ async function paypalImport(file){
   if(tx&&booked.has(tx)){known++;continue}
   const nm=String(r[C.name]||'').trim(),note=C.note>=0?String(r[C.note]||''):'',mapped=players.find(p=>p.id===map[nm.toLowerCase()]);
   const p=mapped||ppMatch(nm,note,players);items.push({date,name:nm,note,cents:g,tx,player:p?.id||''})}
+ items.sort((a,b)=>(a.player?1:0)-(b.player?1:0));const unclear=items.filter(x=>!x.player).length;
  if(!items.length)return toast(known?`Alle ${known} Zahlungen aus der Datei sind schon gebucht.`:'Keine passenden PayPal-Eingänge in der Datei gefunden.',known?false:true);
  const opts=sel=>`<option value="">Nicht zuordnen</option>`+players.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)}${p.active?'':' (inaktiv)'}</option>`).join('');
- dialog(`<h2>PayPal-Abgleich</h2><p class="muted small">${items.length} Eingänge gefunden${known?`, ${known} schon gebucht`:''}${skipped?`, ${skipped} andere Buchungen ignoriert`:''}. Prüfe die Zuordnung. Gebucht wird höchstens der offene Betrag, älteste Monate zuerst.</p>
+ dialog(`<h2>PayPal-Abgleich</h2><p class="muted small">${items.length} Eingänge gefunden${unclear?` (<b>${unclear} unklar</b>, oben)`:', alle erkannt'}${known?`, ${known} schon gebucht`:''}${skipped?`, ${skipped} andere Buchungen ignoriert`:''}. Prüfe die Zuordnung. Gebucht wird höchstens der offene Betrag, älteste Monate zuerst.</p>
   <div class="pplist">${items.map((it,i)=>`<div class="pprow"><label class="checkline"><input type="checkbox" name="use${i}" ${it.player?'checked':''}><span><b>${esc(it.name||'Unbekannt')}</b> · ${eur(it.cents)} · ${it.date.split('-').reverse().join('.')}${it.note?`<br><small class="muted">${esc(it.note.slice(0,80))}</small>`:''}</span></label><select name="p${i}" aria-label="Spieler für ${esc(it.name)}">${opts(it.player)}</select><small class="ppinfo muted" id="ppi${i}"></small></div>`).join('')}</div>`,'Zahlungen buchen',f=>{(async()=>{
    const btn=$('#modalSubmit');btn.disabled=true;let n=0,sum=0,rest=0;const errs=[];const mp={...map};
    for(const [i,it] of items.entries()){const pid=+f.get('p'+i);if(!f.get('use'+i)||!pid)continue;const o=playerOpen(pid);
@@ -628,7 +631,7 @@ async function paypalImport(file){
     if(o.open<=0){errs.push(`${name(pid)}: nichts offen`);continue}
     const amt=Math.min(it.cents,o.open);
     try{await post('pay_open',{player:pid,months:o.months,date:it.date,amount:(amt/100).toFixed(2),tx:it.tx,method:payMethods().includes('paypal')?'paypal':'',note:'PayPal'+(it.note?' · '+it.note.slice(0,80):'')});await load();n++;sum+=amt;rest+=it.cents-amt}catch(e){errs.push(`${name(pid)}: ${e.message}`)}}
-   try{localStorage.setItem('mk-pp-map',JSON.stringify(mp))}catch{}
+   const nmap={};for(const [k,v] of Object.entries(mp))if((state.meta.ppMap||{})[k]!==v)nmap[k]=v;if(Object.keys(nmap).length){try{await post('pp_map',{map:nmap});await load()}catch{}}try{localStorage.removeItem('mk-pp-map')}catch{}
    closeSheet();render();
    if(errs.length||rest)dialog(`<h2>${n} Zahlungen gebucht</h2><div class="summary-box"><b>${eur(sum)}</b><span>verbucht</span></div>${rest?`<p class="muted">${eur(rest)} lagen über dem offenen Betrag und wurden nicht verbucht (z. B. Guthaben oder Sonderkasse). Die kannst du bei Bedarf als Einnahme erfassen.</p>`:''}${errs.length?`<p class="muted">Nicht gebucht:</p><ul class="muted small">${errs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:''}`,'Fertig',()=>{closeSheet();return null});
    else done(`${n} PayPal-Zahlungen gebucht (${eur(sum)})`)})();return null});

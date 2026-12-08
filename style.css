@@ -352,3 +352,4 @@ i.pen,.sbar.pen i{background:var(--pen)}i.drk{background:var(--drk)}
 .welcome-demo{text-align:center;margin:18px 0 0}
 .demobar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--warn-soft);border-radius:var(--radius-sm);padding:10px 14px;margin:6px 0 4px;font-size:14px}.demobar .textbtn{white-space:nowrap}
 .panel-head .textbtn{white-space:nowrap}
+.steps{margin:0 0 12px;padding-left:22px;line-height:1.6}

@@ -273,6 +273,12 @@ const Store=(()=>{
       if(b.remove){f.expenses=f.expenses.filter(x=>x.id!==+b.remove);b={fund:f.id,removed:+b.remove}}
       else{const label=clean(b.label),amount=money(b.amount),dt=validDate(b.date);if(!label||amount<=0)throw Error('Bitte Text und einen positiven Betrag eingeben.');
         f.expenses.push({id:nextId(d,'fundExpenses'),date:dt,label,cents:amount});b={fund:f.id,label,cents:amount,date:dt}}
+    }else if(action==='pp_map'){
+      // Gemerkte Zuordnung PayPal-Name → Spieler, damit sie per Sync auf allen Geräten gilt
+      const m=d.meta.ppMap&&typeof d.meta.ppMap==='object'?d.meta.ppMap:(d.meta.ppMap={});
+      for(const [k,v] of Object.entries(b.map||{})){const key=clean(k,100).toLowerCase(),pid=+v;if(key&&d.players.some(p=>p.id===pid))m[key]=pid}
+      const ks=Object.keys(m);if(ks.length>500)for(const k of ks.slice(0,ks.length-500))delete m[k];
+      b={count:Object.keys(b.map||{}).length};
     }else if(action==='mark'){
       // Kleine Merker (erinnert, übersprungen, Monatsabschluss), damit sie über den Sync auf allen Geräten gleich sind
       const key=String(b.key||'');if(!/^(sent|skip|paid)-\d{4}-\d{2}$|^close-\d{4}-\d{2}$|^fsent-\d+$|^start$/.test(key))throw Error('Ungültiger Merker.');
