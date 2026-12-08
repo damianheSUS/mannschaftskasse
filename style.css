@@ -362,3 +362,8 @@ i.pen,.sbar.pen i{background:var(--pen)}i.drk{background:var(--drk)}
 .quickcats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.quickcat{cursor:pointer;font:inherit;font-size:13px}.quickcat.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
 .moresettings>summary{padding:4px 2px;font-weight:600;cursor:pointer}.moresettings .list{margin-top:8px}
 .welcome h2,#lockscreen h2{justify-content:center;text-align:center}
+.receipt{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:14px;border:1px solid var(--line);margin:14px 0 6px;background:#fff}
+.receiptpick{display:block;margin-top:12px;cursor:pointer}.receiptpick.textbtn{display:inline-flex;align-items:center;gap:6px}
+.support p{margin:8px 0 14px;font-size:14px;line-height:1.5}.support .btn{display:inline-flex}
+#receiptPrev{max-height:160px;width:auto;max-width:100%}
+.support a.btn{color:var(--text,inherit);text-decoration:none}

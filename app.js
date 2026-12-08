@@ -37,7 +37,7 @@ const ICONS={
  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  book:'<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V4.5M8 7h8M8 11h6"/>',
  home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>',
- send:'<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4 18-7z"/>',
+ heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',send:'<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4 18-7z"/>',
  football:'<circle cx="12" cy="12" r="9"/><path d="m12 7.5 4 2.9-1.5 4.7h-5L8 10.4z"/><path d="M12 3v4.5M16 10.4l4.3-1.4M14.5 15.1l2.6 3.7M9.5 15.1l-2.6 3.7M8 10.4 3.7 9"/>',
  kit:'<path d="M8 3 3.5 5.5 2 10l3.2 1.3L6 10v11h12V10l.8 1.3L22 10l-1.5-4.5L16 3c-.6 1.5-2.1 2.5-4 2.5S8.6 4.5 8 3z"/>',
  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2"/>',
@@ -270,7 +270,8 @@ function entryRow(e,{account=false}={}){
 function bindEntries(){$$('[data-entry]').forEach(b=>b.onclick=()=>entrySheet(state.entries.find(e=>e.id===+b.dataset.entry)))}
 function entrySheet(e){
  const rows=[['Art',e.cancelled?'Storniert':kindLabel(e.kind)],['Datum',dateLabel(e.date)],e.player?['Spieler',name(e.player)]:null,['Buchung',labelOf(e)],e.kind==='charge'?['Anzahl',e.quantity]:null,['Betrag',eur(e.cents)],e.kind==='charge'&&!e.cancelled?['Davon bezahlt',eur(paid(e.id))]:null,e.method?['Bezahlt per',METHOD_LABELS[e.method]||e.method]:null,e.note?['Notiz',e.note]:null,['Nr.','#'+e.id+(e.source?' · aus Excel übernommen':'')]].filter(Boolean);
- $('#dialogContent').innerHTML=`<div class="sheet-grip" tabindex="-1" autofocus></div><h2>${esc(labelOf(e))}</h2><dl class="details">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="sheet-actions">${e.cancelled?'<button class="btn ghost" id="closeDialog">Schließen</button>':`<button class="btn ghost danger" id="sheetCancel">Stornieren</button><button class="btn primary" id="sheetEdit">${icon('edit')}Bearbeiten</button>`}</div><button class="textbtn danger-text" id="sheetDelete">Endgültig löschen</button>`;
+ $('#dialogContent').innerHTML=`<div class="sheet-grip" tabindex="-1" autofocus></div><h2>${esc(labelOf(e))}</h2><dl class="details">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${e.receipt?`<img class="receipt" src="${e.receipt}" alt="Beleg">`:''}${e.kind==='expense'&&!e.cancelled?`<label class="receiptpick textbtn"><input type="file" accept="image/*" id="sheetReceipt" hidden>${icon('upload')}${e.receipt?'Beleg ersetzen':'Beleg-Foto anhängen'}</label>`:''}<div class="sheet-actions">${e.cancelled?'<button class="btn ghost" id="closeDialog">Schließen</button>':`<button class="btn ghost danger" id="sheetCancel">Stornieren</button><button class="btn primary" id="sheetEdit">${icon('edit')}Bearbeiten</button>`}</div><button class="textbtn danger-text" id="sheetDelete">Endgültig löschen</button>`;
+ if($('#sheetReceipt'))$('#sheetReceipt').onchange=async ev=>{try{const r=await readReceipt(ev.target.files[0]);if(!r)return;await post('receipt',{id:e.id,receipt:r});await load();render();entrySheet(state.entries.find(x=>x.id===e.id));done('Beleg gespeichert')}catch(err){toast(err.message,true)}};
  if(e.cancelled)$('#closeDialog').onclick=closeSheet;else{$('#sheetEdit').onclick=()=>editDialog(e);$('#sheetCancel').onclick=()=>cancelDialog(e)}$('#sheetDelete').onclick=()=>deleteDialog(e);
  if(!$('#dialog').open)$('#dialog').showModal();
 }
@@ -614,6 +615,16 @@ const SIZES=['XS','S','M','L','XL','XXL','3XL','4XL'];
 const sizeSelect=(n,v)=>`<select name="${n}"><option value="">–</option>${options(SIZES,x=>x,x=>x,v)}${v&&!SIZES.includes(v)?`<option selected>${esc(v)}</option>`:''}</select>`;
 const age=b=>{if(!b)return null;const d=new Date(b+'T12:00:00'),n=new Date();let a=n.getFullYear()-d.getFullYear();if(n.getMonth()<d.getMonth()||(n.getMonth()===d.getMonth()&&n.getDate()<d.getDate()))a--;return a};
 const hasEntries=p=>state.entries.some(e=>e.player===p.id);
+// Beleg-Foto: lange Seite max. 1100 px, JPEG, damit Sicherung und Sync klein bleiben
+async function readReceipt(file){
+ if(!file)return '';if(!/^image\//.test(file.type))throw Error('Bitte ein Bild auswählen.');
+ const url=URL.createObjectURL(file);
+ try{const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>bad(Error('Das Bild konnte nicht gelesen werden.'));i.src=url});
+  let q=.7,max=1100,out='';for(let n=0;n<4;n++){const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);if(out.length<300000)break;q-=.15;max-=200}
+  if(out.length>=300000)throw Error('Das Foto ist zu groß.');return out}
+ finally{URL.revokeObjectURL(url)}
+}
 async function readPhoto(file){
  if(!file)return '';if(!/^image\//.test(file.type))throw Error('Bitte ein Bild auswählen.');
  const url=URL.createObjectURL(file);
@@ -713,7 +724,8 @@ async function paypalImport(file){
  const info=i=>{const pid=+$(`[name=p${i}]`).value,el=$('#ppi'+i);if(!pid){el.textContent='';return}const o=playerOpen(pid);el.textContent=o.open>0?`offen ${eur(o.open)}${items[i].cents>o.open?` · ${eur(items[i].cents-o.open)} zu viel`:''}`:'nichts offen'};
  items.forEach((_,i)=>{info(i);$(`[name=p${i}]`).onchange=()=>{info(i);$(`[name=use${i}]`).checked=!!$(`[name=p${i}]`).value}});
 }
-function cashDialog(kind){dialog(`<h2>${kindLabel(kind)}</h2>${kind==='opening'?'<p class="muted">Bestand vor den bereits erfassten Einnahmen und Ausgaben. Das ist kein neuer Zahlungseingang.</p>':''}<div class="formgrid">${field('Betrag in Euro','<input name="amount" required inputmode="decimal" placeholder="0,00">')}${field('Datum',`<input type="date" name="date" required value="${kind==='opening'?season+'-01':today()}">`)}</div>${field('Wofür?',`<input name="label" required maxlength="300" value="${kind==='opening'?'Anfangsbestand':''}" placeholder="z. B. Mannschaftsabend">`)}${field('Notiz (optional)','<input name="note" maxlength="300">')}`,'Speichern',f=>({action:'cash',data:{kind,date:f.get('date'),amount:f.get('amount'),label:f.get('label'),note:f.get('note')}}))}
+function cashDialog(kind){dialog(`<h2>${kindLabel(kind)}</h2>${kind==='opening'?'<p class="muted">Bestand vor den bereits erfassten Einnahmen und Ausgaben. Das ist kein neuer Zahlungseingang.</p>':''}<div class="formgrid">${field('Betrag in Euro','<input name="amount" required inputmode="decimal" placeholder="0,00">')}${field('Datum',`<input type="date" name="date" required value="${kind==='opening'?season+'-01':today()}">`)}</div>${field('Wofür?',`<input name="label" required maxlength="300" value="${kind==='opening'?'Anfangsbestand':''}" placeholder="z. B. Mannschaftsabend">`)}${field('Notiz (optional)','<input name="note" maxlength="300">')}${kind==='expense'?`<label class="receiptpick"><input type="file" accept="image/*" id="receiptFile" hidden><span class="btn wide">${icon('upload')}<span id="receiptLbl">Beleg-Foto anhängen (optional)</span></span></label><img id="receiptPrev" class="receipt" alt="" hidden>`:''}`,'Speichern',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await post('cash',{kind,date:f.get('date'),amount:f.get('amount'),label:f.get('label'),note:f.get('note'),receipt:rc});await load();closeSheet();render();done(kindLabel(kind)+' gespeichert')}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
+ let rc='';const rf=$('#receiptFile');if(rf)rf.onchange=async()=>{try{rc=await readReceipt(rf.files[0]);$('#receiptPrev').src=rc;$('#receiptPrev').hidden=!rc;$('#receiptLbl').textContent=rc?'Anderes Foto wählen':'Beleg-Foto anhängen (optional)'}catch(e){toast(e.message,true)}}}
 
 // ---------- Saison-Statistik ----------
 function statsView(){
@@ -868,6 +880,8 @@ function kitView(){
 }
 
 // ---------- Verwaltung ----------
+// Freiwillige Unterstützung (alles bleibt kostenlos). Leer = Knopf ausgeblendet.
+const SUPPORT_URL='https://www.paypal.me/HeineDamian';
 const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal-Link, Saisonabschluss',['Mannschaft & Saison','Saisonabschluss','Weitere Mannschaften']],
  ['catalog','whistle','Strafen & Getränke','Katalog, Preise, Symbole und Farben',['Strafen & Getränke','Übernahme aus Excel']],
  ['look','settings','Darstellung','Farben, hell oder dunkel, Logo',['Darstellung']],
@@ -885,7 +899,7 @@ function settingsSections(){
  $$('#content .cols section.panel').forEach(el=>{const t=(el.querySelector('h2,summary')?.textContent||'').trim();const g=SETTINGS_SECS.find(x=>x[4].some(h=>t.startsWith(h)));el.hidden=!sec||!g||g!==sec});
  const cr=$('#content .credits');if(cr)cr.hidden=!sec||sec[0]!=='catalog';
  if(!sec){const due=backupDue(),row=([k,i,t,sub])=>`<button class="row nav-row" data-sec="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${sub}</small></span>${k==='backup'&&due?'<span class="pill warn">Sicherung fällig</span>':''}${icon('chevron','chev')}</button>`;
-  cols.insertAdjacentHTML('beforebegin',`<section class="panel"><div class="list">${SETTINGS_SECS.filter(x=>!x[5]).map(row).join('')}</div></section><section class="panel"><details class="moresettings"${SETTINGS_SECS.some(x=>x[5]&&x[0]===lastSec)?' open':''}><summary>Weitere Einstellungen</summary><div class="list">${SETTINGS_SECS.filter(x=>x[5]).map(row).join('')}</div></details></section>`);
+  cols.insertAdjacentHTML('beforebegin',`<section class="panel"><div class="list">${SETTINGS_SECS.filter(x=>!x[5]).map(row).join('')}</div></section><section class="panel"><details class="moresettings"${SETTINGS_SECS.some(x=>x[5]&&x[0]===lastSec)?' open':''}><summary>Weitere Einstellungen</summary><div class="list">${SETTINGS_SECS.filter(x=>x[5]).map(row).join('')}</div></details></section><section class="panel support"><h2>teamtaler unterstützen</h2><p class="muted">teamtaler ist und bleibt kostenlos, ohne Werbung und ohne eingeschränkte Funktionen. Ich entwickle die App in meiner Freizeit, weil es mir Spaß macht und ich sie gerne zur Verfügung stelle. Wenn sie eurer Mannschaft hilft, freue ich mich über eine kleine Unterstützung.</p>${SUPPORT_URL?`<a class="btn" href="${SUPPORT_URL}" target="_blank" rel="noopener">${icon('heart')}Unterstützen</a>`:''}</section>`);
   $$('[data-sec]').forEach(b=>b.onclick=()=>{settingsSec=lastSec=b.dataset.sec;settingsView();window.scrollTo(0,0)});cols.hidden=true}
  else{cols.classList.toggle('single',true);$('#backBtn').onclick=()=>{settingsSec=null;settingsView();window.scrollTo(0,0)}}
 }
