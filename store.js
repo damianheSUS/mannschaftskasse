@@ -531,6 +531,10 @@ const Store=(()=>{
   }
 
   // Getränke-Strichliste zum Ausdrucken (A4, mit Logo)
+  // jsPDF erst laden, wenn ein PDF gebraucht wird (spart beim Start ~400 KB)
+  let pdfP=null;
+  const addScript=src=>new Promise((ok,bad)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>bad(Error('Die PDF-Funktion konnte nicht geladen werden. Bist du offline und die App wurde noch nie online geöffnet?'));document.head.append(s)});
+  function pdfLib(){if(window.jspdf&&window.jspdf.jsPDF&&window.jspdf.jsPDF.API.autoTable)return Promise.resolve();return pdfP||(pdfP=addScript('vendor/jspdf.umd.min.js').then(()=>addScript('vendor/jspdf.plugin.autotable.min.js')).catch(e=>{pdfP=null;throw e}))}
   function tallyPdf(mode='download',opt={}){
     const brand=opt.brand||'#12304A',zebra=opt.zebra||'#f4f5fa',logo=opt.logo||null,drinks=(opt.drinks||[]).slice(0,3);
     const players=data.players.filter(p=>p.active).sort((a,b)=>a.name.localeCompare(b.name,'de'));
@@ -565,5 +569,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {tallyPdf,teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {pdfLib,tallyPdf,teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();
