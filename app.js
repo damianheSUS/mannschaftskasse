@@ -304,47 +304,12 @@ function usageSorted(cats){
 // Zuletzt benutztes Datum für einige Stunden merken (z. B. alles vom Spieltag nachtragen)
 const lastDate=()=>{try{const o=JSON.parse(localStorage.getItem('mk-last-date')||'null');if(o&&Date.now()-o.t<6*36e5&&/^\d{4}-\d{2}-\d{2}$/.test(o.d))return o.d}catch{}return today()};
 const rememberDate=d=>{try{localStorage.setItem('mk-last-date',JSON.stringify({d,t:Date.now()}))}catch{}};
-// ---------- Spielplan (aus Kalenderdatei von fussball.de oder als kurze Liste) ----------
-const normTeam=t=>String(t).toLowerCase().replace(/[^a-z0-9äöüß]+/g,'');
-function seasonYear(m){const sy=+state.meta.season.slice(0,4),sm=+state.meta.season.slice(5,7);return m>=sm?sy:sy+1}
-function parseFixtures(text){
- const out=[];text=String(text||'');
- if(/BEGIN:VEVENT/i.test(text)){
-  const lines=text.replace(/\r\n[ \t]/g,'').replace(/\n[ \t]/g,'').split(/\r?\n/);let ev=null;const evs=[];
-  for(const l of lines){if(/^BEGIN:VEVENT/i.test(l))ev={};else if(/^END:VEVENT/i.test(l)){if(ev)evs.push(ev);ev=null}else if(ev){const m=l.match(/^(DTSTART|SUMMARY)[^:]*:(.*)$/i);if(m)ev[m[1].toUpperCase()]=m[2]}}
-  const pairs=evs.map(e=>{const d=(e.DTSTART||'').match(/(\d{4})(\d{2})(\d{2})/);let sum=(e.SUMMARY||'').replace(/\\([,;\\])/g,'$1').replace(/\\n/gi,' ').trim();
-   const parts=sum.split(/\s+[-–:]\s+|\s+vs\.?\s+/i).map(x=>x.replace(/^.*?:\s*/,'').trim()).filter(Boolean);return d&&parts.length>=2?{date:`${d[1]}-${d[2]}-${d[3]}`,a:parts[parts.length-2],b:parts[parts.length-1]}:null}).filter(Boolean);
-  const cnt=new Map();for(const p of pairs)for(const t of [p.a,p.b])cnt.set(normTeam(t),(cnt.get(normTeam(t))||0)+1);
-  const mine=normTeam(state.meta.team),own=t=>{const n=normTeam(t);return pairs.length>1?cnt.get(n)===Math.max(...cnt.values()):n.includes(mine)||mine.includes(n)};
-  for(const p of pairs)out.push({date:p.date,opp:(own(p.a)?p.b:p.a).replace(/\s+/g,' ').replace(/\.$/,'')});
- }else for(const raw of text.split(/\r?\n/)){
-  const m=raw.match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})?\s*(.*)$/);if(!m)continue;
-  const mo=+m[2],y=m[3]?(m[3].length===2?2000+ +m[3]:+m[3]):seasonYear(mo),opp=m[4].replace(/\d{1,2}:\d{2}(\s*Uhr)?/gi,'').replace(/^[\s\-–:,]+|[\s\-–:,.]+$/g,'').trim();
-  if(opp&&mo>=1&&mo<=12&&+m[1]>=1&&+m[1]<=31)out.push({date:`${y}-${String(mo).padStart(2,'0')}-${String(+m[1]).padStart(2,'0')}`,opp});
- }
- return out;
-}
-const fixtureOn=d=>(state.meta.fixtures||[]).find(f=>f.date===d);
-function fixturesPanel(){
- const fx=state.meta.fixtures||[],next=fx.filter(f=>f.date>=today()).slice(0,3);
- return `<section class="panel" id="fixturePanel"><div class="panel-head"><h2>Spielplan</h2>${fx.length?`<button type="button" class="textbtn small" id="fixEdit">Bearbeiten</button>`:''}</div>
- <p class="muted small">An Spieltagen setzt Erfassen dann „Spiel“ und den Gegner als Notiz. Auf fussball.de beim Spielplan deiner Mannschaft auf das Kalender-Symbol tippen und die Datei hier laden.</p>
- ${next.length?`<div class="list">${next.map(f=>`<div class="row"><span class="row-main"><b>${esc(f.opp)}</b><small>${dateLabel(f.date)}</small></span></div>`).join('')}</div>`:fx.length?'<p class="muted small">Keine kommenden Spiele mehr eingetragen.</p>':''}
- <div class="duo"><button type="button" class="btn" id="fixFile">${icon('upload')}Kalenderdatei laden</button><button type="button" class="btn" id="fixList">${icon('edit')}Selbst eintragen</button></div></section>`;
-}
-function bindFixtures(){
- if(!$('#fixturePanel'))return;
- const save=async list=>{if(!list.length)return toast('In der Datei wurden keine Spiele gefunden.',true);try{await post('fixtures',{list});await load();settingsView();done(`${list.length} Spiele im Spielplan`)}catch(e){toast(e.message,true)}};
- $('#fixFile').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.ics,text/calendar';i.onchange=async()=>{const f=i.files[0];if(!f)return;if(f.size>500000)return toast('Die Datei ist zu groß.',true);save(parseFixtures(await f.text()))};i.click()};
- const edit=()=>dialog(`<h2>Spielplan</h2><p class="muted small">Ein Spiel pro Zeile: Datum und Gegner, z. B. „13.12. Heisinger SV II“. Leer lassen, um den Spielplan zu löschen.</p>${field('Spiele',`<textarea name="fx" rows="10" placeholder="13.12. Heisinger SV II\n28.02. ETB SW Essen II">${esc((state.meta.fixtures||[]).map(f=>`${f.date.slice(8)}.${f.date.slice(5,7)}.${f.date.slice(0,4)} ${f.opp}`).join('\n'))}</textarea>`)}`,'Speichern',f=>{const list=parseFixtures(f.get('fx'));(async()=>{try{await post('fixtures',{list});await load();closeSheet();settingsView();done(list.length?`${list.length} Spiele im Spielplan`:'Spielplan gelöscht')}catch(e){$('#formError').textContent=e.message}})();return null});
- $('#fixList').onclick=edit;if($('#fixEdit'))$('#fixEdit').onclick=edit;
-}
 // Letzte Buchung merken (nur bis zum Neuladen), damit Serien schnell gehen
 let lastCharge=null;
 const ctxFor=d=>{const w=new Date(d+'T12:00').getDay();return w===0||w===6?'Spiel':'Training'};
 function chargeView(){
  const cats=usageSorted(state.catalog.filter(c=>c.active)),players=state.players.filter(p=>p.active),qtys={};
- const keep=lastCharge&&cats.some(c=>c.id===+lastCharge.cat)?lastCharge:null,fx0=!keep&&fixtureOn(lastDate()),ctx0=keep?.ctx||(fx0?'Spiel':ctxFor(lastDate())),note0=keep?.note||fx0?.opp||'';
+ const keep=lastCharge&&cats.some(c=>c.id===+lastCharge.cat)?lastCharge:null,ctx0=keep?.ctx||ctxFor(lastDate());
  const quick=[];for(const e of [...state.entries].sort((a,b)=>b.id-a.id)){if(e.kind!=='charge'||e.cancelled||e.source)continue;const c=cats.find(c=>c.name===e.label);if(c&&!quick.includes(c))quick.push(c);if(quick.length>=3)break}
  $('#content').innerHTML=head('Erfassen','Strafe oder Getränk für einen oder mehrere Spieler buchen.')+
  `<form id="chargeForm" class="charge"><section class="panel"><div class="panel-head"><h2><span class="stepno">1</span>Spieler</h2><span class="pill" id="count">0 ausgewählt</span></div>
@@ -356,7 +321,7 @@ function chargeView(){
   <div class="formgrid">${field('Anzahl',stepper('quantity',1,'quantity'))}${field('Datum','<input type="date" name="date" id="chargeDate" value="'+lastDate()+'" required>')}</div>${lastDate()!==today()?'<p class="muted small" id="dateHint">Datum von deiner letzten Buchung übernommen.</p>':''}
   <div id="extras"></div><button type="button" class="textbtn" id="addExtra">${icon('plus')}Weitere Strafe oder Getränk</button>
   ${field('Kontext','<div class="segmented">'+['Training','Spiel','Sonstiges'].map(c=>`<label><input type="radio" name="context" value="${c}" ${c===ctx0?'checked':''}><span>${c}</span></label>`).join('')+'</div>')}
-  <button type="button" class="textbtn" id="addNote" ${note0?'hidden':''}>${icon('plus')}Notiz hinzufügen</button><div id="noteWrap" ${note0?'':'hidden'}>${field('Gegner oder Notiz (optional)',`<input name="note" id="chargeNote" maxlength="300" placeholder="z. B. Heisinger SV" value="${esc(note0)}">`)}${(()=>{const n=recentNotes();return n.length?`<div class="notesugs">${n.map(x=>`<button type="button" class="pchip notesug">${esc(x)}</button>`).join('')}</div>`:''})()}</div>
+  <button type="button" class="textbtn" id="addNote" ${keep?.note?'hidden':''}>${icon('plus')}Notiz hinzufügen</button><div id="noteWrap" ${keep?.note?'':'hidden'}>${field('Gegner oder Notiz (optional)',`<input name="note" id="chargeNote" maxlength="300" placeholder="z. B. Heisinger SV" value="${esc(keep?.note||'')}">`)}${(()=>{const n=recentNotes();return n.length?`<div class="notesugs">${n.map(x=>`<button type="button" class="pchip notesug">${esc(x)}</button>`).join('')}</div>`:''})()}</div>
   <div id="chargeError" class="error-text" role="alert"></div></section>
  <div class="savebar"><div><small id="selectionInfo">0 Spieler</small><b id="total">0,00 €</b></div><button class="btn primary" id="submitCharge">${icon('check')}Buchen</button></div></form>`;
  $('#toCatalog')&&($('#toCatalog').onclick=()=>{show('settings');settingsSec='catalog';settingsView()});$('#toPlayers')&&($('#toPlayers').onclick=()=>{playerId=null;show('players')});
@@ -364,10 +329,7 @@ function chargeView(){
  if(keep)$('#catalog').value=keep.cat;
  $('#addNote').onclick=()=>{$('#addNote').hidden=true;$('#noteWrap').hidden=false;$('#chargeNote').focus()};
  let ctxTouched=!!keep;$$('input[name=context]').forEach(i=>i.addEventListener('change',()=>ctxTouched=true));
- let autoNote=fx0?fx0.opp:'';
- $('#chargeDate').addEventListener('change',e=>{const d=e.target.value;if(!d)return;const fx=fixtureOn(d),n=$('#chargeNote');
-  if(!ctxTouched){const c=fx?'Spiel':ctxFor(d);$$('input[name=context]').forEach(i=>i.checked=i.value===c)}
-  if(!n.value||n.value===autoNote){n.value=fx?fx.opp:'';autoNote=n.value;if(fx){$('#addNote').hidden=true;$('#noteWrap').hidden=false}}});
+ $('#chargeDate').addEventListener('change',e=>{if(ctxTouched||!e.target.value)return;const c=ctxFor(e.target.value);$$('input[name=context]').forEach(i=>i.checked=i.value===c)});
  $$('.notesug').forEach(b=>b.onclick=()=>{$('#chargeNote').value=b.textContent;$$('.notesug').forEach(x=>x.classList.toggle('on',x===b))});
  const selected=()=>$$('input[name="players"]:checked').map(i=>+i.value);
  const extras=()=>$$('.extrarow').map(r=>({catalog:r.querySelector('select').value,quantity:r.querySelector('input').value})).filter(x=>x.catalog);
@@ -906,7 +868,7 @@ function kitView(){
 }
 
 // ---------- Verwaltung ----------
-const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal-Link, Spielplan, Saisonabschluss',['Mannschaft & Saison','Spielplan','Saisonabschluss','Weitere Mannschaften']],
+const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal-Link, Saisonabschluss',['Mannschaft & Saison','Saisonabschluss','Weitere Mannschaften']],
  ['catalog','whistle','Strafen & Getränke','Katalog, Preise, Symbole und Farben',['Strafen & Getränke','Übernahme aus Excel']],
  ['look','settings','Darstellung','Farben, hell oder dunkel, Logo',['Darstellung']],
  ['backup','shield','Sicherungen','Sicherung herunterladen oder einspielen',['Sicherungen']],
@@ -935,7 +897,7 @@ function settingsView(){
  <section class="panel"><div class="panel-head"><h2>Mannschaft & Saison</h2></div><form id="settingsForm">${field('Mannschaft',`<input name="team" required maxlength="100" value="${esc(state.meta.team)}">`)}${field('Beginn der aktuellen Saison',`<input type="month" name="season" required value="${state.meta.season}">`)}${field('PayPal-Link für Zahlungen (optional)',`<input name="paypal" maxlength="200" inputmode="url" autocomplete="off" placeholder="paypal.me/deinname" value="${esc(state.meta.paypal||'')}">`)}<p class="muted small">Eine neue Saison ändert nur den angezeigten Zeitraum. Alte Buchungen bleiben erhalten, der Kassenbestand läuft weiter.</p><button class="btn primary">Speichern</button></form></section>
 <section class="panel" id="recurPanel"><div class="panel-head"><h2>Wiederkehrende Beiträge</h2><button class="btn small" id="newRecur">${icon('plus')}Beitrag</button></div><p class="muted small">Wird am Monatsanfang automatisch für alle aktiven Spieler gebucht, sobald die App geöffnet wird. Verpasste Monate werden nachgeholt.</p>
  <div class="list">${(state.meta.recurring||[]).map(r=>`<button class="row editRecur" data-id="${r.id}"><span class="badge-ico">${icon('clock')}</span><span class="row-main"><b>${esc(r.label)}</b><small>monatlich ab ${monthLabel(r.start)}${r.active?'':' · pausiert'}${r.last&&r.last>=r.start?' · zuletzt '+monthLabel(r.last):''}</small></span><span class="amount">${eur(r.cents)}</span>${icon('chevron','chev')}</button>`).join('')||empty('Keine. Z. B. „Monatsbeitrag“ 5 € für alle.')}</div></section>
- ${fixturesPanel()}<section class="panel" id="seasonPanel"><div class="panel-head"><h2>Saisonabschluss</h2></div><p class="muted small">Neue Saison starten und dabei auswählen, was mitgenommen wird.</p><button class="btn" id="seasonClose">${icon('flag')}Saison ${state.meta.season.slice(0,4)}/${String(+state.meta.season.slice(0,4)+1).slice(2)} abschließen</button></section>
+ <section class="panel" id="seasonPanel"><div class="panel-head"><h2>Saisonabschluss</h2></div><p class="muted small">Neue Saison starten und dabei auswählen, was mitgenommen wird.</p><button class="btn" id="seasonClose">${icon('flag')}Saison ${state.meta.season.slice(0,4)}/${String(+state.meta.season.slice(0,4)+1).slice(2)} abschließen</button></section>
 <section class="panel" id="methodPanel"><div class="panel-head"><h2>Zahlungsarten</h2><span class="muted small">optional</span></div><p class="muted small">Wenn ihr Zahlungen nach Art unterscheiden wollt, hier einschalten. Bei mehreren Arten fragt die App beim Bezahlen nach. Ist nur eine an, wird sie automatisch vermerkt.</p>
  ${Object.entries(METHOD_LABELS).map(([k,l])=>`<label class="switchline"><span>${l}</span><input type="checkbox" class="switch" data-method="${k}" ${payMethods().includes(k)?'checked':''}></label>`).join('')}</section>
 ${teamsPanel()}${syncPanel()}
@@ -962,7 +924,7 @@ ${teamsPanel()}${syncPanel()}
   dialog(`<h2>Als Getränke einstufen?</h2><p class="muted small">Berechnung wird „Getränk je Stück“, der Preis bleibt gleich. Wähle aus, was wirklich ein Getränk ist.</p>${xs.map(c=>`<label class="checkline"><input type="checkbox" name="c${c.id}" checked><span>${esc(c.name)} <small class="muted">(${usedCount(c)} Buchungen)</small></span></label>`).join('')}<hr><label class="checkline"><input type="checkbox" name="recat" checked><span>Auch die bisherigen Buchungen umstellen. Ohne Haken zählen nur neue Buchungen als Getränke.</span></label>`,'Umstellen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{const sel=xs.filter(c=>f.get('c'+c.id));if(!sel.length)throw Error('Bitte mindestens einen Eintrag auswählen.');for(const c of sel)await post('catalog',{id:c.id,name:c.name,amount:(c.cents/100).toFixed(2),unit:'Getränke',context:c.context,note:c.note,active:!!c.active,icon:c.icon||'',color:c.color||'',recategorize:!!f.get('recat')});await load();closeSheet();render();done(sel.length+(sel.length===1?' Eintrag':' Einträge')+' als Getränke eingestuft')}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null})};
  $('#newCatalog').onclick=()=>catalogDialog();$$('.editCatalog').forEach(b=>b.onclick=()=>catalogDialog(state.catalog.find(c=>c.id===+b.dataset.id)));
  bindSyncPanel();
- bindFixtures();$('#newRecur').onclick=()=>recurDialog();$$('.editRecur').forEach(b=>b.onclick=()=>recurDialog((state.meta.recurring||[]).find(r=>r.id===+b.dataset.id)));$('#seasonClose').onclick=seasonCloseDialog;
+ $('#newRecur').onclick=()=>recurDialog();$$('.editRecur').forEach(b=>b.onclick=()=>recurDialog((state.meta.recurring||[]).find(r=>r.id===+b.dataset.id)));$('#seasonClose').onclick=seasonCloseDialog;
  $$('[data-method]').forEach(i=>i.onchange=async()=>{try{await post('paymethods',{methods:$$('[data-method]').filter(x=>x.checked).map(x=>x.dataset.method)});await load();toast('Zahlungsarten gespeichert')}catch(e){toast(e.message,true)}});
  $('#reminderForm').onsubmit=async e=>{e.preventDefault();try{await post('reminder',{template:new FormData(e.target).get('template')});await load();render();toast('Vorlage gespeichert')}catch(err){toast(err.message,true)}};
  $('#tplFromDefault').onclick=()=>{const t=$('#reminderForm').template;if(!t.value.trim()||confirmReplace(t))t.value=REMINDER_TPLS[0][1]};
