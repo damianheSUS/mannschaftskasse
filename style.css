@@ -349,3 +349,6 @@ i.pen,.sbar.pen i{background:var(--pen)}i.drk{background:var(--drk)}
 /* Erste Schritte */
 .startpanel .bulkprog{margin:6px 0 8px}.startstep.done{cursor:default;opacity:.65}.startstep.done .badge-ico{background:var(--ok-soft,var(--brand-soft));color:var(--ok,var(--brand))}.startstep.done:hover{background:none}
 .setupfirst{text-align:center;padding:28px 20px}.setupfirst h2{margin:14px 0 6px}.setupfirst p{max-width:420px;margin:0 auto 18px}.setupfirst .btnrow{justify-content:center}
+.welcome-demo{text-align:center;margin:18px 0 0}
+.demobar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--warn-soft);border-radius:var(--radius-sm);padding:10px 14px;margin:6px 0 4px;font-size:14px}.demobar .textbtn{white-space:nowrap}
+.panel-head .textbtn{white-space:nowrap}

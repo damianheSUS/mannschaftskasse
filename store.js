@@ -332,6 +332,10 @@ const Store=(()=>{
   }
   function summarize(d){const live=d.entries.filter(e=>!e.cancelled);return {team:d.meta.team,players:d.players.length,catalog:d.catalog.length,entries:d.entries.length,charges:live.filter(e=>e.kind==='charge').reduce((s,e)=>s+e.cents,0)}}
   async function restore(d){if(d.prefs&&typeof d.prefs==='object'){const p={};if(typeof d.prefs.palette==='string')p.palette=d.prefs.palette;if(typeof d.prefs.mode==='string')p.mode=d.prefs.mode;if(typeof d.prefs.logo==='string'&&d.prefs.logo.startsWith('data:image/'))p.logo=d.prefs.logo;await setPrefs(p)}delete d.prefs;const before=isEmpty()?null:clone(data);audit(d,'restore',{note:'Sicherung wiederhergestellt'});await commit(d,before)}
+  // ---------- Demo mit Beispieldaten (rein lokal, rückstandslos entfernbar) ----------
+  const demoBegin=()=>stamp();
+  async function demoFinish(t0){data.meta.demo=1;lastChange=null;const b=((await get('backups'))||[]).filter(x=>x.time<t0);await putMany([['data',data],['backups',b]]);return view()}
+  async function demoEnd(){const b=((await get('backups'))||[]).filter(x=>!x.data?.meta?.demo);data=empty();lastChange=null;await putMany([['data',data],['backups',b]]);return view()}
   // ---------- Für die optionale Cloud-Synchronisation ----------
   async function getSync(){return (await get('sync'))||null}
   async function setSync(v){await putMany([['sync',v]])}
@@ -492,5 +496,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();

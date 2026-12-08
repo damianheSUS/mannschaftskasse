@@ -105,9 +105,11 @@ function render(){
  $$('.sidenav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  $$('#tabbar [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===parentOf(view)));
  document.body.dataset.view=view;
+ document.body.classList.toggle('demo',!!state.meta.demo);
  if(state.empty&&view==='overview')return welcomeView();
  if(state.empty&&!['more','settings'].includes(view))return setupFirstView();
  ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,games:gamesView,kit:kitView,settings:settingsView,more:moreView}[view])();
+ if(state.meta.demo)$('#content').insertAdjacentHTML('afterbegin',`<div class="demobar"><span><b>Demo</b> mit erfundenen Beispieldaten</span><button class="textbtn" id="endDemo">Demo beenden</button></div>`),$('#endDemo').onclick=endDemo;
 }
 const head=(title,sub='',action='',back='')=>`<div class="pagehead">${back?`<button class="iconbtn back" id="backBtn" aria-label="Zurück">${icon('back')}</button>`:''}<div class="ph-text"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action?`<div class="ph-actions">${action}</div>`:''}</div>`;
 const empty=(text)=>`<div class="empty">${text}</div>`;
@@ -127,8 +129,37 @@ $('#dialog')?.addEventListener('click',e=>{if(e.target.id==='dialog')closeSheet(
 function welcomeView(){
  $('#content').innerHTML=`<div class="welcome"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h1>Willkommen bei teamtaler</h1><p class="welcome-lead">Die Mannschaftskasse, die einfach funktioniert.</p><p>Strafen, Getränke und Beiträge mit zwei Fingertipps erfassen. Wer noch zahlen muss, siehst du auf einen Blick und erinnerst ihn direkt per WhatsApp. Monatsbericht und Kassenbuch kommen als fertiges PDF.</p><p class="small">Kein Konto, keine Zettel, keine Excel-Liste. Deine Daten bleiben auf deinem Gerät, Cloud-Sync ist optional.</p>
  <div class="welcome-cards"><label class="choice" for="welcomeFile">${icon('upload')}<b>Bestehende Daten übernehmen</b><span>Eine teamtaler-Sicherung (.json), zum Beispiel von einem anderen Gerät, oder die Datenbank der früheren Windows-App (.sqlite) auswählen.</span><span class="small">Mit Cloud-Sync? Unter Verwaltung → Cloud-Synchronisation mit deinem Sync-Code verbinden.</span><input type="file" id="welcomeFile" accept=".sqlite,.json,application/json" hidden></label>
- <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison, Logo und Farben in wenigen Schritten einrichten. Ein Beispiel-Strafenkatalog ist auf Wunsch gleich dabei.</span></button></div></div>`;
- $('#welcomeNew').onclick=setupWizard;$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
+ <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison, Logo und Farben in wenigen Schritten einrichten. Ein Beispiel-Strafenkatalog ist auf Wunsch gleich dabei.</span></button></div><p class="welcome-demo"><button class="textbtn" id="welcomeDemo">Erst mal mit Beispieldaten ansehen</button></p></div>`;
+ $('#welcomeNew').onclick=setupWizard;$('#welcomeDemo').onclick=startDemo;$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
+}
+// Demo: erfundene Beispielmannschaft, nur auf diesem Gerät, mit „Demo beenden“ wieder weg
+async function startDemo(){
+ const btn=$('#welcomeDemo');if(btn)btn.disabled=true;
+ try{
+  const t0=Store.demoBegin(),M=(a,b)=>Store.mutate(a,b);let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280,pick=xs=>xs[Math.floor(rnd()*xs.length)];
+  const now=new Date(),y=now.getMonth()+1>=7?now.getFullYear():now.getFullYear()-1,iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  await M('setup',{team:'FC Beispielstadt',season:y+'-07',starter:true});
+  for(const n of ['Jonas Becker','Lukas Wagner','Tim Hoffmann','Niklas Schulz','Felix Koch','Leon Richter','Paul Klein','Ben Wolf','Elias Neumann','Moritz Schwarz','Jan Zimmermann','David Krüger'])await M('player',{name:n});
+  let v=await Store.load();const ids=v.players.map(p=>p.id),cats=v.catalog;
+  const start=new Date(now.getFullYear(),now.getMonth()-2,1);
+  await M('cash',{kind:'opening',date:iso(start),amount:'80,00',label:'Anfangsbestand'});
+  for(let d=new Date(start);d<=now;d.setDate(d.getDate()+1)){
+   const wd=d.getDay();if(![2,4,0].includes(wd))continue;const n=1+Math.floor(rnd()*3),who=[...new Set(Array.from({length:n},()=>pick(ids)))],c=pick(cats);
+   await M('charge',{date:iso(d),players:who,catalog:c.id,quantity:c.unit==='Getränke'?1+Math.floor(rnd()*3):1,context:wd===0?'Spiel':'Training',note:''});
+  }
+  v=await Store.load();const thisMonth=iso(now).slice(0,7);
+  for(const pid of ids){for(const m of [...new Set(v.entries.filter(e=>e.kind==='charge'&&e.player===pid&&e.date.slice(0,7)<thisMonth).map(e=>e.date.slice(0,7)))]){
+   if(rnd()<.25)continue;const open=v.entries.filter(e=>e.kind==='charge'&&!e.cancelled&&e.player===pid&&e.date.startsWith(m)).reduce((s,e)=>s+e.cents,0);if(!open)continue;
+   const pd=new Date(m+'-01T12:00:00');pd.setMonth(pd.getMonth()+1);pd.setDate(2+Math.floor(rnd()*5));if(pd>now)continue;
+   await M('payment',{date:iso(pd),month:m,player:pid,amount:(open/100).toFixed(2).replace('.',','),note:''});
+  }}
+  const ex=new Date(now.getFullYear(),now.getMonth()-1,15);await M('cash',{kind:'expense',date:iso(ex),amount:'42,50',label:'Getränke für die Kabine'});
+  await Store.demoFinish(t0);await load();season=state.meta.season;playerId=null;view='overview';render();window.scrollTo(0,0);toast('Beispieldaten geladen. Oben kannst du die Demo jederzeit beenden.');
+ }catch(e){toast(e.message,true);if(btn)btn.disabled=false}
+}
+function endDemo(){
+ dialog(`<h2>Demo beenden?</h2><p class="muted">Alle Beispieldaten werden von diesem Gerät gelöscht. Danach richtest du deine eigene Mannschaft ein.</p>`,'Demo beenden',()=>({}),{danger:true});
+ $('#modalForm').onsubmit=async e=>{e.preventDefault();try{await Store.demoEnd();await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();window.scrollTo(0,0);toast('Demo beendet')}catch(err){$('#formError').textContent=err.message}};
 }
 // Vor dem Einrichten: andere Ansichten verweisen auf den Assistenten statt leer zu sein
 function setupFirstView(){
@@ -173,7 +204,7 @@ const START_STEPS=()=>[
  ['backup','shield','Daten sichern','Sicherungsdatei speichern oder Cloud-Sync einschalten',!!state.lastExport||hasSync()]];
 const startHidden=()=>!!(state.meta.marks&&state.meta.marks.start);
 function startPanel(){
- if(startHidden())return '';const steps=START_STEPS(),n=steps.filter(s=>s[4]).length;if(n===steps.length)return '';
+ if(startHidden()||state.meta.demo)return '';const steps=START_STEPS(),n=steps.filter(s=>s[4]).length;if(n===steps.length)return '';
  return `<section class="panel startpanel"><div class="panel-head"><h2>Erste Schritte</h2><button class="textbtn" id="startHide">Ausblenden</button></div><p class="muted small">${n} von ${steps.length} erledigt</p><div class="bulkprog"><div style="width:${Math.round(n/steps.length*100)}%"></div></div><div class="list">${steps.map(([k,i,t,sub,ok])=>`<button class="row startstep ${ok?'done':''}" data-step="${k}" ${ok?'disabled':''}><span class="badge-ico">${icon(ok?'check':i)}</span><span class="row-main"><b>${t}</b><small>${ok?'Erledigt':sub}</small></span>${ok?'':icon('chevron','chev')}</button>`).join('')}</div></section>`;
 }
 function bindStartPanel(){
@@ -862,7 +893,7 @@ function catalogDialog(c){dialog(`<h2>${c?'Eintrag bearbeiten':'Neuer Eintrag'}<
  if(c){const box=$('#recatBox'),sel=$('#modalForm').unit,upd=()=>{box.hidden=(sel.value==='Getränke')===(c.unit==='Getränke')};sel.onchange=upd;upd()}}
 const cloudSafe=()=>{if(!hasSync())return false;const st=Sync.status();return !!st&&!st.error&&!!st.last&&Date.now()-new Date(st.last).getTime()<14*864e5};
 async function downloadBackup(){try{await Store.exportBackup();await load();render();toast('Sicherung heruntergeladen')}catch(err){toast(err.message,true)}}
-function backupDue(){if(state.empty||(!state.players.length&&!state.entries.length))return false;if(cloudSafe())return false;if(!state.lastExport)return true;return Date.now()-new Date(state.lastExport).getTime()>30*864e5}
+function backupDue(){if(state.empty||state.meta.demo||(!state.players.length&&!state.entries.length))return false;if(cloudSafe())return false;if(!state.lastExport)return true;return Date.now()-new Date(state.lastExport).getTime()>30*864e5}
 
 // ---------- Sperre & Start ----------
 async function unlock(){
