@@ -375,8 +375,8 @@ body:has(#content .clublogo.big) .topbar .clublogo{view-transition-name:none}
 #content .clublogo.big{view-transition-name:brandlogo}
 #content .hero{view-transition-name:hero}
 #tabbar{view-transition-name:tabbar}
-::view-transition-group(*){animation-duration:.34s;animation-timing-function:cubic-bezier(.22,.8,.24,1)}
-::view-transition-old(page),::view-transition-new(page){animation-duration:.3s;animation-timing-function:cubic-bezier(.22,.8,.24,1)}
+::view-transition-group(*){animation-duration:.24s;animation-timing-function:cubic-bezier(.22,.8,.24,1)}
+::view-transition-old(page),::view-transition-new(page){animation-duration:.2s;animation-timing-function:cubic-bezier(.22,.8,.24,1)}
 ::view-transition-old(hero),::view-transition-new(hero){height:100%;object-fit:cover}
 html[data-nav=forward]::view-transition-old(page){animation-name:vt-out-left}
 html[data-nav=forward]::view-transition-new(page){animation-name:vt-in-right}
@@ -384,9 +384,9 @@ html[data-nav=back]::view-transition-old(page){animation-name:vt-out-right}
 html[data-nav=back]::view-transition-new(page){animation-name:vt-in-left}
 html[data-nav=fade]::view-transition-old(page){animation-name:vt-fade-out}
 html[data-nav=fade]::view-transition-new(page){animation-name:vt-fade-in}
-@keyframes vt-in-right{from{opacity:0;transform:translateX(28px)}}
+@keyframes vt-in-right{from{opacity:0;transform:translateX(20px)}}
 @keyframes vt-out-left{to{opacity:0;transform:translateX(-18px)}}
-@keyframes vt-in-left{from{opacity:0;transform:translateX(-28px)}}
+@keyframes vt-in-left{from{opacity:0;transform:translateX(-20px)}}
 @keyframes vt-out-right{to{opacity:0;transform:translateX(18px)}}
 @keyframes vt-fade-in{from{opacity:0;transform:translateY(6px)}}
 @keyframes vt-fade-out{to{opacity:0}}
@@ -405,19 +405,19 @@ html[data-nav=fade]::view-transition-new(page){animation-name:vt-fade-in}
 #tabbar button.active .ico{transform:translateY(-1px) scale(1.06)}
 
 /* Fenster: weich herein, weich hinaus */
-#dialogContent{animation:sheet-in .38s cubic-bezier(.2,.9,.25,1)}
-dialog[open]::backdrop{animation:fade-in .3s ease-out}
-dialog.closing #dialogContent{animation:sheet-out .19s cubic-bezier(.4,0,1,1) forwards}
-dialog.closing::backdrop{animation:fade-out .19s ease-in forwards}
+#dialogContent{animation:sheet-in .26s cubic-bezier(.2,.9,.25,1)}
+dialog[open]::backdrop{animation:fade-in .2s ease-out}
+dialog.closing #dialogContent{animation:sheet-out .15s cubic-bezier(.4,0,1,1) forwards}
+dialog.closing::backdrop{animation:fade-out .15s ease-in forwards}
 @keyframes sheet-in{from{transform:translateY(100%)}}
 @keyframes sheet-out{to{transform:translateY(100%)}}
 @keyframes fade-in{from{opacity:0}}
 @keyframes fade-out{to{opacity:0}}
-@media (min-width:900px){#dialogContent{animation:pop .26s cubic-bezier(.2,.9,.25,1)}dialog.closing #dialogContent{animation:fade-out .16s ease-in forwards}}
-#toast{transition:opacity .22s,transform .4s cubic-bezier(.2,.9,.25,1.25)}
+@media (min-width:900px){#dialogContent{animation:pop .18s cubic-bezier(.2,.9,.25,1)}dialog.closing #dialogContent{animation:fade-out .16s ease-in forwards}}
+#toast{transition:opacity .18s,transform .28s cubic-bezier(.2,.9,.25,1.25)}
 
 /* Inhalte erscheinen beim ersten Laden ruhig */
-html.boot #content>.pagehead,html.boot #content>section,html.boot #content>.cols,html.boot #content>.welcome{animation:rise .42s cubic-bezier(.22,.8,.24,1) both}
+html.boot #content>.pagehead,html.boot #content>section,html.boot #content>.cols,html.boot #content>.welcome{animation:rise .28s cubic-bezier(.22,.8,.24,1) both}
 html.boot #content>section:nth-of-type(2){animation-delay:.04s}html.boot #content>section:nth-of-type(3),html.boot #content>.cols{animation-delay:.08s}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
 html[data-nav] #content>*{animation:none}
@@ -453,9 +453,9 @@ html[data-nav] #content>*{animation:none}
 #toast:not(.error){background:linear-gradient(135deg,var(--hero-a),var(--hero-b));color:#fff;box-shadow:0 14px 34px -10px color-mix(in srgb,var(--hero-a) 70%,transparent)}
 
 /* ---------- Startbild ---------- */
-#splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:linear-gradient(160deg,var(--splash-a,#12304A),var(--splash-b,#1f5b86));transition:opacity .4s ease}
-#splash img{width:104px;height:104px;object-fit:contain;animation:splash-in .6s cubic-bezier(.2,.9,.25,1) both}
-#splash.gone{opacity:0;pointer-events:none}#splash.gone img{transform:scale(1.06);transition:transform .4s ease}
+#splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:linear-gradient(160deg,var(--splash-a,#12304A),var(--splash-b,#1f5b86));transition:opacity .25s ease}
+#splash img{width:104px;height:104px;object-fit:contain;animation:splash-in .4s cubic-bezier(.2,.9,.25,1) both}
+#splash.gone{opacity:0;pointer-events:none}#splash.gone img{transform:scale(1.06);transition:transform .25s ease}
 @keyframes splash-in{from{opacity:0;transform:scale(.92)}}
 /* Wegziehen und Zurückwischen */
 dialog[open]::backdrop{opacity:var(--sheet-drag,1)}
