@@ -1208,4 +1208,8 @@ window.addEventListener('unhandledrejection',e=>bootError(e.reason?.message||Str
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(r,ms))]);
 try{shell()}catch(e){bootError(e.message)}
 withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>withTimeout(loadTeams(),3000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=(()=>{const d=new Date();if(d.getDate()<=10)d.setDate(0);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();render();booted=true;hideSplash();setTimeout(()=>Store.pdfLib().catch(()=>{}),5000);if(state.empty&&sessionStorage.getItem('mk-newteam')){sessionStorage.removeItem('mk-newteam');setupWizard()}migrateLogo();startSync();runRecurring();migrateMarks()}).catch(e=>bootError(e.message));
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('sw.js').then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{});
+ // Neue Version: sofort neu laden, aber nie mitten in einer Eingabe (dann beim nächsten Zurückkehren)
+ let hadSw=!!navigator.serviceWorker.controller,pendingReload=false;const tryReload=()=>{if($('dialog[open],.sheet.open,#modal[open]'))return false;location.reload();return true};
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadSw){hadSw=true;return}if(!tryReload())pendingReload=true});
+ document.addEventListener('visibilitychange',()=>{if(pendingReload&&document.hidden)location.reload()})}
