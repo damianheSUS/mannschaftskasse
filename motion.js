@@ -20,14 +20,17 @@ const Motion=(()=>{
   // Beträge in den Kopfkarten sanft von ihrem letzten Wert aus hochzählen
   const last=new Map();
   const parse=t=>{const m=String(t).replace(/\./g,'').match(/(-?)(\d+),(\d{2})/);return m?(m[1]?-1:1)*(+m[2]*100+ +m[3]):null};
+  // Wallet-Stil: Cent und Euro-Zeichen kleiner ("62" groß, ",00 €" klein)
+  const fmtC=c=>typeof eur==='function'?eur(c):(c/100).toFixed(2);
+  function paint(el,c){const s=fmtC(c),m=s.match(/^(.*?)(,\d{2}\s*€)$/);if(!m){el.textContent=s;return}el.textContent=m[1];const sp=document.createElement('span');sp.className='cents';sp.textContent=m[2];el.append(sp)}
   function counters(key){
     document.querySelectorAll('#content .hero-value').forEach((el,i)=>{
-      const k=key+':'+i,to=parse(el.textContent);if(to==null)return;
+      const k=key+':'+i,to=parse(el.textContent);if(to==null)return;paint(el,to);
       const from=last.has(k)?last.get(k):(calm()?to:Math.round(to*.6));last.set(k,to);
       if(from===to||calm())return;
       const t0=performance.now(),dur=420,fmt=c=>typeof eur==='function'?eur(c):(c/100).toFixed(2);
-      const step=now=>{if(!el.isConnected)return;const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3);el.textContent=fmt(Math.round(from+(to-from)*e));if(p<1)requestAnimationFrame(step)};
-      el.textContent=fmt(from);requestAnimationFrame(step);
+      const step=now=>{if(!el.isConnected)return;const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3);paint(el,Math.round(from+(to-from)*e));if(p<1)requestAnimationFrame(step)};
+      paint(el,from);requestAnimationFrame(step);
     });
   }
 
