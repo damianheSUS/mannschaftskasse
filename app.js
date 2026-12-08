@@ -64,7 +64,8 @@ const ICONS={
  bus:'<rect x="4" y="3.5" width="16" height="14" rx="3"/><path d="M4 11h16M8 21v-3.5M16 21v-3.5"/><circle cx="8" cy="14.5" r=".8"/><circle cx="16" cy="14.5" r=".8"/>',
  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
  share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
- flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'
+ flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+ down:'<path d="m7 10 5 5 5-5"/>'
 };
 // Symbole für den Strafenkatalog: Uicons by Flaticon (Auswahl, siehe vendor/uicons)
 const CAT_ICONS=[["whistle", "Pfeife"], ["football", "Fußball"], ["goal-net", "Tor"], ["rectangle-vertical", "Karte"], ["shirt-running", "Trikot"], ["shirt", "Shirt"], ["socks", "Stutzen"], ["shoe-prints", "Schuhe"], ["running", "Laufen"], ["stopwatch", "Stoppuhr"], ["clock", "Uhr"], ["alarm-clock", "Wecker"], ["hourglass", "Sanduhr"], ["time-fast", "Zu spät"], ["calendar-xmark", "Abgesagt"], ["smartphone", "Handy"], ["phone-call", "Anruf"], ["comment-alt-dots", "Chat"], ["megaphone", "Megafon"], ["volume", "Laut"], ["microphone", "Mikro"], ["beer", "Bier"], ["beer-mug-empty", "Bierkrug"], ["glass-cheers", "Anstoßen"], ["drink-alt", "Getränk"], ["cocktail-alt", "Cocktail"], ["mug-hot", "Kaffee"], ["cup-straw", "Becher"], ["bottle-droplet", "Flasche"], ["water", "Wasser"], ["glass", "Glas"], ["pizza-slice", "Pizza"], ["hamburger-soda", "Essen"], ["ice-cream", "Eis"], ["cake-birthday", "Geburtstag"], ["party-horn", "Party"], ["gift", "Geschenk"], ["smoking", "Rauchen"], ["car-side", "Auto"], ["bus", "Bus"], ["bed", "Verschlafen"], ["door-open", "Tür"], ["sign-out-alt", "Gehen"], ["key", "Schlüssel"], ["ban", "Verbot"], ["cross", "Kreuz"], ["angry", "Wütend"], ["sad-tear", "Traurig"], ["heart-crack", "Herz"], ["flame", "Feuer"], ["bolt", "Blitz"], ["flag", "Fahne"], ["trophy", "Pokal"], ["medal", "Medaille"], ["ticket", "Ticket"], ["hand", "Hand"], ["hands-clapping", "Klatschen"], ["trash-xmark", "Müll"], ["user-slash", "Fehlt"], ["euro", "Euro"], ["coins", "Münzen"], ["receipt", "Beleg"], ["broom", "Besen"], ["umbrella", "Schirm"], ["snowflake", "Kälte"], ["sun", "Sonne"], ["moon", "Nacht"], ["camera", "Foto"], ["music", "Musik"], ["book", "Buch"], ["star", "Stern"], ["exclamation", "Achtung"], ["interrogation", "Frage"], ["triangle-warning", "Warnung"], ["dice", "Würfel"], ["bomb", "Bombe"], ["skull", "Totenkopf"], ["dizzy", "Schwindlig"]];
@@ -86,6 +87,8 @@ function shell(){
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
  $$('[data-view]').forEach(b=>b.onclick=()=>{if(b.dataset.view==='players')playerId=null;if(b.dataset.view==='funds')fundId=null;show(b.dataset.view)});
  $('#seasonSelect').onchange=e=>{season=e.target.value;render()};
+ $('.top-team').insertAdjacentHTML('beforeend',icon('down','team-chev'));
+ $('.top-team').onclick=()=>{if(teamList.length>1)teamSheet()};$('#side .brand').onclick=()=>{if(teamList.length>1)teamSheet()};
 }
 function toast(text,error=false,undo=false){let t=$('#toast');if(t.showPopover){try{t.hidePopover()}catch{}try{t.showPopover()}catch{}}t.innerHTML=icon(error?'alert':'check')+`<span>${esc(text)}</span>`+(undo?`<button type="button" id="undoBtn">${icon('undo')}Rückgängig</button>`:'');t.className='show'+(error?' error':'')+(undo?' undo':'');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.className='',error?8000:undo?7000:3000);
  if(undo)$('#undoBtn').onclick=async()=>{t.className='';try{await Store.undo();syncFull();await load();render();toast('Rückgängig gemacht')}catch(e){toast(e.message,true)}}}
@@ -99,7 +102,7 @@ let settingsSec=null;
 function show(v){if(v!==view)settingsSec=null;view=v;render();window.scrollTo(0,0)}
 const parentOf=v=>['recent','funds','report','stats','kit','games','settings'].includes(v)?'more':v;
 function render(){
- $('#topTeam').textContent=state.meta.team;$('#sideBrand').textContent=state.empty?'teamtaler':state.meta.team;$('#sideTeam').textContent=state.empty?'':'Mannschaftskasse';document.title=state.empty?'teamtaler':state.meta.team;$('#sideNote').textContent=hasSync()?'Cloud-Sync aktiv, verschlüsselt':'Daten nur auf diesem Gerät';
+ $('#topTeam').textContent=state.meta.team;{const multi=teamList.length>1;for(const el of [$('.top-team'),$('#side .brand')]){el.classList.toggle('switchable',multi);if(multi){el.setAttribute('role','button');el.tabIndex=0;el.setAttribute('aria-label','Mannschaft wechseln')}else{el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-label')}}}$('#sideBrand').textContent=state.empty?'teamtaler':state.meta.team;$('#sideTeam').textContent=state.empty?'':'Mannschaftskasse';document.title=state.empty?'teamtaler':state.meta.team;$('#sideNote').textContent=hasSync()?'Cloud-Sync aktiv, verschlüsselt':'Daten nur auf diesem Gerät';
  const seasons=new Set([state.meta.season,season]);const start=state.meta.season.slice(5);state.entries.forEach(e=>{let y=+e.date.slice(0,4);if(e.date.slice(5,7)<start)y--;seasons.add(y+'-'+start)});
  $('#seasonSelect').innerHTML=options([...seasons].sort().reverse(),x=>x,x=>`Saison ${x.slice(0,4)}/${String(+x.slice(0,4)+1).slice(2)}`,season);
  $$('.sidenav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
@@ -195,6 +198,26 @@ function birthdayPanel(){
  const list=upcomingBirthdays();if(!list.length)return '';
  const when=x=>x.inDays===0?'Heute':x.inDays===1?'Morgen':`in ${x.inDays} Tagen`;
  return `<section class="panel"><div class="panel-head"><h2>Nächste Geburtstage</h2><span class="muted small">30 Tage</span></div><div class="list">${list.slice(0,6).map(x=>`<button class="row account" data-id="${x.p.id}"><span class="badge-ico bday">${fi('cake-birthday')}</span><span class="row-main"><b>${esc(x.p.name)}</b><small>${x.date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'})} · wird ${x.turns}</small></span><span class="amount ${x.inDays===0?'warn':''}">${when(x)}</span></button>`).join('')}</div></section>`;
+}
+// ---------- Mehrere Mannschaften ----------
+let teamList=[];
+async function loadTeams(){try{teamList=await Store.teams()}catch{teamList=[]}}
+async function teamSheet(){
+ await loadTeams();
+ dialog(`<h2>Mannschaft wechseln</h2><div class="list">${teamList.map(t=>`<button type="button" class="row teamrow" data-team="${esc(t.id)}"><img class="clublogo" src="${esc(t.logo||'icons/logo.png')}" alt=""><span class="row-main"><b>${esc(t.team)}</b><small>${t.setup?`${t.players} Spieler`:'noch nicht eingerichtet'}</small></span>${t.active?icon('check','chev'):''}</button>`).join('')}</div>
+  <button type="button" class="btn wide" id="addTeam">${icon('plus')}Mannschaft hinzufügen</button><p class="muted small">Jede Mannschaft hat eigene Spieler, Strafen, Kasse, Sicherungen und einen eigenen Sync-Code.</p>`,'Fertig',()=>{closeSheet();return null});
+ $$('.teamrow').forEach(b=>b.onclick=()=>{const id=b.dataset.team;if(id===Store.currentTeam())return closeSheet();Store.switchTeam(id);location.reload()});
+ $('#addTeam').onclick=addTeam;
+}
+async function addTeam(){try{await Store.addTeam();sessionStorage.setItem('mk-newteam','1');location.reload()}catch(e){toast(e.message,true)}}
+function removeTeamDialog(){
+ dialog(`<h2>„${esc(state.meta.team)}“ entfernen?</h2><p class="muted">Spieler, Buchungen und Sicherungen dieser Mannschaft werden von diesem Gerät gelöscht. Andere Mannschaften bleiben unverändert${hasSync()?', die Kopie in der Cloud bleibt erhalten':''}.</p><button type="button" class="btn" id="rmBackup">${icon('download')}Vorher Sicherung herunterladen</button>`,'Entfernen',()=>null,{danger:true});
+ $('#rmBackup').onclick=downloadBackup;
+ $('#modalForm').onsubmit=async e=>{e.preventDefault();try{await Store.removeTeam(Store.currentTeam());location.reload()}catch(err){$('#formError').textContent=err.message}};
+}
+function teamsPanel(){
+ const extra=!!Store.currentTeam();
+ return `<section class="panel" id="teamsPanel"><div class="panel-head"><h2>Weitere Mannschaften</h2></div><p class="muted small">Kassenwart für mehrere Teams? Jede Mannschaft bekommt ihre eigene Kasse.${teamList.length>1?' Gewechselt wird oben über den Mannschaftsnamen.':''}</p><div class="btnrow">${teamList.length>1?`<button class="btn" id="teamSwitch">Mannschaft wechseln</button>`:''}<button class="btn" id="teamAdd">${icon('plus')}Mannschaft hinzufügen</button></div>${extra?`<button class="textbtn danger" id="teamRemove">Diese Mannschaft von diesem Gerät entfernen</button>`:''}</section>`;
 }
 // Erste Schritte: Checkliste auf der Übersicht, bis alles erledigt oder ausgeblendet ist
 const START_STEPS=()=>[
@@ -816,7 +839,7 @@ function gamesView(){
 }
 
 // ---------- Verwaltung ----------
-const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal, Zahlungsarten, Beiträge, Saisonabschluss',['Mannschaft & Saison','Zahlungsarten','Wiederkehrende Beiträge','Saisonabschluss']],
+const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal, Zahlungsarten, Beiträge, Saisonabschluss',['Mannschaft & Saison','Zahlungsarten','Wiederkehrende Beiträge','Saisonabschluss','Weitere Mannschaften']],
  ['catalog','whistle','Strafen & Getränke','Katalog, Preise, Symbole und Farben',['Strafen & Getränke','Übernahme aus Excel']],
  ['remind','send','Zahlungserinnerung','Eigene WhatsApp-Vorlage',['Zahlungserinnerung']],
  ['look','settings','Darstellung','Farben, hell oder dunkel, Logo',['Darstellung']],
@@ -843,7 +866,7 @@ function settingsView(){
  <section class="panel" id="seasonPanel"><div class="panel-head"><h2>Saisonabschluss</h2></div><p class="muted small">Neue Saison starten und dabei auswählen, was mitgenommen wird.</p><button class="btn" id="seasonClose">${icon('flag')}Saison ${state.meta.season.slice(0,4)}/${String(+state.meta.season.slice(0,4)+1).slice(2)} abschließen</button></section>
 <section class="panel" id="methodPanel"><div class="panel-head"><h2>Zahlungsarten</h2><span class="muted small">optional</span></div><p class="muted small">Wenn ihr Zahlungen nach Art unterscheiden wollt, hier einschalten. Bei mehreren Arten fragt die App beim Bezahlen nach. Ist nur eine an, wird sie automatisch vermerkt.</p>
  ${Object.entries(METHOD_LABELS).map(([k,l])=>`<label class="switchline"><span>${l}</span><input type="checkbox" class="switch" data-method="${k}" ${payMethods().includes(k)?'checked':''}></label>`).join('')}</section>
-${syncPanel()}
+${teamsPanel()}${syncPanel()}
  <section class="panel" id="reminderPanel"><div class="panel-head"><h2>Zahlungserinnerung</h2></div><form id="reminderForm">${field('Eigene Vorlage (optional)',`<textarea name="template" rows="10" maxlength="3000" placeholder="Leer lassen, um nur die mitgelieferten Vorlagen zu nutzen.">${esc(state.meta.reminderTpl||'')}</textarea>`)}<p class="muted small">Platzhalter: <code>{vorname}</code> <code>{name}</code> <code>{betrag}</code> <code>{monate}</code> <code>{monat}</code> <code>{link}</code> <code>{mannschaft}</code>. Mit *Sternchen* wird Text in WhatsApp fett.</p><div class="btnrow"><button class="btn primary">Speichern</button><button type="button" class="btn ghost" id="tplFromDefault">„Klassisch“ als Start übernehmen</button></div></form></section>
  <section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
   <div class="field"><label>Farbpalette</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
@@ -945,6 +968,7 @@ function bindSyncPanel(){
  if(!$('#syncPanel'))return;
  if($('#syncCreate'))$('#syncCreate').onclick=()=>dialog(`<h2>Cloud-Synchronisation einschalten?</h2><p class="muted">Der aktuelle Stand dieses Geräts wird verschlüsselt in die Cloud geladen. Danach kannst du weitere Geräte mit dem Sync-Code verbinden.</p>`,'Einschalten',()=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await Sync.create({url:$('#syncUrl')?.value||Sync.defaultServer().url,key:$('#syncKey')?.value||Sync.defaultServer().key});closeSheet();settingsView();toast('Cloud-Synchronisation ist aktiv');shareDialog()}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
  if($('#syncJoin'))$('#syncJoin').onclick=()=>joinDialog('');
+ if($('#teamAdd'))$('#teamAdd').onclick=addTeam;if($('#teamSwitch'))$('#teamSwitch').onclick=teamSheet;if($('#teamRemove'))$('#teamRemove').onclick=removeTeamDialog;
  if($('#syncNowBtn'))$('#syncNowBtn').onclick=()=>syncNow(true);
  if($('#syncShare'))$('#syncShare').onclick=shareDialog;
  if($('#syncOff'))$('#syncOff').onclick=()=>dialog(`<h2>Synchronisation ausschalten?</h2><p class="muted">Dieses Gerät gleicht dann nicht mehr mit der Cloud ab. Die Daten bleiben auf dem Gerät erhalten. Andere Geräte synchronisieren weiter.</p>`,'Ausschalten',()=>{(async()=>{await Sync.disable();closeSheet();settingsView();toast('Synchronisation ausgeschaltet')})();return null},{danger:true});
@@ -967,5 +991,5 @@ window.addEventListener('error',e=>bootError(e.message));
 window.addEventListener('unhandledrejection',e=>bootError(e.reason?.message||String(e.reason)));
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(r,ms))]);
 try{shell()}catch(e){bootError(e.message)}
-withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=(()=>{const d=new Date();if(d.getDate()<=10)d.setDate(0);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();render();booted=true;migrateLogo();startSync();runRecurring();migrateMarks()}).catch(e=>bootError(e.message));
+withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>withTimeout(loadTeams(),3000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=(()=>{const d=new Date();if(d.getDate()<=10)d.setDate(0);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();render();booted=true;if(state.empty&&sessionStorage.getItem('mk-newteam')){sessionStorage.removeItem('mk-newteam');setupWizard()}migrateLogo();startSync();runRecurring();migrateMarks()}).catch(e=>bootError(e.message));
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});

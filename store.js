@@ -10,8 +10,13 @@ const Store=(()=>{
     if(!dbp)dbp=new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>r.result.createObjectStore(KV);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error||Error('Der Gerätespeicher ist nicht verfügbar.'))});
     return dbp;
   }
-  async function get(key){const d=await db();return new Promise((res,rej)=>{const r=d.transaction(KV).objectStore(KV).get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
-  async function putMany(pairs){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(KV,'readwrite');const s=t.objectStore(KV);for(const [k,v] of pairs)s.put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error||Error('Speichern fehlgeschlagen.'));t.onabort=()=>rej(t.error||Error('Speichern fehlgeschlagen. Ist der Gerätespeicher voll?'))})}
+  // Mehrere Mannschaften: jede hat eigene Daten, Sicherungen, Sync und Darstellung. Die erste nutzt die bisherigen Schlüssel.
+  const TEAM_KEYS=['data','backups','sync','prefs'];
+  let team='';try{team=localStorage.getItem('mk-team')||''}catch{}
+  const K=k=>team&&TEAM_KEYS.includes(k)?team+':'+k:k;
+  async function getRaw(key){const d=await db();return new Promise((res,rej)=>{const r=d.transaction(KV).objectStore(KV).get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+  async function get(key){key=K(key);const d=await db();return new Promise((res,rej)=>{const r=d.transaction(KV).objectStore(KV).get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+  async function putMany(pairs,raw=false){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(KV,'readwrite');const s=t.objectStore(KV);for(const [k,v] of pairs)if(v===undefined)s.delete(raw?k:K(k));else s.put(v,raw?k:K(k));t.oncomplete=()=>res();t.onerror=()=>rej(t.error||Error('Speichern fehlgeschlagen.'));t.onabort=()=>rej(t.error||Error('Speichern fehlgeschlagen. Ist der Gerätespeicher voll?'))})}
 
   // ---------- Hilfen ----------
   const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`};
@@ -356,6 +361,18 @@ const Store=(()=>{
   }
   function summarize(d){const live=d.entries.filter(e=>!e.cancelled);return {team:d.meta.team,players:d.players.length,catalog:d.catalog.length,entries:d.entries.length,charges:live.filter(e=>e.kind==='charge').reduce((s,e)=>s+e.cents,0)}}
   async function restore(d){if(d.prefs&&typeof d.prefs==='object'){const p={};if(typeof d.prefs.palette==='string')p.palette=d.prefs.palette;if(typeof d.prefs.mode==='string')p.mode=d.prefs.mode;if(typeof d.prefs.logo==='string'&&d.prefs.logo.startsWith('data:image/'))p.logo=d.prefs.logo;await setPrefs(p)}delete d.prefs;const before=isEmpty()?null:clone(data);audit(d,'restore',{note:'Sicherung wiederhergestellt'});await commit(d,before)}
+  // ---------- Mehrere Mannschaften auf einem Gerät ----------
+  async function teamIds(){const ids=(await getRaw('teams'))||[''];return ids.includes('')?ids:['',...ids]}
+  async function teams(){
+    const out=[];for(const id of await teamIds()){const d=await getRaw(id?id+':data':'data'),pr=await getRaw(id?id+':prefs':'prefs');
+      out.push({id,active:id===team,team:d?.meta?.team||'Neue Mannschaft',setup:!!(d&&(d.meta?.setup||d.players?.length||d.entries?.length)),players:(d?.players||[]).filter(p=>p.active).length,logo:pr?.logo||null})}
+    return out.filter(t=>t.setup||t.active)}
+  const currentTeam=()=>team;
+  function switchTeam(id){try{if(id)localStorage.setItem('mk-team',id);else localStorage.removeItem('mk-team')}catch{}}
+  async function addTeam(){const id='t'+Date.now().toString(36),ids=await teamIds();ids.push(id);await putMany([['teams',ids]],true);switchTeam(id);return id}
+  async function removeTeam(id){
+    const ids=await teamIds();if(!id||!ids.includes(id))throw Error('Diese Mannschaft kann nicht entfernt werden.');
+    await putMany([['teams',ids.filter(x=>x!==id)],...TEAM_KEYS.map(k=>[id+':'+k,undefined])],true);if(team===id)switchTeam('')}
   // ---------- Demo mit Beispieldaten (rein lokal, rückstandslos entfernbar) ----------
   const demoBegin=()=>stamp();
   async function demoFinish(t0){data.meta.demo=1;lastChange=null;const b=((await get('backups'))||[]).filter(x=>x.time<t0);await putMany([['data',data],['backups',b]]);return view()}
@@ -520,5 +537,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();
