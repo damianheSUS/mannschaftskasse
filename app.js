@@ -87,7 +87,7 @@ function shell(){
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
  $$('[data-view]').forEach(b=>b.onclick=()=>{if(b.dataset.view==='players')playerId=null;if(b.dataset.view==='funds')fundId=null;show(b.dataset.view)});
  $('#seasonSelect').onchange=e=>{season=e.target.value;render()};
- $('.top-team').insertAdjacentHTML('beforeend',icon('down','team-chev'));
+ $('.top-team').insertAdjacentHTML('beforeend',icon('down','team-chev'));$('#topTeam').insertAdjacentHTML('afterend','<span id="topTitle" aria-hidden="true"></span>');$('#tabbar').insertAdjacentHTML('afterbegin','<span id="tabInk" aria-hidden="true"></span>');
  $('.top-team').onclick=()=>{if(teamList.length>1)teamSheet()};$('#side .brand').onclick=()=>{if(teamList.length>1)teamSheet()};
 }
 function toast(text,error=false,undo=false){let t=$('#toast');if(t.showPopover){try{t.hidePopover()}catch{}try{t.showPopover()}catch{}}t.innerHTML=icon(error?'alert':'check')+`<span>${esc(text)}</span>`+(undo?`<button type="button" id="undoBtn">${icon('undo')}Rückgängig</button>`:'');t.className='show'+(error?' error':'')+(undo?' undo':'');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.className='',error?8000:undo?7000:3000);
@@ -101,7 +101,7 @@ const syncFull=()=>{if(hasSync())Sync.queue({action:'__full'})};
 async function save(action,data,button){if(button)button.disabled=true;try{await post(action,data);await load();closeSheet();render();done('Gespeichert')}catch(e){const err=$('#formError');if(err)err.textContent=e.message;else toast(e.message,true)}finally{if(button)button.disabled=false}}
 let settingsSec=null;
 // Navigation mit Richtung, damit Seitenwechsel als Vor/Zurück-Bewegung erscheinen
-let navLvl=0,splashMemo='';
+let navLvl=0,splashMemo='',pnBack=null;
 const lvlOf=v=>(v==='players'&&playerId?1:['recent','funds','report','stats','tally','kit','settings'].includes(v)?1:0)+(v==='settings'&&settingsSec?1:0);
 function nav(fn,lvl){const dir=lvl>navLvl?'forward':lvl<navLvl?'back':'fade';navLvl=lvl;Motion.go(()=>{fn();window.scrollTo(0,0)},dir)}
 function showSec(k){nav(()=>{view='settings';settingsSec=k;render()},2)}
@@ -120,6 +120,7 @@ function render(){sideToggle();
  if(state.empty&&!['more','settings'].includes(view))return setupFirstView();
  ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,tally:tallyView,kit:kitView,settings:settingsView,more:moreView}[view])();
  {const cs=getComputedStyle(document.documentElement),sp=JSON.stringify({a:cs.getPropertyValue('--hero-a').trim(),b:cs.getPropertyValue('--hero-b').trim(),logo:(typeof Theme!=='undefined'&&Theme.get().logo)||'icons/logo-weiss.png'});if(sp!==splashMemo){splashMemo=sp;try{localStorage.setItem('mk-splash',sp)}catch{}}}
+ UI.after();
  Motion.counters(view+(view==='players'?playerId||'':'')+season);
  if(state.meta.demo)$('#content').insertAdjacentHTML('afterbegin',`<div class="demobar"><span><b>Demo</b> mit erfundenen Beispieldaten</span><button class="textbtn" id="endDemo">Demo beenden</button></div>`),$('#endDemo').onclick=endDemo;
 }
@@ -135,6 +136,36 @@ function dialog(content,submit,handler,{danger=false}={}){
  const d=$('#dialog');if(!d.open)d.showModal();
 }
 let sheetT=null;
+// Kleine UI-Bewegungen: schrumpfender Titel, gleitender Tab-Marker, gleitende Umschalter, Haken im Knopf
+const UI=(()=>{const memo={};const mob=()=>!matchMedia('(min-width:900px)').matches;let h1=null,raf=0;
+ const title=()=>{raf=0;const tb=$('.topbar'),t=$('#topTitle');if(!t)return;
+  if(!h1||!h1.isConnected||!mob()){document.body.classList.remove('titled');return}
+  const r=h1.getBoundingClientRect(),top=tb.getBoundingClientRect().bottom,p=Math.min(1,Math.max(0,(top-r.top)/(r.height||1)));
+  h1.style.opacity=String(1-p*.9);h1.style.transform=p?`scale(${1-p*.08})`:'';document.body.classList.toggle('titled',p>.55)};
+ addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(title)},{passive:true});
+ const ink=(anim=true)=>{const i=$('#tabInk'),b=$('#tabbar button.active');if(!i)return;
+  if(!b||b.classList.contains('tab-main')){i.style.opacity='0';return}
+  const ic=b.querySelector('.ico'),bb=$('#tabbar').getBoundingClientRect(),r=ic.getBoundingClientRect();
+  if(!anim||i.style.opacity!=='1')i.style.transition='none';
+  i.style.transform=`translate(${r.left+r.width/2-bb.left-28}px,${r.top+r.height/2-bb.top-16}px)`;i.style.opacity='1';
+  i.offsetWidth;i.style.transition=''};
+ const thumb=(seg,anim)=>{const l=seg.querySelector('input:checked')?.closest('label');let t=seg.querySelector(':scope>.segthumb');
+  const key=seg.querySelector('input')?.name||'';
+  if(!t){t=document.createElement('span');t.className='segthumb';t.setAttribute('aria-hidden','true');seg.prepend(t);anim=false;
+   const m=memo[key];if(m&&l&&Date.now()-m.at<1500&&m.x!==l.offsetLeft){t.style.transition='none';t.style.width=m.w+'px';t.style.height=l.offsetHeight+'px';t.style.transform=`translate(${m.x}px,${l.offsetTop}px)`;t.style.opacity='1';t.offsetWidth;t.style.transition='';anim=true}}
+  if(!l||!l.offsetWidth){t.style.opacity='0';return}
+  if(!anim)t.style.transition='none';
+  t.style.width=l.offsetWidth+'px';t.style.height=l.offsetHeight+'px';t.style.transform=`translate(${l.offsetLeft}px,${l.offsetTop}px)`;t.style.opacity='1';
+  memo[key]={x:l.offsetLeft,w:l.offsetWidth,at:anim?Date.now():0};
+  t.offsetWidth;t.style.transition=''};
+ const thumbs=(anim=true)=>document.querySelectorAll('.segmented').forEach(g=>{g.classList.add('has-thumb');thumb(g,anim)});
+ document.addEventListener('change',e=>{const g=e.target.closest&&e.target.closest('.segmented');if(!g)return;const m=memo[e.target.name];if(m)m.at=Date.now();g.classList.add('has-thumb');setTimeout(()=>{if(g.isConnected)thumb(g,true)})},true);
+ let q=0;const later=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;thumbs()})};
+ for(const id of ['content','dialogContent'])new MutationObserver(later).observe(document.getElementById(id),{childList:true,subtree:true});
+ addEventListener('resize',()=>{thumbs(false);ink(false)});
+ const after=()=>{h1=$('#content .pagehead h1');const t=$('#topTitle');if(t)t.textContent=h1?h1.textContent:'';document.body.classList.remove('titled');title();ink();thumbs()};
+ const ok=sel=>{const b=$(sel);if(!b||Motion.calm())return;b.style.setProperty('--okc',getComputedStyle(b).color);b.insertAdjacentHTML('beforeend','<svg class="okmark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');b.classList.add('okflash');setTimeout(()=>{b.classList.remove('okflash');b.querySelector('.okmark')?.remove();b.style.removeProperty('--okc')},950)};
+ return {after,ok,ink}})();
 // Fenster mit dem Finger nach unten wegziehen (nur Handy-Ansicht)
 (()=>{const c=document.getElementById('dialogContent'),d=document.getElementById('dialog');let y0=null,dy=0,on=false,t0=0;
  const mobile=()=>!matchMedia('(min-width:900px)').matches;
@@ -407,7 +438,7 @@ function chargeView(){
   dialog(`<h2>Anzahl je Spieler</h2><p class="muted">Zum Beispiel einmal für alle, zweimal für einen Spieler. Leere Felder nutzen die Standardanzahl (${esc(q)}).</p><div class="qtylist">${ids.map(id=>`<label class="qtyrow">${avatar(name(id))}<span>${esc(name(id))}</span><input type="number" min="1" max="10000" step="1" name="q${id}" value="${qtys[id]??''}" placeholder="${esc(q)}" inputmode="numeric" aria-label="Anzahl für ${esc(name(id))}"></label>`).join('')}</div>`,'Übernehmen',()=>({}));
   $('#modalForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const next={};for(const id of ids){const v=String(f.get('q'+id)||'').trim();if(!v)continue;const n=parseInt(v,10);if(String(n)!==v||n<1||n>10000){$('#formError').textContent='Jede Anzahl muss eine ganze Zahl zwischen 1 und 10.000 sein.';return}next[id]=n}ids.forEach(id=>delete qtys[id]);Object.assign(qtys,next);closeSheet();update()}};
  $('#chargeForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),ids=selected(),btn=$('#submitCharge');btn.disabled=true;$('#chargeError').textContent='';
-  try{const xs=extras();await post('charge',{date:f.get('date'),context:f.get('context'),catalog:f.get('catalog'),quantity:f.get('quantity'),note:f.get('note'),players:ids,quantities:Object.fromEntries(ids.filter(id=>qtys[id]!=null).map(id=>[id,qtys[id]])),extra:xs});rememberDate(f.get('date'));lastCharge={cat:f.get('catalog'),ctx:f.get('context'),note:f.get('note')||''};await load();render();done(`Gebucht für ${ids.length} Spieler${xs.length?` (${xs.length+1} Posten)`:''}`)}catch(err){$('#chargeError').textContent=err.message;toast(err.message,true);btn.disabled=false}};
+  try{const xs=extras();await post('charge',{date:f.get('date'),context:f.get('context'),catalog:f.get('catalog'),quantity:f.get('quantity'),note:f.get('note'),players:ids,quantities:Object.fromEntries(ids.filter(id=>qtys[id]!=null).map(id=>[id,qtys[id]])),extra:xs});rememberDate(f.get('date'));lastCharge={cat:f.get('catalog'),ctx:f.get('context'),note:f.get('note')||''};await load();render();UI.ok('#submitCharge');done(`Gebucht für ${ids.length} Spieler${xs.length?` (${xs.length+1} Posten)`:''}`)}catch(err){$('#chargeError').textContent=err.message;toast(err.message,true);btn.disabled=false}};
  update();
 }
 
@@ -451,7 +482,7 @@ function playersView(){
  $('#searchAccounts').oninput=filter;$$('input[name=pf]').forEach(i=>i.onchange=filter);
  $('#pSort').onclick=()=>{localStorage.setItem('mk-psort',byOpen?'az':'open');playersView()};
  $('#addPlayer').onclick=()=>playerDialog();
- $('#addList').onclick=()=>dialog(`<h2>Spieler per Liste anlegen</h2><p class="muted small">Einen Namen pro Zeile einfügen, z. B. aus Excel oder einer WhatsApp-Gruppe. Nummern, Aufzählungszeichen und Telefonnummern am Zeilenanfang werden entfernt. Vorhandene Namen werden übersprungen.</p>${field('Namen',`<textarea name="names" rows="10" placeholder="Max Mustermann\nErik Beispiel"></textarea>`)}<p class="muted small" id="listCount"></p>`,'Anlegen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{const r=await post('players_bulk',{names:parseNames(f.get('names'))});await load();closeSheet();render();done(`${r.added} Spieler angelegt${r.skipped?`, ${r.skipped} schon vorhanden`:''}`)}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});$$('.account').forEach(b=>{const n=b.querySelector('.row-main b');if(n)n.style.viewTransitionName='pn'+b.dataset.id;b.onclick=()=>nav(()=>{playerId=+b.dataset.id;render()},1)});
+ $('#addList').onclick=()=>dialog(`<h2>Spieler per Liste anlegen</h2><p class="muted small">Einen Namen pro Zeile einfügen, z. B. aus Excel oder einer WhatsApp-Gruppe. Nummern, Aufzählungszeichen und Telefonnummern am Zeilenanfang werden entfernt. Vorhandene Namen werden übersprungen.</p>${field('Namen',`<textarea name="names" rows="10" placeholder="Max Mustermann\nErik Beispiel"></textarea>`)}<p class="muted small" id="listCount"></p>`,'Anlegen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{const r=await post('players_bulk',{names:parseNames(f.get('names'))});await load();closeSheet();render();done(`${r.added} Spieler angelegt${r.skipped?`, ${r.skipped} schon vorhanden`:''}`)}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});$$('.account').forEach(b=>{const n=b.querySelector('.row-main b');if(n&&+b.dataset.id===pnBack)n.style.viewTransitionName='pn'+b.dataset.id;b.onclick=()=>{$$('.account .row-main b').forEach(x=>x.style.viewTransitionName='');if(n)n.style.viewTransitionName='pn'+b.dataset.id;nav(()=>{playerId=+b.dataset.id;render()},1)}});pnBack=null;
 }
 function playerView(p){
  const es=charges(p.id),entries=state.entries.filter(e=>e.player===p.id&&inSeason(e)),open=openAmount(es);
@@ -459,7 +490,7 @@ function playerView(p){
  (p.photo?`<div class="player-top"><img class="player-photo" src="${esc(p.photo)}" alt="">${profileChips(p)}</div>`:profileChips(p))+`<section class="hero small"><div class="hero-label">Noch offen</div><div class="hero-value">${eur(open)}</div><div class="hero-stats ${es.some(e=>!['Strafen','Getränke'].includes(e.category))?'three':''}"><div><span>Strafen</span><b>${eur(sum(es.filter(e=>e.category==='Strafen')))}</b></div><div><span>Getränke</span><b>${eur(sum(es.filter(e=>e.category==='Getränke')))}</b></div>${es.some(e=>!['Strafen','Getränke'].includes(e.category))?`<div><span>Beiträge & Übertrag</span><b>${eur(sum(es.filter(e=>!['Strafen','Getränke'].includes(e.category))))}</b></div>`:''}</div>
   <div class="duo"><button class="btn light" id="pay">${icon('wallet')}Zahlung erfassen</button>${open>0?`<button class="btn light" id="remind">${icon('send')}Erinnern</button>`:''}</div>${open>0?`<button class="btn light wide" id="payAll">${icon('check')}Alles bezahlt (${eur(open)})</button>`:''}</section>
  <section class="panel"><div class="panel-head"><h2>Buchungen</h2><button class="textbtn small" id="playerCard">${icon('share')} Kontoauszug</button></div><div class="list">${entries.map(e=>entryRow(e,{account:true})).join('')||empty('Keine Buchungen in dieser Saison.')}</div></section>`;
- $('#backBtn').onclick=()=>nav(()=>{playerId=null;render()},0);{const h=$('.pagehead h1');if(h)h.style.viewTransitionName='pn'+p.id}$('#editPlayer').onclick=()=>playerDialog(p);if($('#addProfile'))$('#addProfile').onclick=()=>playerDialog(p);$('#pay').onclick=()=>paymentDialog(p);$('#playerCard').onclick=()=>playerCard(p);if($('#remind'))$('#remind').onclick=()=>remindDialog(p,es);if($('#payAll'))$('#payAll').onclick=()=>payOpenDialog(p,es);bindEntries();
+ $('#backBtn').onclick=()=>{pnBack=p.id;nav(()=>{playerId=null;render()},0)};{const h=$('.pagehead h1');if(h)h.style.viewTransitionName='pn'+p.id}$('#editPlayer').onclick=()=>playerDialog(p);if($('#addProfile'))$('#addProfile').onclick=()=>playerDialog(p);$('#pay').onclick=()=>paymentDialog(p);$('#playerCard').onclick=()=>playerCard(p);if($('#remind'))$('#remind').onclick=()=>remindDialog(p,es);if($('#payAll'))$('#payAll').onclick=()=>payOpenDialog(p,es);bindEntries();
 }
 // Vorlagen für die Zahlungserinnerung. Platzhalter: {vorname} {name} {betrag} {monate} {monat} {link} {mannschaft}
 const REMINDER_TPLS=[
@@ -830,7 +861,7 @@ function tallyView(){
  $$('.tstep [data-t]').forEach(b=>b.onclick=()=>{const i=$(`.tcount[data-id="${b.dataset.id}"]`);i.value=Math.max(0,(parseInt(i.value,10)||0)+(+b.dataset.t));upd()});
  $$('.tcount').forEach(i=>{i.oninput=upd;i.onfocus=()=>i.select()});upd();
  $('#tallyForm').onsubmit=async e=>{e.preventDefault();const cs=counts();if(!cs.length)return;const btn=$('#tallySave');btn.disabled=true;
-  try{await post('charge',{date:$('#tallyDate').value,players:cs.map(([id])=>id),catalog:tallyCat,quantity:1,quantities:Object.fromEntries(cs),context:'Sonstiges',note:'Strichliste'});await load();rememberDate($('#tallyDate').value);tallyView();window.scrollTo(0,0);done(`${cs.reduce((s,[,q])=>s+q,0)} Striche für ${cs.length} Spieler gebucht`)}
+  try{await post('charge',{date:$('#tallyDate').value,players:cs.map(([id])=>id),catalog:tallyCat,quantity:1,quantities:Object.fromEntries(cs),context:'Sonstiges',note:'Strichliste'});await load();rememberDate($('#tallyDate').value);tallyView();window.scrollTo(0,0);UI.ok('#tallySave');done(`${cs.reduce((s,[,q])=>s+q,0)} Striche für ${cs.length} Spieler gebucht`)}
   catch(err){toast(err.message,true);btn.disabled=false}};
 }
 // ---------- Mehr ----------
