@@ -106,6 +106,7 @@ function render(){
  $$('#tabbar [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===parentOf(view)));
  document.body.dataset.view=view;
  if(state.empty&&view==='overview')return welcomeView();
+ if(state.empty&&!['more','settings'].includes(view))return setupFirstView();
  ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,games:gamesView,kit:kitView,settings:settingsView,more:moreView}[view])();
 }
 const head=(title,sub='',action='',back='')=>`<div class="pagehead">${back?`<button class="iconbtn back" id="backBtn" aria-label="Zurück">${icon('back')}</button>`:''}<div class="ph-text"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action?`<div class="ph-actions">${action}</div>`:''}</div>`;
@@ -128,6 +129,12 @@ function welcomeView(){
  <div class="welcome-cards"><label class="choice" for="welcomeFile">${icon('upload')}<b>Bestehende Daten übernehmen</b><span>Eine teamtaler-Sicherung (.json), zum Beispiel von einem anderen Gerät, oder die Datenbank der früheren Windows-App (.sqlite) auswählen.</span><span class="small">Mit Cloud-Sync? Unter Verwaltung → Cloud-Synchronisation mit deinem Sync-Code verbinden.</span><input type="file" id="welcomeFile" accept=".sqlite,.json,application/json" hidden></label>
  <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison, Logo und Farben in wenigen Schritten einrichten. Ein Beispiel-Strafenkatalog ist auf Wunsch gleich dabei.</span></button></div></div>`;
  $('#welcomeNew').onclick=setupWizard;$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
+}
+// Vor dem Einrichten: andere Ansichten verweisen auf den Assistenten statt leer zu sein
+function setupFirstView(){
+ const t=(SIDE.find(x=>x[0]===view)||[])[2]||'teamtaler';
+ $('#content').innerHTML=head(esc(t))+`<section class="panel setupfirst"><img class="clublogo big" src="${logoSrc()}" alt=""><h2>Zuerst die Mannschaft einrichten</h2><p class="muted">Name, Saison und auf Wunsch ein Beispiel-Strafenkatalog. Das dauert etwa eine Minute, danach ist alles hier nutzbar.</p><div class="btnrow"><button class="btn primary" id="sfSetup">${icon('plus')}Jetzt einrichten</button><button class="btn" id="sfImport">${icon('upload')}Bestehende Daten übernehmen</button></div></section>`;
+ $('#sfSetup').onclick=setupWizard;$('#sfImport').onclick=()=>show('overview');
 }
 function setupWizard(){
  const d=new Date(),y=d.getMonth()+1>=7?d.getFullYear():d.getFullYear()-1;let logo=null;
