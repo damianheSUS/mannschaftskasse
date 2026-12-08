@@ -218,6 +218,10 @@ function welcomeView(){
 let installEvt=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(view==='overview'&&!state?.empty)render()});
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+// iPhone/iPad im Browser: Die App auf dem Home-Bildschirm hat dort einen eigenen Speicher.
+const iosBrowser=()=>(/iP(hone|ad|od)/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1))&&!standalone();
+// Sync-Code in Adresse und Start-Adresse legen, damit „Zum Home-Bildschirm“ ihn mitnimmt
+function carrySync(){if(typeof Sync==='undefined'||!iosBrowser())return;try{if(Sync.enabled()){const c=Sync.code();history.replaceState(null,'',location.pathname+'#sync='+c);Theme.setStart('#sync='+c)}else{Theme.setStart('')}}catch{}}
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function installPanel(){
  if(standalone()||state.empty||state.meta.demo||localStorage.getItem('mk-install-hint'))return '';
@@ -1164,7 +1168,8 @@ async function startSync(){
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
  window.addEventListener('online',()=>syncNow());
  setInterval(()=>{if(document.visibilityState==='visible')syncNow()},60000);
- const h=location.hash.match(/sync=(MK1-[A-Za-z0-9_-]+)/);if(h){history.replaceState(null,'',location.pathname);joinDialog(h[1])}
+ const h=location.hash.match(/sync=(MK1-[A-Za-z0-9_-]+)/);if(h){history.replaceState(null,'',location.pathname);if(!(Sync.enabled()&&Sync.code()===h[1]))joinDialog(h[1])}
+ carrySync();
 }
 function syncPanel(){
  if(typeof Sync==='undefined')return '';
@@ -1195,8 +1200,9 @@ function shareDialog(){
  $('#copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(c);toast('Code kopiert')}catch{$('#syncCode').select();toast('Code markiert, bitte kopieren')}};
  if($('#shareCode'))$('#shareCode').onclick=()=>navigator.share({title:'Sync-Code Mannschaftskasse',text:c}).catch(()=>{});
 }
+function homeHint(){dialog(`<h2>Jetzt zum Home-Bildschirm hinzufügen</h2><p>Tippe in Safari auf <b>Teilen</b> und dann auf <b>Zum Home-Bildschirm</b>.</p><p class="muted small">Der Sync-Code wird dabei mitgenommen. Öffne danach teamtaler über das neue Symbol und tippe dort einmal auf „Verbinden“. Die App auf dem Home-Bildschirm hat bei Apple einen eigenen Speicher, deshalb ist dieser eine Schritt nötig.</p>`,'Verstanden',()=>{closeSheet()})}
 function joinDialog(pre){
- dialog(`<h2>Mit Sync-Code verbinden</h2><p class="muted small">${pre?'Der Code aus der Einladung ist schon eingefügt. Einfach auf „Verbinden“ tippen.':'Den Code vom anderen Handy hier einfügen: lange ins Feld tippen und „Einsetzen“ wählen.'}${state&&!state.empty?' <b>Die Daten auf diesem Gerät werden durch den Stand aus der Cloud ersetzt</b> (vorher wird automatisch gesichert).':''}</p>${field('Sync-Code',`<textarea name="code" rows="4" spellcheck="false" placeholder="MK1-…">${esc(pre||'')}</textarea>`)}`,'Verbinden',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await Sync.join(f.get('code'));await Theme.init();await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();toast('Verbunden. Die Kasse ist jetzt synchron.')}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
+ dialog(`<h2>Mit Sync-Code verbinden</h2><p class="muted small">${pre?'Der Code aus der Einladung ist schon eingefügt. Einfach auf „Verbinden“ tippen.':'Den Code vom anderen Handy hier einfügen: lange ins Feld tippen und „Einsetzen“ wählen.'}${state&&!state.empty?' <b>Die Daten auf diesem Gerät werden durch den Stand aus der Cloud ersetzt</b> (vorher wird automatisch gesichert).':''}</p>${field('Sync-Code',`<textarea name="code" rows="4" spellcheck="false" placeholder="MK1-…">${esc(pre||'')}</textarea>`)}`,'Verbinden',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await Sync.join(f.get('code'));await Theme.init();await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();toast('Verbunden. Die Kasse ist jetzt synchron.');carrySync();if(iosBrowser())setTimeout(homeHint,600)}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
 }
 // Startschutz: zeigt bei Problemen eine Meldung mit Reparatur-Knopf statt einer leeren Seite.
 let booted=false;

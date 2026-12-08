@@ -54,12 +54,16 @@ const Theme=(()=>{
   // App-Symbol für „Zum Home-Bildschirm“ (iOS liest apple-touch-icon beim Hinzufügen aus)
   let iconFor=null;
   let manifestUrl=null;
+  // startHash: z. B. '#sync=…', damit iOS beim Hinzufügen zum Home-Bildschirm den Sync-Code mitnimmt
+  let lastIcons=null,startHash='';
+  function setStart(h){startHash=h||'';return setManifest(lastIcons)}
   async function setManifest(icons){
+    lastIcons=icons;
     const link=document.querySelector('link[rel="manifest"]');if(!link)return;
     if(manifestUrl){URL.revokeObjectURL(manifestUrl);manifestUrl=null}
-    if(!icons){link.href='manifest.webmanifest';return}
+    if(!icons&&!startHash){link.href='manifest.webmanifest';return}
     try{const base=await (await fetch('manifest.webmanifest')).json(),root=new URL('./',location.href).href;
-      const m={...base,id:root,start_url:root,scope:root,icons};
+      const m={...base,id:root,start_url:root+startHash,scope:root,icons:icons||base.icons.map(i=>({...i,src:new URL(i.src,root).href}))};
       manifestUrl=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));link.href=manifestUrl}catch{}
   }
   async function touchIcon(){
@@ -168,5 +172,5 @@ const Theme=(()=>{
     try{const b=await (await fetch(src)).blob();return await new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b)})}catch{return null}
   }
   const swatch=(p,dark=false)=>{const t=tokens(p,dark);return `linear-gradient(135deg,${t['--hero-a']},${t['--hero-b']})`};
-  return {PALETTES,cutout,init,set,get:()=>({...current}),apply,readLogo,logoUrl,pdfColors,pdfLogo,swatch,tokens,isDark};
+  return {PALETTES,cutout,init,set,get:()=>({...current}),apply,readLogo,logoUrl,pdfColors,pdfLogo,swatch,tokens,isDark,setStart};
 })();
