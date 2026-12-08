@@ -10,8 +10,13 @@ const Store=(()=>{
     if(!dbp)dbp=new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>r.result.createObjectStore(KV);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error||Error('Der Gerätespeicher ist nicht verfügbar.'))});
     return dbp;
   }
-  async function get(key){const d=await db();return new Promise((res,rej)=>{const r=d.transaction(KV).objectStore(KV).get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
-  async function putMany(pairs){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(KV,'readwrite');const s=t.objectStore(KV);for(const [k,v] of pairs)s.put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error||Error('Speichern fehlgeschlagen.'));t.onabort=()=>rej(t.error||Error('Speichern fehlgeschlagen. Ist der Gerätespeicher voll?'))})}
+  // Mehrere Mannschaften: jede hat eigene Daten, Sicherungen, Sync und Darstellung. Die erste nutzt die bisherigen Schlüssel.
+  const TEAM_KEYS=['data','backups','sync','prefs'];
+  let team='';try{team=localStorage.getItem('mk-team')||''}catch{}
+  const K=k=>team&&TEAM_KEYS.includes(k)?team+':'+k:k;
+  async function getRaw(key){const d=await db();return new Promise((res,rej)=>{const r=d.transaction(KV).objectStore(KV).get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+  async function get(key){key=K(key);const d=await db();return new Promise((res,rej)=>{const r=d.transaction(KV).objectStore(KV).get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+  async function putMany(pairs,raw=false){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(KV,'readwrite');const s=t.objectStore(KV);for(const [k,v] of pairs)if(v===undefined)s.delete(raw?k:K(k));else s.put(v,raw?k:K(k));t.oncomplete=()=>res();t.onerror=()=>rej(t.error||Error('Speichern fehlgeschlagen.'));t.onabort=()=>rej(t.error||Error('Speichern fehlgeschlagen. Ist der Gerätespeicher voll?'))})}
 
   // ---------- Hilfen ----------
   const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`};
@@ -234,6 +239,24 @@ const Store=(()=>{
       const v=String(b.code||'').trim();if(v.length>8000)throw Error('Der Widget-Code ist zu lang.');
       if(v&&!/fussball\.de/i.test(v))throw Error('Das sieht nicht nach einem Widget-Code von fussball.de aus.');
       d.meta.fbWidget=v;b={length:v.length};
+    }else if(action==='import_table'){
+      // Übernahme aus einer fremden Tabelle (Excel/CSV): Spieler, Belastungen, Zahlungen, optional Katalog
+      const rows=(Array.isArray(b.charges)?b.charges:[]).slice(0,20000),pays=(Array.isArray(b.payments)?b.payments:[]).slice(0,20000);
+      const names=[...new Set([...(b.players||[]),...rows.map(r=>r.player),...pays.map(r=>r.player)].map(n=>clean(n,100)).filter(Boolean))];
+      const pidOf={};let np=0,nc=0,sum=0,npay=0,ncat=0;
+      for(const n of names){let p=d.players.find(p=>p.name.toLowerCase()===n.toLowerCase());if(!p){p={id:nextId(d,'players'),name:n,active:1};d.players.push(p);np++}pidOf[n.toLowerCase()]=p.id}
+      for(const c of (Array.isArray(b.catalog)?b.catalog:[]).slice(0,300)){const name=clean(c.name,180);if(!name||d.catalog.some(x=>x.name.toLowerCase()===name.toLowerCase()))continue;const cents=money(c.amount);if(cents<=0)continue;d.catalog.push({id:nextId(d,'catalog'),name,cents,unit:c.drink?'Getränke':'fix',context:'',note:'',active:1});ncat++}
+      for(const r of rows){const pid=pidOf[clean(r.player,100).toLowerCase()];if(!pid)continue;const dt=validDate(r.date),cents=money(r.amount);if(cents<=0)continue;
+        const q=r.quantity?wholeQty(String(r.quantity),'Ungültige Anzahl in der Tabelle.'):1;
+        addEntry(d,'charge',dt,pid,r.drink?'Getränke':'Strafen',clean(r.label,180)||'Übernahme',cents,q,clean(r.note,300),'import');nc++;sum+=cents}
+      for(const r of pays){const pid=pidOf[clean(r.player,100).toLowerCase()];if(!pid)continue;const dt=validDate(r.date);let budget=money(r.amount);if(budget<=0)continue;
+        const ms=[...new Set(d.entries.filter(e=>e.kind==='charge'&&!e.cancelled&&e.player===pid&&e.cents>allocatedTo(d,e.id)).map(e=>e.date.slice(0,7)))].sort();
+        for(const month of ms){if(budget<=0)break;
+          const alloc=[];for(const e of d.entries.filter(e=>e.kind==='charge'&&!e.cancelled&&e.player===pid&&e.date.slice(0,7)===month).sort((a,c)=>a.date<c.date?-1:a.date>c.date?1:a.id-c.id)){const open=e.cents-allocatedTo(d,e.id),take=Math.min(open,budget);if(take<=0)continue;alloc.push({id:e.id,cents:take});budget-=take}
+          const amount=alloc.reduce((s,x)=>s+x.cents,0);if(!amount)continue;
+          const p=addEntry(d,'payment',dt<month+'-01'?month+'-01':dt,pid,'Zahlung','Zahlung für '+month,amount,1,'Übernahme','import');for(const x of alloc)d.allocations.push({payment:p.id,charge:x.id,cents:x.cents});npay++}}
+      if(!np&&!nc&&!npay&&!ncat)throw Error('In der Tabelle wurde nichts gefunden, das sich übernehmen lässt.');
+      b={players:np,charges:nc,cents:sum,payments:npay,catalog:ncat,file:clean(b.file,120)};
     }else if(action==='pay_open'){
       // Alles Offene eines Spielers auf einmal als bezahlt buchen (eine Zahlung je Monat)
       const dt=validDate(b.date),pid=+b.player,ms=[...new Set((b.months||[]).map(validMonth))].sort(),note=clean(b.note);
@@ -273,6 +296,12 @@ const Store=(()=>{
       if(b.remove){f.expenses=f.expenses.filter(x=>x.id!==+b.remove);b={fund:f.id,removed:+b.remove}}
       else{const label=clean(b.label),amount=money(b.amount),dt=validDate(b.date);if(!label||amount<=0)throw Error('Bitte Text und einen positiven Betrag eingeben.');
         f.expenses.push({id:nextId(d,'fundExpenses'),date:dt,label,cents:amount});b={fund:f.id,label,cents:amount,date:dt}}
+    }else if(action==='pp_map'){
+      // Gemerkte Zuordnung PayPal-Name → Spieler, damit sie per Sync auf allen Geräten gilt
+      const m=d.meta.ppMap&&typeof d.meta.ppMap==='object'?d.meta.ppMap:(d.meta.ppMap={});
+      for(const [k,v] of Object.entries(b.map||{})){const key=clean(k,100).toLowerCase(),pid=+v;if(key&&d.players.some(p=>p.id===pid))m[key]=pid}
+      const ks=Object.keys(m);if(ks.length>500)for(const k of ks.slice(0,ks.length-500))delete m[k];
+      b={count:Object.keys(b.map||{}).length};
     }else if(action==='mark'){
       // Kleine Merker (erinnert, übersprungen, Monatsabschluss), damit sie über den Sync auf allen Geräten gleich sind
       const key=String(b.key||'');if(!/^(sent|skip|paid)-\d{4}-\d{2}$|^close-\d{4}-\d{2}$|^fsent-\d+$|^start$/.test(key))throw Error('Ungültiger Merker.');
@@ -332,6 +361,18 @@ const Store=(()=>{
   }
   function summarize(d){const live=d.entries.filter(e=>!e.cancelled);return {team:d.meta.team,players:d.players.length,catalog:d.catalog.length,entries:d.entries.length,charges:live.filter(e=>e.kind==='charge').reduce((s,e)=>s+e.cents,0)}}
   async function restore(d){if(d.prefs&&typeof d.prefs==='object'){const p={};if(typeof d.prefs.palette==='string')p.palette=d.prefs.palette;if(typeof d.prefs.mode==='string')p.mode=d.prefs.mode;if(typeof d.prefs.logo==='string'&&d.prefs.logo.startsWith('data:image/'))p.logo=d.prefs.logo;await setPrefs(p)}delete d.prefs;const before=isEmpty()?null:clone(data);audit(d,'restore',{note:'Sicherung wiederhergestellt'});await commit(d,before)}
+  // ---------- Mehrere Mannschaften auf einem Gerät ----------
+  async function teamIds(){const ids=(await getRaw('teams'))||[''];return ids.includes('')?ids:['',...ids]}
+  async function teams(){
+    const out=[];for(const id of await teamIds()){const d=await getRaw(id?id+':data':'data'),pr=await getRaw(id?id+':prefs':'prefs');
+      out.push({id,active:id===team,team:d?.meta?.team||'Neue Mannschaft',setup:!!(d&&(d.meta?.setup||d.players?.length||d.entries?.length)),players:(d?.players||[]).filter(p=>p.active).length,logo:pr?.logo||null})}
+    return out.filter(t=>t.setup||t.active)}
+  const currentTeam=()=>team;
+  function switchTeam(id){try{if(id)localStorage.setItem('mk-team',id);else localStorage.removeItem('mk-team')}catch{}}
+  async function addTeam(){const id='t'+Date.now().toString(36),ids=await teamIds();ids.push(id);await putMany([['teams',ids]],true);switchTeam(id);return id}
+  async function removeTeam(id){
+    const ids=await teamIds();if(!id||!ids.includes(id))throw Error('Diese Mannschaft kann nicht entfernt werden.');
+    await putMany([['teams',ids.filter(x=>x!==id)],...TEAM_KEYS.map(k=>[id+':'+k,undefined])],true);if(team===id)switchTeam('')}
   // ---------- Demo mit Beispieldaten (rein lokal, rückstandslos entfernbar) ----------
   const demoBegin=()=>stamp();
   async function demoFinish(t0){data.meta.demo=1;lastChange=null;const b=((await get('backups'))||[]).filter(x=>x.time<t0);await putMany([['data',data],['backups',b]]);return view()}
@@ -496,5 +537,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();

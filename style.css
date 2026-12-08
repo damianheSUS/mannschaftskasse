@@ -352,3 +352,7 @@ i.pen,.sbar.pen i{background:var(--pen)}i.drk{background:var(--drk)}
 .welcome-demo{text-align:center;margin:18px 0 0}
 .demobar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--warn-soft);border-radius:var(--radius-sm);padding:10px 14px;margin:6px 0 4px;font-size:14px}.demobar .textbtn{white-space:nowrap}
 .panel-head .textbtn{white-space:nowrap}
+.steps{margin:0 0 12px;padding-left:22px;line-height:1.6}
+.imgrid{grid-template-columns:1fr 1fr}.imcols{display:grid;gap:8px;margin:4px 0 8px}.imcol{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}.imcol span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.imcol select{width:auto;flex:none;min-height:40px}.impreview{margin-top:12px}.impreview table{font-size:12px}
+.team-chev{display:none;width:16px;height:16px;flex:none;color:var(--muted)}.switchable{cursor:pointer}.switchable .team-chev{display:block}#side .brand.switchable:hover{opacity:.85}.btn.wide{width:100%;justify-content:center;margin-top:12px}.textbtn.danger{color:var(--danger,#c0392b)}
+#topTeam{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}

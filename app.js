@@ -64,7 +64,8 @@ const ICONS={
  bus:'<rect x="4" y="3.5" width="16" height="14" rx="3"/><path d="M4 11h16M8 21v-3.5M16 21v-3.5"/><circle cx="8" cy="14.5" r=".8"/><circle cx="16" cy="14.5" r=".8"/>',
  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
  share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
- flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'
+ flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+ down:'<path d="m7 10 5 5 5-5"/>'
 };
 // Symbole für den Strafenkatalog: Uicons by Flaticon (Auswahl, siehe vendor/uicons)
 const CAT_ICONS=[["whistle", "Pfeife"], ["football", "Fußball"], ["goal-net", "Tor"], ["rectangle-vertical", "Karte"], ["shirt-running", "Trikot"], ["shirt", "Shirt"], ["socks", "Stutzen"], ["shoe-prints", "Schuhe"], ["running", "Laufen"], ["stopwatch", "Stoppuhr"], ["clock", "Uhr"], ["alarm-clock", "Wecker"], ["hourglass", "Sanduhr"], ["time-fast", "Zu spät"], ["calendar-xmark", "Abgesagt"], ["smartphone", "Handy"], ["phone-call", "Anruf"], ["comment-alt-dots", "Chat"], ["megaphone", "Megafon"], ["volume", "Laut"], ["microphone", "Mikro"], ["beer", "Bier"], ["beer-mug-empty", "Bierkrug"], ["glass-cheers", "Anstoßen"], ["drink-alt", "Getränk"], ["cocktail-alt", "Cocktail"], ["mug-hot", "Kaffee"], ["cup-straw", "Becher"], ["bottle-droplet", "Flasche"], ["water", "Wasser"], ["glass", "Glas"], ["pizza-slice", "Pizza"], ["hamburger-soda", "Essen"], ["ice-cream", "Eis"], ["cake-birthday", "Geburtstag"], ["party-horn", "Party"], ["gift", "Geschenk"], ["smoking", "Rauchen"], ["car-side", "Auto"], ["bus", "Bus"], ["bed", "Verschlafen"], ["door-open", "Tür"], ["sign-out-alt", "Gehen"], ["key", "Schlüssel"], ["ban", "Verbot"], ["cross", "Kreuz"], ["angry", "Wütend"], ["sad-tear", "Traurig"], ["heart-crack", "Herz"], ["flame", "Feuer"], ["bolt", "Blitz"], ["flag", "Fahne"], ["trophy", "Pokal"], ["medal", "Medaille"], ["ticket", "Ticket"], ["hand", "Hand"], ["hands-clapping", "Klatschen"], ["trash-xmark", "Müll"], ["user-slash", "Fehlt"], ["euro", "Euro"], ["coins", "Münzen"], ["receipt", "Beleg"], ["broom", "Besen"], ["umbrella", "Schirm"], ["snowflake", "Kälte"], ["sun", "Sonne"], ["moon", "Nacht"], ["camera", "Foto"], ["music", "Musik"], ["book", "Buch"], ["star", "Stern"], ["exclamation", "Achtung"], ["interrogation", "Frage"], ["triangle-warning", "Warnung"], ["dice", "Würfel"], ["bomb", "Bombe"], ["skull", "Totenkopf"], ["dizzy", "Schwindlig"]];
@@ -86,6 +87,8 @@ function shell(){
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
  $$('[data-view]').forEach(b=>b.onclick=()=>{if(b.dataset.view==='players')playerId=null;if(b.dataset.view==='funds')fundId=null;show(b.dataset.view)});
  $('#seasonSelect').onchange=e=>{season=e.target.value;render()};
+ $('.top-team').insertAdjacentHTML('beforeend',icon('down','team-chev'));
+ $('.top-team').onclick=()=>{if(teamList.length>1)teamSheet()};$('#side .brand').onclick=()=>{if(teamList.length>1)teamSheet()};
 }
 function toast(text,error=false,undo=false){let t=$('#toast');if(t.showPopover){try{t.hidePopover()}catch{}try{t.showPopover()}catch{}}t.innerHTML=icon(error?'alert':'check')+`<span>${esc(text)}</span>`+(undo?`<button type="button" id="undoBtn">${icon('undo')}Rückgängig</button>`:'');t.className='show'+(error?' error':'')+(undo?' undo':'');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.className='',error?8000:undo?7000:3000);
  if(undo)$('#undoBtn').onclick=async()=>{t.className='';try{await Store.undo();syncFull();await load();render();toast('Rückgängig gemacht')}catch(e){toast(e.message,true)}}}
@@ -99,7 +102,7 @@ let settingsSec=null;
 function show(v){if(v!==view)settingsSec=null;view=v;render();window.scrollTo(0,0)}
 const parentOf=v=>['recent','funds','report','stats','kit','games','settings'].includes(v)?'more':v;
 function render(){
- $('#topTeam').textContent=state.meta.team;$('#sideBrand').textContent=state.empty?'teamtaler':state.meta.team;$('#sideTeam').textContent=state.empty?'':'Mannschaftskasse';document.title=state.empty?'teamtaler':state.meta.team;$('#sideNote').textContent=hasSync()?'Cloud-Sync aktiv, verschlüsselt':'Daten nur auf diesem Gerät';
+ $('#topTeam').textContent=state.meta.team;{const multi=teamList.length>1;for(const el of [$('.top-team'),$('#side .brand')]){el.classList.toggle('switchable',multi);if(multi){el.setAttribute('role','button');el.tabIndex=0;el.setAttribute('aria-label','Mannschaft wechseln')}else{el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-label')}}}$('#sideBrand').textContent=state.empty?'teamtaler':state.meta.team;$('#sideTeam').textContent=state.empty?'':'Mannschaftskasse';document.title=state.empty?'teamtaler':state.meta.team;$('#sideNote').textContent=hasSync()?'Cloud-Sync aktiv, verschlüsselt':'Daten nur auf diesem Gerät';
  const seasons=new Set([state.meta.season,season]);const start=state.meta.season.slice(5);state.entries.forEach(e=>{let y=+e.date.slice(0,4);if(e.date.slice(5,7)<start)y--;seasons.add(y+'-'+start)});
  $('#seasonSelect').innerHTML=options([...seasons].sort().reverse(),x=>x,x=>`Saison ${x.slice(0,4)}/${String(+x.slice(0,4)+1).slice(2)}`,season);
  $$('.sidenav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
@@ -128,7 +131,7 @@ $('#dialog')?.addEventListener('click',e=>{if(e.target.id==='dialog')closeSheet(
 // ---------- Willkommen / Import ----------
 function welcomeView(){
  $('#content').innerHTML=`<div class="welcome"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h1>Willkommen bei teamtaler</h1><p class="welcome-lead">Die Mannschaftskasse, die einfach funktioniert.</p><p>Strafen, Getränke und Beiträge mit zwei Fingertipps erfassen. Wer noch zahlen muss, siehst du auf einen Blick und erinnerst ihn direkt per WhatsApp. Monatsbericht und Kassenbuch kommen als fertiges PDF.</p><p class="small">Kein Konto, keine Zettel, keine Excel-Liste. Deine Daten bleiben auf deinem Gerät, Cloud-Sync ist optional.</p>
- <div class="welcome-cards"><label class="choice" for="welcomeFile">${icon('upload')}<b>Bestehende Daten übernehmen</b><span>Eine teamtaler-Sicherung (.json), zum Beispiel von einem anderen Gerät, oder die Datenbank der früheren Windows-App (.sqlite) auswählen.</span><span class="small">Mit Cloud-Sync? Unter Verwaltung → Cloud-Synchronisation mit deinem Sync-Code verbinden.</span><input type="file" id="welcomeFile" accept=".sqlite,.json,application/json" hidden></label>
+ <div class="welcome-cards"><label class="choice" for="welcomeFile">${icon('upload')}<b>Bestehende Daten übernehmen</b><span>Deine bisherige Kasse als Excel- oder CSV-Tabelle, oder eine teamtaler-Sicherung (.json) von einem anderen Gerät.</span><span class="small">Mit Cloud-Sync? Unter Verwaltung → Cloud-Synchronisation mit deinem Sync-Code verbinden.</span><input type="file" id="welcomeFile" accept=".xlsx,.csv,.json,.sqlite,application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
  <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison, Logo und Farben in wenigen Schritten einrichten. Ein Beispiel-Strafenkatalog ist auf Wunsch gleich dabei.</span></button></div><p class="welcome-demo"><button class="textbtn" id="welcomeDemo">Erst mal mit Beispieldaten ansehen</button></p></div>`;
  $('#welcomeNew').onclick=setupWizard;$('#welcomeDemo').onclick=startDemo;$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
 }
@@ -179,6 +182,7 @@ function setupWizard(){
 }
 async function importFile(f){
  if(!f)return toast('Bitte zuerst eine Datei auswählen.',true);
+ if(/\.(xlsx|csv|txt)$/i.test(f.name)||/sheet|csv/.test(f.type))return Importer.open(f);
  let d;try{d=await Store.readBackupFile(f)}catch(err){return toast(err.message,true)}
  const s=Store.summarize(d);
  dialog(`<h2>Daten übernehmen?</h2><div class="summary-box"><b>${esc(s.team)}</b><span>${s.players} Spieler · ${s.catalog} Katalogeinträge · ${s.entries} Buchungen</span></div>${state.empty?'':'<p class="muted">Der aktuelle Datenstand auf diesem Gerät wird ersetzt. Er bleibt vorher unter „Verwaltung › Automatische Sicherungen“ erhalten.</p>'}`,'Übernehmen',()=>({}));
@@ -194,6 +198,26 @@ function birthdayPanel(){
  const list=upcomingBirthdays();if(!list.length)return '';
  const when=x=>x.inDays===0?'Heute':x.inDays===1?'Morgen':`in ${x.inDays} Tagen`;
  return `<section class="panel"><div class="panel-head"><h2>Nächste Geburtstage</h2><span class="muted small">30 Tage</span></div><div class="list">${list.slice(0,6).map(x=>`<button class="row account" data-id="${x.p.id}"><span class="badge-ico bday">${fi('cake-birthday')}</span><span class="row-main"><b>${esc(x.p.name)}</b><small>${x.date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'})} · wird ${x.turns}</small></span><span class="amount ${x.inDays===0?'warn':''}">${when(x)}</span></button>`).join('')}</div></section>`;
+}
+// ---------- Mehrere Mannschaften ----------
+let teamList=[];
+async function loadTeams(){try{teamList=await Store.teams()}catch{teamList=[]}}
+async function teamSheet(){
+ await loadTeams();
+ dialog(`<h2>Mannschaft wechseln</h2><div class="list">${teamList.map(t=>`<button type="button" class="row teamrow" data-team="${esc(t.id)}"><img class="clublogo" src="${esc(t.logo||'icons/logo.png')}" alt=""><span class="row-main"><b>${esc(t.team)}</b><small>${t.setup?`${t.players} Spieler`:'noch nicht eingerichtet'}</small></span>${t.active?icon('check','chev'):''}</button>`).join('')}</div>
+  <button type="button" class="btn wide" id="addTeam">${icon('plus')}Mannschaft hinzufügen</button><p class="muted small">Jede Mannschaft hat eigene Spieler, Strafen, Kasse, Sicherungen und einen eigenen Sync-Code.</p>`,'Fertig',()=>{closeSheet();return null});
+ $$('.teamrow').forEach(b=>b.onclick=()=>{const id=b.dataset.team;if(id===Store.currentTeam())return closeSheet();Store.switchTeam(id);location.reload()});
+ $('#addTeam').onclick=addTeam;
+}
+async function addTeam(){try{await Store.addTeam();sessionStorage.setItem('mk-newteam','1');location.reload()}catch(e){toast(e.message,true)}}
+function removeTeamDialog(){
+ dialog(`<h2>„${esc(state.meta.team)}“ entfernen?</h2><p class="muted">Spieler, Buchungen und Sicherungen dieser Mannschaft werden von diesem Gerät gelöscht. Andere Mannschaften bleiben unverändert${hasSync()?', die Kopie in der Cloud bleibt erhalten':''}.</p><button type="button" class="btn" id="rmBackup">${icon('download')}Vorher Sicherung herunterladen</button>`,'Entfernen',()=>null,{danger:true});
+ $('#rmBackup').onclick=downloadBackup;
+ $('#modalForm').onsubmit=async e=>{e.preventDefault();try{await Store.removeTeam(Store.currentTeam());location.reload()}catch(err){$('#formError').textContent=err.message}};
+}
+function teamsPanel(){
+ const extra=!!Store.currentTeam();
+ return `<section class="panel" id="teamsPanel"><div class="panel-head"><h2>Weitere Mannschaften</h2></div><p class="muted small">Kassenwart für mehrere Teams? Jede Mannschaft bekommt ihre eigene Kasse.${teamList.length>1?' Gewechselt wird oben über den Mannschaftsnamen.':''}</p><div class="btnrow">${teamList.length>1?`<button class="btn" id="teamSwitch">Mannschaft wechseln</button>`:''}<button class="btn" id="teamAdd">${icon('plus')}Mannschaft hinzufügen</button></div>${extra?`<button class="textbtn danger" id="teamRemove">Diese Mannschaft von diesem Gerät entfernen</button>`:''}</section>`;
 }
 // Erste Schritte: Checkliste auf der Übersicht, bis alles erledigt oder ausgeblendet ist
 const START_STEPS=()=>[
@@ -572,14 +596,16 @@ function cashView(){
  $('#content').innerHTML=head('Kasse','Echte Geldbewegungen, getrennt von offenen Beträgen.',`<button class="iconbtn" id="csvCash" aria-label="CSV exportieren" title="CSV exportieren">${icon('download')}</button>`)+
  `<section class="hero"><div class="hero-label">${opening?'Kassenbestand':'Erfasste Geldbewegungen'}</div><div class="hero-value">${eur(balance)}</div><div class="hero-sub">Über alle Saisons</div><div class="hero-stats"><div><span>Einnahmen Saison</span><b>${eur(sum(es.filter(e=>!e.cancelled&&['income','payment'].includes(e.kind))))}</b></div><div><span>Ausgaben Saison</span><b>${eur(sum(es.filter(e=>!e.cancelled&&e.kind==='expense')))}</b></div></div></section>
  <div class="duo"><button class="btn tile" id="income">${icon('arrowDown')}Einnahme</button><button class="btn tile" id="expense">${icon('arrowUp')}Ausgabe</button></div>
- <div class="btnrow"><label class="btn">${icon('upload')}PayPal-Abgleich (CSV)<input type="file" id="ppFile" accept=".csv,text/csv,text/plain" hidden></label><button class="btn" id="cashbook">${icon('book')}Kassenbuch PDF</button></div>
+ <div class="btnrow"><label class="btn">${icon('upload')}PayPal-Abgleich (CSV)<input type="file" id="ppFile" accept=".csv,text/csv,text/plain" hidden></label><button type="button" class="textbtn" id="ppHelp">Wie geht das?</button><button class="btn" id="cashbook">${icon('book')}Kassenbuch PDF</button></div>
  ${!opening?notice('Der Anfangsbestand fehlt. Trage den Bestand vor den hier erfassten Geldbewegungen ein. <button class="textbtn" id="opening">Anfangsbestand erfassen</button>'):''}
  <section class="panel"><div class="panel-head"><h2>Geldbewegungen der Saison</h2></div>${monthGroups(es,cashSum)||empty('Noch keine Geldbewegungen in dieser Saison.')}</section>`;
+ $('#ppHelp').onclick=ppHelp;
  $('#ppFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)paypalImport(f)};
  $('#cashbook').onclick=async()=>{try{Store.cashbookPdf(season,'download',{...Theme.pdfColors(),logo:await Theme.pdfLogo()})}catch(err){toast(err.message,true)}};
  $('#csvCash').onclick=()=>Store.csv();$('#income').onclick=()=>cashDialog('income');$('#expense').onclick=()=>cashDialog('expense');if($('#opening'))$('#opening').onclick=()=>cashDialog('opening');bindEntries();
 }
 // ---------- PayPal-Abgleich ----------
+function ppHelp(){dialog(`<h2>PayPal-Abgleich</h2><p class="muted">Zahlungen, die per PayPal eingegangen sind, verbucht teamtaler aus einer Umsatzliste von PayPal. Die PayPal-App kann diese Liste nicht exportieren, daher im Browser:</p><ol class="steps"><li>paypal.com öffnen und anmelden</li><li><b>Aktivitäten</b> › <b>Kontoauszüge</b> bzw. <b>Aktivitäten herunterladen</b></li><li>Format <b>CSV</b> und den Zeitraum wählen, z. B. letzter Monat</li><li>Hier „PayPal-Abgleich (CSV)“ tippen und die Datei auswählen</li></ol><p class="muted small">teamtaler ordnet die Zahlungen den Spielern zu und merkt sich jede Zuordnung. Schon gebuchte Zahlungen werden übersprungen. Die Datei bleibt auf deinem Gerät.</p>`,'Datei auswählen',()=>{closeSheet();$('#ppFile').click();return null})}
 function parseCsv(text){
  text=text.replace(/^\uFEFF/,'');const first=text.split(/\r?\n/)[0]||'',sep=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':(first.match(/\t/g)||[]).length>(first.match(/,/g)||[]).length?'\t':',';
  const rows=[];let row=[],cell='',q=false;
@@ -610,7 +636,7 @@ async function paypalImport(file){
  const h=rows[0].map(x=>x.trim().toLowerCase()),col=(...ns)=>{for(const n of ns){const i=h.findIndex(x=>x===n);if(i>=0)return i}for(const n of ns){const i=h.findIndex(x=>x.includes(n));if(i>=0)return i}return -1};
  const C={date:col('datum','date'),name:col('name'),gross:col('brutto','gross','betrag','amount'),status:col('status'),type:col('typ','type','beschreibung','description'),tx:col('transaktionscode','transaction id','transaktions-id','transaktion'),note:col('hinweis','note','betreff','subject','nachricht','message'),cur:col('währung','currency')};
  if(C.gross<0||C.name<0||C.date<0)return toast('Das sieht nicht nach einem PayPal-Export aus. Es fehlen die Spalten Datum, Name oder Brutto.',true);
- const booked=new Set(state.meta.paypalTx||[]),players=state.players,map=(()=>{try{return JSON.parse(localStorage.getItem('mk-pp-map')||'{}')}catch{return {}}})();
+ const booked=new Set(state.meta.paypalTx||[]),players=state.players,map={...(()=>{try{return JSON.parse(localStorage.getItem('mk-pp-map')||'{}')}catch{return {}}})(),...(state.meta.ppMap||{})};
  let skipped=0,known=0;const items=[];
  for(const r of rows.slice(1)){const g=ppMoney(r[C.gross]),st=C.status>=0?String(r[C.status]||''):'',ty=C.type>=0?String(r[C.type]||''):'',cur=C.cur>=0?String(r[C.cur]||'EUR').trim():'EUR';
   if(!(g>0)||(st&&!/abgeschlossen|completed|erfolgreich|gutgeschrieben/i.test(st))||/bank|umrechnung|conversion|einbehalt|hold|rückbuchung|reversal|erstattung|refund/i.test(ty)||(cur&&cur!=='EUR')){skipped++;continue}
@@ -618,9 +644,10 @@ async function paypalImport(file){
   if(tx&&booked.has(tx)){known++;continue}
   const nm=String(r[C.name]||'').trim(),note=C.note>=0?String(r[C.note]||''):'',mapped=players.find(p=>p.id===map[nm.toLowerCase()]);
   const p=mapped||ppMatch(nm,note,players);items.push({date,name:nm,note,cents:g,tx,player:p?.id||''})}
+ items.sort((a,b)=>(a.player?1:0)-(b.player?1:0));const unclear=items.filter(x=>!x.player).length;
  if(!items.length)return toast(known?`Alle ${known} Zahlungen aus der Datei sind schon gebucht.`:'Keine passenden PayPal-Eingänge in der Datei gefunden.',known?false:true);
  const opts=sel=>`<option value="">Nicht zuordnen</option>`+players.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)}${p.active?'':' (inaktiv)'}</option>`).join('');
- dialog(`<h2>PayPal-Abgleich</h2><p class="muted small">${items.length} Eingänge gefunden${known?`, ${known} schon gebucht`:''}${skipped?`, ${skipped} andere Buchungen ignoriert`:''}. Prüfe die Zuordnung. Gebucht wird höchstens der offene Betrag, älteste Monate zuerst.</p>
+ dialog(`<h2>PayPal-Abgleich</h2><p class="muted small">${items.length} Eingänge gefunden${unclear?` (<b>${unclear} unklar</b>, oben)`:', alle erkannt'}${known?`, ${known} schon gebucht`:''}${skipped?`, ${skipped} andere Buchungen ignoriert`:''}. Prüfe die Zuordnung. Gebucht wird höchstens der offene Betrag, älteste Monate zuerst.</p>
   <div class="pplist">${items.map((it,i)=>`<div class="pprow"><label class="checkline"><input type="checkbox" name="use${i}" ${it.player?'checked':''}><span><b>${esc(it.name||'Unbekannt')}</b> · ${eur(it.cents)} · ${it.date.split('-').reverse().join('.')}${it.note?`<br><small class="muted">${esc(it.note.slice(0,80))}</small>`:''}</span></label><select name="p${i}" aria-label="Spieler für ${esc(it.name)}">${opts(it.player)}</select><small class="ppinfo muted" id="ppi${i}"></small></div>`).join('')}</div>`,'Zahlungen buchen',f=>{(async()=>{
    const btn=$('#modalSubmit');btn.disabled=true;let n=0,sum=0,rest=0;const errs=[];const mp={...map};
    for(const [i,it] of items.entries()){const pid=+f.get('p'+i);if(!f.get('use'+i)||!pid)continue;const o=playerOpen(pid);
@@ -628,7 +655,7 @@ async function paypalImport(file){
     if(o.open<=0){errs.push(`${name(pid)}: nichts offen`);continue}
     const amt=Math.min(it.cents,o.open);
     try{await post('pay_open',{player:pid,months:o.months,date:it.date,amount:(amt/100).toFixed(2),tx:it.tx,method:payMethods().includes('paypal')?'paypal':'',note:'PayPal'+(it.note?' · '+it.note.slice(0,80):'')});await load();n++;sum+=amt;rest+=it.cents-amt}catch(e){errs.push(`${name(pid)}: ${e.message}`)}}
-   try{localStorage.setItem('mk-pp-map',JSON.stringify(mp))}catch{}
+   const nmap={};for(const [k,v] of Object.entries(mp))if((state.meta.ppMap||{})[k]!==v)nmap[k]=v;if(Object.keys(nmap).length){try{await post('pp_map',{map:nmap});await load()}catch{}}try{localStorage.removeItem('mk-pp-map')}catch{}
    closeSheet();render();
    if(errs.length||rest)dialog(`<h2>${n} Zahlungen gebucht</h2><div class="summary-box"><b>${eur(sum)}</b><span>verbucht</span></div>${rest?`<p class="muted">${eur(rest)} lagen über dem offenen Betrag und wurden nicht verbucht (z. B. Guthaben oder Sonderkasse). Die kannst du bei Bedarf als Einnahme erfassen.</p>`:''}${errs.length?`<p class="muted">Nicht gebucht:</p><ul class="muted small">${errs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:''}`,'Fertig',()=>{closeSheet();return null});
    else done(`${n} PayPal-Zahlungen gebucht (${eur(sum)})`)})();return null});
@@ -812,7 +839,7 @@ function gamesView(){
 }
 
 // ---------- Verwaltung ----------
-const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal, Zahlungsarten, Beiträge, Saisonabschluss',['Mannschaft & Saison','Zahlungsarten','Wiederkehrende Beiträge','Saisonabschluss']],
+const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal, Zahlungsarten, Beiträge, Saisonabschluss',['Mannschaft & Saison','Zahlungsarten','Wiederkehrende Beiträge','Saisonabschluss','Weitere Mannschaften']],
  ['catalog','whistle','Strafen & Getränke','Katalog, Preise, Symbole und Farben',['Strafen & Getränke','Übernahme aus Excel']],
  ['remind','send','Zahlungserinnerung','Eigene WhatsApp-Vorlage',['Zahlungserinnerung']],
  ['look','settings','Darstellung','Farben, hell oder dunkel, Logo',['Darstellung']],
@@ -839,7 +866,7 @@ function settingsView(){
  <section class="panel" id="seasonPanel"><div class="panel-head"><h2>Saisonabschluss</h2></div><p class="muted small">Neue Saison starten und dabei auswählen, was mitgenommen wird.</p><button class="btn" id="seasonClose">${icon('flag')}Saison ${state.meta.season.slice(0,4)}/${String(+state.meta.season.slice(0,4)+1).slice(2)} abschließen</button></section>
 <section class="panel" id="methodPanel"><div class="panel-head"><h2>Zahlungsarten</h2><span class="muted small">optional</span></div><p class="muted small">Wenn ihr Zahlungen nach Art unterscheiden wollt, hier einschalten. Bei mehreren Arten fragt die App beim Bezahlen nach. Ist nur eine an, wird sie automatisch vermerkt.</p>
  ${Object.entries(METHOD_LABELS).map(([k,l])=>`<label class="switchline"><span>${l}</span><input type="checkbox" class="switch" data-method="${k}" ${payMethods().includes(k)?'checked':''}></label>`).join('')}</section>
-${syncPanel()}
+${teamsPanel()}${syncPanel()}
  <section class="panel" id="reminderPanel"><div class="panel-head"><h2>Zahlungserinnerung</h2></div><form id="reminderForm">${field('Eigene Vorlage (optional)',`<textarea name="template" rows="10" maxlength="3000" placeholder="Leer lassen, um nur die mitgelieferten Vorlagen zu nutzen.">${esc(state.meta.reminderTpl||'')}</textarea>`)}<p class="muted small">Platzhalter: <code>{vorname}</code> <code>{name}</code> <code>{betrag}</code> <code>{monate}</code> <code>{monat}</code> <code>{link}</code> <code>{mannschaft}</code>. Mit *Sternchen* wird Text in WhatsApp fett.</p><div class="btnrow"><button class="btn primary">Speichern</button><button type="button" class="btn ghost" id="tplFromDefault">„Klassisch“ als Start übernehmen</button></div></form></section>
  <section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
   <div class="field"><label>Farbpalette</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
@@ -850,7 +877,7 @@ ${syncPanel()}
  <section class="panel"><div class="panel-head"><h2>${icon('shield')}Sicherungen</h2></div>${cloudSafe()?`<div class="notice">${icon('shield')}<div>Die Cloud-Synchronisation ist aktiv. Deine Daten liegen damit zusätzlich verschlüsselt in der Cloud. Eine Sicherungsdatei ist trotzdem gut, z. B. einmal pro Saison.</div></div>`:'<p class="muted">Die Daten liegen nur in diesem Browser. Wenn Website-Daten gelöscht werden oder du das Gerät wechselst, brauchst du eine Sicherungsdatei.</p>'}
   <div class="summary-box"><span>Letzte heruntergeladene Sicherung</span><b>${state.lastExport?esc(state.lastExport.replace('T',', ').slice(0,17))+' Uhr':'noch keine'}</b></div>
   <div class="btnrow"><button class="btn primary" id="downloadBackup">${icon('download')}Sicherung herunterladen</button><button class="btn" id="csvExport">CSV exportieren</button></div>
-  <label class="btn ghost filebtn">${icon('upload')}Sicherung oder PC-Daten übernehmen<input type="file" id="restoreFile" accept=".json,.sqlite,application/json" hidden></label>
+  <label class="btn ghost filebtn">${icon('upload')}Sicherung oder Tabelle übernehmen<input type="file" id="restoreFile" accept=".json,.xlsx,.csv,.sqlite,application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
   <details id="localBackups"><summary>Automatische Sicherungen auf diesem Gerät</summary><p class="muted small">Vor jeder Änderung wird der vorherige Stand gespeichert (die letzten 30). Sie ersetzen keine heruntergeladene Sicherung.</p><div id="backupList" class="list">Wird geladen …</div></details></section>
  </div><div>
  <section class="panel"><div class="panel-head"><h2>Strafen & Getränke</h2><button class="btn small" id="newCatalog">${icon('plus')}Eintrag</button></div><p class="muted small">Preisänderungen gelten nur für neue Buchungen.</p>${(()=>{const xs=state.catalog.filter(looksDrink);return xs.length?`<div class="notice">${icon('alert')}<div>${xs.length===1?'Dieser Eintrag sieht':'Diese Einträge sehen'} nach Getränken aus, ${xs.length===1?'ist':'sind'} aber als Strafe angelegt: <b>${xs.map(c=>esc(c.name)).join(', ')}</b>. Dadurch zählen sie in Berichten als Strafen. <button class="textbtn" id="fixDrinks">Als Getränke einstufen</button></div></div>`:''})()}<div class="list">${state.catalog.map(catRow).join('')||empty('Noch keine Einträge.')}</div></section>
@@ -941,6 +968,7 @@ function bindSyncPanel(){
  if(!$('#syncPanel'))return;
  if($('#syncCreate'))$('#syncCreate').onclick=()=>dialog(`<h2>Cloud-Synchronisation einschalten?</h2><p class="muted">Der aktuelle Stand dieses Geräts wird verschlüsselt in die Cloud geladen. Danach kannst du weitere Geräte mit dem Sync-Code verbinden.</p>`,'Einschalten',()=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await Sync.create({url:$('#syncUrl')?.value||Sync.defaultServer().url,key:$('#syncKey')?.value||Sync.defaultServer().key});closeSheet();settingsView();toast('Cloud-Synchronisation ist aktiv');shareDialog()}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
  if($('#syncJoin'))$('#syncJoin').onclick=()=>joinDialog('');
+ if($('#teamAdd'))$('#teamAdd').onclick=addTeam;if($('#teamSwitch'))$('#teamSwitch').onclick=teamSheet;if($('#teamRemove'))$('#teamRemove').onclick=removeTeamDialog;
  if($('#syncNowBtn'))$('#syncNowBtn').onclick=()=>syncNow(true);
  if($('#syncShare'))$('#syncShare').onclick=shareDialog;
  if($('#syncOff'))$('#syncOff').onclick=()=>dialog(`<h2>Synchronisation ausschalten?</h2><p class="muted">Dieses Gerät gleicht dann nicht mehr mit der Cloud ab. Die Daten bleiben auf dem Gerät erhalten. Andere Geräte synchronisieren weiter.</p>`,'Ausschalten',()=>{(async()=>{await Sync.disable();closeSheet();settingsView();toast('Synchronisation ausgeschaltet')})();return null},{danger:true});
@@ -963,5 +991,5 @@ window.addEventListener('error',e=>bootError(e.message));
 window.addEventListener('unhandledrejection',e=>bootError(e.reason?.message||String(e.reason)));
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(r,ms))]);
 try{shell()}catch(e){bootError(e.message)}
-withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=(()=>{const d=new Date();if(d.getDate()<=10)d.setDate(0);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();render();booted=true;migrateLogo();startSync();runRecurring();migrateMarks()}).catch(e=>bootError(e.message));
+withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>withTimeout(loadTeams(),3000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=(()=>{const d=new Date();if(d.getDate()<=10)d.setDate(0);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();render();booted=true;if(state.empty&&sessionStorage.getItem('mk-newteam')){sessionStorage.removeItem('mk-newteam');setupWizard()}migrateLogo();startSync();runRecurring();migrateMarks()}).catch(e=>bootError(e.message));
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
