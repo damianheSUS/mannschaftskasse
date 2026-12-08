@@ -537,3 +537,11 @@ body.titled #topTitle{opacity:1;transform:none}
 .row:active,.report-link:active,.step:active,.quickcat:active,.helplink:active,.receiptpick:active,.switchable:active{transform:scale(.985)}
 .palette:active,.notesug:active{transform:scale(.95)}
 @media (prefers-reduced-motion:reduce){.row:active,.report-link:active,.step:active,.quickcat:active,.helplink:active,.receiptpick:active,.switchable:active,.palette:active,.notesug:active{transform:none}}
+/* Startseite: eigene Seite ohne App-Leisten, PC-Ansicht als Laptop */
+body.landing .topbar,body.landing #tabbar{display:none}
+body.landing .app{padding-bottom:24px}
+.pcshot{margin:22px auto 6px;max-width:min(640px,86%)}
+.pcframe{position:relative;padding:8px 8px 0;background:#0f1a24;border-radius:16px 16px 4px 4px;box-shadow:0 22px 44px -22px rgba(18,48,74,.45)}
+.pcframe img{display:block;width:100%;height:auto;border-radius:8px 8px 0 0}
+.pcframe::after{content:"";position:absolute;left:-7%;right:-7%;bottom:-12px;height:12px;background:linear-gradient(#d9dee4,#b9c0c8);border-radius:0 0 14px 14px;box-shadow:0 6px 12px -6px rgba(0,0,0,.25)}
+.pcshot figcaption{font-size:13px;font-weight:600;color:var(--muted);margin-top:24px}
