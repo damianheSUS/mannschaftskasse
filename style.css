@@ -489,3 +489,15 @@ body.titled #topTitle{opacity:1;transform:none}
 @keyframes okdraw{to{stroke-dashoffset:0}}
 @media (prefers-reduced-motion:reduce){#tabInk,.segmented .segthumb,#topTitle,#topTeam{transition:none!important}}
 #tabInk{view-transition-name:tabink}
+
+/* ---------- Hilfe & Anleitungen ---------- */
+.badge-ico.play{background:color-mix(in srgb,var(--brand) 12%,transparent);color:var(--brand)}.badge-ico.play .ico{fill:currentColor;stroke:none;width:18px;height:18px}
+.helplink{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:6px 0 10px;padding:12px;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.helplink .ico{width:18px;height:18px}
+.helpvideo{margin:6px 0 14px;border-radius:18px;overflow:hidden;background:var(--surface-2);aspect-ratio:9/16;max-height:58vh;margin-inline:auto;width:fit-content;max-width:100%}
+.helpvideo video{display:block;height:100%;width:100%;max-height:58vh;object-fit:contain;background:#000}
+.helpvideo p{padding:16px}
+.helpsteps{margin:0 0 6px;padding-left:22px;display:grid;gap:10px;font-size:16px;line-height:1.45}
+.helpsteps li::marker{font-weight:800;color:var(--brand)}
+.sogehts{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.sogehts .ico{width:14px;height:14px;fill:currentColor;stroke:none}
+.helpfoot{text-align:center;margin-top:4px}
