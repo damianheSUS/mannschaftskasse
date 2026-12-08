@@ -304,8 +304,12 @@ function usageSorted(cats){
 // Zuletzt benutztes Datum für einige Stunden merken (z. B. alles vom Spieltag nachtragen)
 const lastDate=()=>{try{const o=JSON.parse(localStorage.getItem('mk-last-date')||'null');if(o&&Date.now()-o.t<6*36e5&&/^\d{4}-\d{2}-\d{2}$/.test(o.d))return o.d}catch{}return today()};
 const rememberDate=d=>{try{localStorage.setItem('mk-last-date',JSON.stringify({d,t:Date.now()}))}catch{}};
+// Letzte Buchung merken (nur bis zum Neuladen), damit Serien schnell gehen
+let lastCharge=null;
+const ctxFor=d=>{const w=new Date(d+'T12:00').getDay();return w===0||w===6?'Spiel':'Training'};
 function chargeView(){
  const cats=usageSorted(state.catalog.filter(c=>c.active)),players=state.players.filter(p=>p.active),qtys={};
+ const keep=lastCharge&&cats.some(c=>c.id===+lastCharge.cat)?lastCharge:null,ctx0=keep?.ctx||ctxFor(lastDate());
  const quick=[];for(const e of [...state.entries].sort((a,b)=>b.id-a.id)){if(e.kind!=='charge'||e.cancelled||e.source)continue;const c=cats.find(c=>c.name===e.label);if(c&&!quick.includes(c))quick.push(c);if(quick.length>=3)break}
  $('#content').innerHTML=head('Erfassen','Strafe oder Getränk für einen oder mehrere Spieler buchen.')+
  `<form id="chargeForm" class="charge"><section class="panel"><div class="panel-head"><h2><span class="stepno">1</span>Spieler</h2><span class="pill" id="count">0 ausgewählt</span></div>
@@ -316,12 +320,16 @@ function chargeView(){
   ${quick.length?`<div class="quickcats">${quick.map(c=>`<button type="button" class="pchip quickcat" data-cat="${c.id}">${esc(c.name)}</button>`).join('')}</div>`:''}${field('Strafe oder Getränk',`<select name="catalog" id="catalog" required>${catOptions(cats)}</select>`)}${cats.length?'':`<p class="muted small" id="noCatalog">Noch keine Strafen oder Getränke im Katalog. <button type="button" class="textbtn" id="toCatalog">Katalog anlegen</button></p>`}<div class="catpick"><span class="badge-ico" id="catIcon"></span><div id="catNote" class="muted small"></div></div>
   <div class="formgrid">${field('Anzahl',stepper('quantity',1,'quantity'))}${field('Datum','<input type="date" name="date" id="chargeDate" value="'+lastDate()+'" required>')}</div>${lastDate()!==today()?'<p class="muted small" id="dateHint">Datum von deiner letzten Buchung übernommen.</p>':''}
   <div id="extras"></div><button type="button" class="textbtn" id="addExtra">${icon('plus')}Weitere Strafe oder Getränk</button>
-  ${field('Kontext','<div class="segmented">'+['Training','Spiel','Sonstiges'].map((c,i)=>`<label><input type="radio" name="context" value="${c}" ${i?'':'checked'}><span>${c}</span></label>`).join('')+'</div>')}
-  ${field('Gegner oder Notiz (optional)','<input name="note" id="chargeNote" maxlength="300" placeholder="z. B. Heisinger SV">')}${(()=>{const n=recentNotes();return n.length?`<div class="notesugs">${n.map(x=>`<button type="button" class="pchip notesug">${esc(x)}</button>`).join('')}</div>`:''})()}
+  ${field('Kontext','<div class="segmented">'+['Training','Spiel','Sonstiges'].map(c=>`<label><input type="radio" name="context" value="${c}" ${c===ctx0?'checked':''}><span>${c}</span></label>`).join('')+'</div>')}
+  <button type="button" class="textbtn" id="addNote" ${keep?.note?'hidden':''}>${icon('plus')}Notiz hinzufügen</button><div id="noteWrap" ${keep?.note?'':'hidden'}>${field('Gegner oder Notiz (optional)',`<input name="note" id="chargeNote" maxlength="300" placeholder="z. B. Heisinger SV" value="${esc(keep?.note||'')}">`)}${(()=>{const n=recentNotes();return n.length?`<div class="notesugs">${n.map(x=>`<button type="button" class="pchip notesug">${esc(x)}</button>`).join('')}</div>`:''})()}</div>
   <div id="chargeError" class="error-text" role="alert"></div></section>
  <div class="savebar"><div><small id="selectionInfo">0 Spieler</small><b id="total">0,00 €</b></div><button class="btn primary" id="submitCharge">${icon('check')}Buchen</button></div></form>`;
  $('#toCatalog')&&($('#toCatalog').onclick=()=>{show('settings');settingsSec='catalog';settingsView()});$('#toPlayers')&&($('#toPlayers').onclick=()=>{playerId=null;show('players')});
  bindSteppers();
+ if(keep)$('#catalog').value=keep.cat;
+ $('#addNote').onclick=()=>{$('#addNote').hidden=true;$('#noteWrap').hidden=false;$('#chargeNote').focus()};
+ let ctxTouched=!!keep;$$('input[name=context]').forEach(i=>i.addEventListener('change',()=>ctxTouched=true));
+ $('#chargeDate').addEventListener('change',e=>{if(ctxTouched||!e.target.value)return;const c=ctxFor(e.target.value);$$('input[name=context]').forEach(i=>i.checked=i.value===c)});
  $$('.notesug').forEach(b=>b.onclick=()=>{$('#chargeNote').value=b.textContent;$$('.notesug').forEach(x=>x.classList.toggle('on',x===b))});
  const selected=()=>$$('input[name="players"]:checked').map(i=>+i.value);
  const extras=()=>$$('.extrarow').map(r=>({catalog:r.querySelector('select').value,quantity:r.querySelector('input').value})).filter(x=>x.catalog);
@@ -341,7 +349,7 @@ function chargeView(){
   dialog(`<h2>Anzahl je Spieler</h2><p class="muted">Zum Beispiel einmal für alle, zweimal für einen Spieler. Leere Felder nutzen die Standardanzahl (${esc(q)}).</p><div class="qtylist">${ids.map(id=>`<label class="qtyrow">${avatar(name(id))}<span>${esc(name(id))}</span><input type="number" min="1" max="10000" step="1" name="q${id}" value="${qtys[id]??''}" placeholder="${esc(q)}" inputmode="numeric" aria-label="Anzahl für ${esc(name(id))}"></label>`).join('')}</div>`,'Übernehmen',()=>({}));
   $('#modalForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const next={};for(const id of ids){const v=String(f.get('q'+id)||'').trim();if(!v)continue;const n=parseInt(v,10);if(String(n)!==v||n<1||n>10000){$('#formError').textContent='Jede Anzahl muss eine ganze Zahl zwischen 1 und 10.000 sein.';return}next[id]=n}ids.forEach(id=>delete qtys[id]);Object.assign(qtys,next);closeSheet();update()}};
  $('#chargeForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),ids=selected(),btn=$('#submitCharge');btn.disabled=true;$('#chargeError').textContent='';
-  try{const xs=extras();await post('charge',{date:f.get('date'),context:f.get('context'),catalog:f.get('catalog'),quantity:f.get('quantity'),note:f.get('note'),players:ids,quantities:Object.fromEntries(ids.filter(id=>qtys[id]!=null).map(id=>[id,qtys[id]])),extra:xs});rememberDate(f.get('date'));await load();render();done(`Gebucht für ${ids.length} Spieler${xs.length?` (${xs.length+1} Posten)`:''}`)}catch(err){$('#chargeError').textContent=err.message;toast(err.message,true);btn.disabled=false}};
+  try{const xs=extras();await post('charge',{date:f.get('date'),context:f.get('context'),catalog:f.get('catalog'),quantity:f.get('quantity'),note:f.get('note'),players:ids,quantities:Object.fromEntries(ids.filter(id=>qtys[id]!=null).map(id=>[id,qtys[id]])),extra:xs});rememberDate(f.get('date'));lastCharge={cat:f.get('catalog'),ctx:f.get('context'),note:f.get('note')||''};await load();render();done(`Gebucht für ${ids.length} Spieler${xs.length?` (${xs.length+1} Posten)`:''}`)}catch(err){$('#chargeError').textContent=err.message;toast(err.message,true);btn.disabled=false}};
  update();
 }
 
