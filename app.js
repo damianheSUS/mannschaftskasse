@@ -103,7 +103,7 @@ const syncFull=()=>{if(hasSync())Sync.queue({action:'__full'})};
 async function save(action,data,button){if(button)button.disabled=true;try{await post(action,data);await load();closeSheet();render();done('Gespeichert')}catch(e){const err=$('#formError');if(err)err.textContent=e.message;else toast(e.message,true)}finally{if(button)button.disabled=false}}
 let settingsSec=null;
 // Navigation mit Richtung, damit Seitenwechsel als Vor/Zurück-Bewegung erscheinen
-let navLvl=0,splashMemo='',pnBack=null;
+let navLvl=0,pnBack=null;
 const lvlOf=v=>(v==='players'&&playerId?1:['recent','funds','report','stats','tally','kit','settings','help'].includes(v)?1:0)+(v==='settings'&&settingsSec?1:0);
 function nav(fn,lvl){const dir=lvl>navLvl?'forward':lvl<navLvl?'back':'fade';navLvl=lvl;Motion.go(()=>{fn();window.scrollTo(0,0)},dir)}
 function showSec(k){nav(()=>{view='settings';settingsSec=k;render()},2)}
@@ -121,7 +121,6 @@ function render(){sideToggle();
  if(state.empty&&view==='overview')return welcomeView();
  if(state.empty&&!['more','settings','help'].includes(view))return setupFirstView();
  ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,tally:tallyView,kit:kitView,settings:settingsView,more:moreView,help:helpView}[view])();
- {const cs=getComputedStyle(document.documentElement),sp=JSON.stringify({a:cs.getPropertyValue('--hero-a').trim(),b:cs.getPropertyValue('--hero-b').trim(),logo:(typeof Theme!=='undefined'&&Theme.get().logo)||'icons/logo-weiss.png'});if(sp!==splashMemo){splashMemo=sp;try{localStorage.setItem('mk-splash',sp)}catch{}}}
  UI.after();
  Motion.counters(view+(view==='players'?playerId||'':'')+season);
  if(state.meta.demo)$('#content').insertAdjacentHTML('afterbegin',`<div class="demobar"><span><b>Demo</b> mit erfundenen Beispieldaten</span><button class="textbtn" id="endDemo">Demo beenden</button></div>`),$('#endDemo').onclick=endDemo;
@@ -1199,8 +1198,7 @@ function joinDialog(pre){
 }
 // Startschutz: zeigt bei Problemen eine Meldung mit Reparatur-Knopf statt einer leeren Seite.
 let booted=false;
-// Erst ausblenden, wenn die Seite dahinter scharf gezeichnet ist (iOS zeigt sonst kurz eine grobe Vorschau)
-function hideSplash(){const el=document.getElementById('splash');if(!el||el.dataset.hiding)return;el.dataset.hiding='1';requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>{el.classList.add('gone');setTimeout(()=>el.remove(),400)},180)))}
+function hideSplash(){try{localStorage.removeItem('mk-splash')}catch{}}
 function bootError(msg){hideSplash();if(booted)return;const c=$('#content');if(!c)return;document.body.classList.remove('locked');$('#lockscreen')?.remove();
  c.innerHTML=`<div class="panel" style="margin-top:24px"><h2>Die App konnte nicht starten</h2><p class="muted">${esc(msg||'Unbekannter Fehler')}</p><p class="muted small">Deine Daten sind nicht betroffen. „Reparieren“ lädt die App-Dateien neu und lässt die Daten auf dem Gerät unangetastet.</p><div class="btnrow"><button class="btn primary" id="repairBtn">Reparieren und neu laden</button></div></div>`;
  $('#repairBtn').onclick=async()=>{try{for(const r of (await navigator.serviceWorker?.getRegistrations?.())||[])await r.unregister();for(const k of (await caches?.keys?.())||[])await caches.delete(k)}catch{}location.reload()}}
