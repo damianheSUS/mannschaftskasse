@@ -211,6 +211,7 @@ function welcomeView(){
  <label class="btn big" for="welcomeFile">${icon('upload')}Bestehende Daten übernehmen<input type="file" id="welcomeFile" accept=".xlsx,.csv,.json,.sqlite,application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
  <p class="small muted">Excel- oder CSV-Tabelle, oder eine teamtaler-Sicherung.</p>${typeof Sync!=='undefined'?`<button class="btn big" id="welcomeSync">${icon('lock')}Ich habe einen Sync-Code</button><p class="small muted">Für den zweiten Kassenwart: Code oder Einladung vom anderen Handy, dann ist alles da. ${soGehts('sync')}</p>`:''}</div>
  <p class="welcome-demo"><button class="textbtn" id="welcomeDemo">Erst mal mit Beispieldaten ansehen</button></p><p class="welcome-demo">${soGehts('setup')}</p></div>`;
+ {const sh=$('.shots'),mid=sh&&sh.children[1];if(mid&&sh.scrollWidth>sh.clientWidth){const c=()=>{const m=mid.getBoundingClientRect(),r=sh.getBoundingClientRect();sh.scrollLeft+=(m.left+m.width/2)-(r.left+r.width/2)};c();requestAnimationFrame(c)}}
  $('#welcomeNew').onclick=setupWizard;if($('#welcomeSync'))$('#welcomeSync').onclick=()=>joinDialog('');$('#welcomeDemo').onclick=startDemo;$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
 }
 // ---------- Installieren-Hinweis (einmal, nach dem Einrichten) ----------
