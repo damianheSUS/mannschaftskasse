@@ -492,9 +492,9 @@ function playerView(p){
  <section class="panel"><div class="panel-head"><h2>Buchungen</h2><button class="textbtn small" id="playerCard">${icon('share')} Kontoauszug</button></div><div class="list">${entries.map(e=>entryRow(e,{account:true})).join('')||empty('Keine Buchungen in dieser Saison.')}</div></section>`;
  $('#backBtn').onclick=()=>{pnBack=p.id;nav(()=>{playerId=null;render()},0)};{const h=$('.pagehead h1');if(h)h.style.viewTransitionName='pn'+p.id}$('#editPlayer').onclick=()=>playerDialog(p);if($('#addProfile'))$('#addProfile').onclick=()=>playerDialog(p);$('#pay').onclick=()=>paymentDialog(p);$('#playerCard').onclick=()=>playerCard(p);if($('#remind'))$('#remind').onclick=()=>remindDialog(p,es);if($('#payAll'))$('#payAll').onclick=()=>payOpenDialog(p,es);bindEntries();
 }
-// Vorlagen für die Zahlungserinnerung. Platzhalter: {vorname} {name} {betrag} {monate} {monat} {link} {mannschaft}
+// Vorlagen für die Zahlungserinnerung. Platzhalter: {vorname} {name} {betrag} {monate} {monat} {link} {mannschaft} {aufstellung}
 const REMINDER_TPLS=[
- ['Klassisch',`‼ AUFGEPASST, AUFGEPASST! ‼
+ ['Standard',`‼ AUFGEPASST, AUFGEPASST! ‼
 Ich wünsche dir einen wunderschönen Abend, {vorname}!
 
 Es ist mal wieder Zeit: Die Strafen wollen abgerechnet werden. Offen ist bei dir noch etwas aus {monate}. Sollte es Fragen zu einzelnen Strafen geben, melde dich!
@@ -520,10 +520,24 @@ BITTE JETZT ÜBERWEISEN, wir müssen das Geld weitergeben. Wenn etwas ist, komm 
 
 {link}
 
-Danke! ‼`]];
+Danke! ‼`],
+ ['Ausführlich',`Hi {vorname},
+
+hier deine Übersicht aus der Mannschaftskasse. Offen ist noch etwas aus {monate}:
+
+{aufstellung}
+
+Zusammen: *{betrag}*
+
+Am einfachsten direkt hier überweisen:
+{link}
+
+Wenn du Fragen zu einzelnen Posten hast, melde dich einfach. Danke dir!`]];
 function reminderData(p,es){
  const open=openAmount(es),months=[...new Set(es.filter(e=>e.cents-paid(e.id)>0).map(e=>e.date.slice(0,7)))].sort(),pp=state.meta.paypal||'';
- return {vorname:p.name.split(' ')[0],name:p.name,betrag:eur(open),monate:months.map(monthLabel).join(', ').replace(/, ([^,]*)$/,' und $1')||'dieser Saison',monat:months.length?monthLabel(months[months.length-1]):'',mannschaft:state.meta.team,
+ const grp=new Map();for(const e of es){const o=e.cents-paid(e.id);if(o<=0)continue;const k=labelOf(e),g=grp.get(k)||{q:0,c:0};g.q+=e.quantity||1;g.c+=o;grp.set(k,g)}
+ const aufstellung=[...grp].sort((a,b)=>b[1].c-a[1].c).map(([k,g])=>`• ${g.q>1?g.q+'× ':''}${k}: ${eur(g.c)}`).join('\n');
+ return {aufstellung,vorname:p.name.split(' ')[0],name:p.name,betrag:eur(open),monate:months.map(monthLabel).join(', ').replace(/, ([^,]*)$/,' und $1')||'dieser Saison',monat:months.length?monthLabel(months[months.length-1]):'',mannschaft:state.meta.team,
   link:pp?(/paypal\.me\//i.test(pp)?pp.replace(/\/+$/,'')+'/'+(open/100).toFixed(2)+'EUR':pp):''};
 }
 // WhatsApp öffnen, mit Handynummer direkt im richtigen Chat
@@ -548,7 +562,7 @@ async function shareCard({title,sub,hero,heroLabel,rows=[],total,foot,file}){
   x.fillStyle='#ffffff';x.font=font(600,34);x.fillText(fit(state.meta.team,W-2*P-220),P,78);x.font=font(800,58);x.fillText(fit(title,W-2*P-200),P,148);
   x.font=font(500,30);x.fillStyle='#6a6884';x.fillText(sub,P,250-14);
   if(hero){x.fillStyle='#6a6884';x.font=font(600,28);x.fillText(heroLabel,P,300);x.fillStyle='#14122b';x.font=font(800,84);x.fillText(hero,P,380)}
-  rows.forEach(([l,v,sm],i)=>{const y=top+i*RH;if(i%2===0){x.fillStyle=col.zebra;x.fillRect(P-20,y,W-2*P+40,RH)}x.textAlign='right';x.fillStyle='#14122b';x.font=font(700,34);const vw=x.measureText(v).width;x.fillText(v,W-P,y+49);x.textAlign='left';
+  let zi=0;rows.forEach((r,i)=>{const y=top+i*RH;if(typeof r==='string'){zi=0;x.fillStyle=col.brand;x.font=font(800,30);x.fillText(r.toUpperCase(),P,y+54);return}const [l,v,sm]=r;if(zi++%2===0){x.fillStyle=col.zebra;x.fillRect(P-20,y,W-2*P+40,RH)}x.textAlign='right';x.fillStyle='#14122b';x.font=font(700,34);const vw=x.measureText(v).width;x.fillText(v,W-P,y+49);x.textAlign='left';
    x.font=font(600,34);x.fillText(fit(l,W-2*P-vw-(sm?200:40)),P,y+49);if(sm){x.font=font(500,26);x.fillStyle='#6a6884';x.textAlign='right';x.fillText(sm,W-P-vw-28,y+48);x.textAlign='left'}});
   let y=top+rows.length*RH;if(total){y+=20;x.fillStyle=col.soft;x.fillRect(P-20,y,W-2*P+40,RH);x.fillStyle='#14122b';x.font=font(800,36);x.fillText(total[0],P,y+50);x.textAlign='right';x.fillText(total[1],W-P,y+50);x.textAlign='left';y+=RH}
   if(foot){x.font=font(500,28);x.fillStyle='#6a6884';x.fillText(fit(foot,W-2*P),P,y+70)}
@@ -562,6 +576,11 @@ function playerCard(p){
  const open=charges(p.id).filter(e=>e.cents-paid(e.id)>0).sort((a,b)=>a.date<b.date?-1:1),n=open.length,shown=open.slice(0,12);
  const rows=shown.map(e=>[labelOf(e)+(e.quantity>1?` (${e.quantity}×)`:''),eur(e.cents-paid(e.id)),shortDate(e.date)]);if(n>shown.length)rows.push([`und ${n-shown.length} weitere`,eur(open.slice(12).reduce((s,e)=>s+e.cents-paid(e.id),0))]);
  shareCard({title:p.name,sub:'Kontoauszug · Stand '+dateLabel(today())+' · Saison '+seasonLbl(season),rows,total:['Offen',eur(openAmount(open))],foot:n?(state.meta.paypal?'Bitte zahlen: '+state.meta.paypal.replace(/^https?:\/\/(www\.)?/,''):'Bitte bei der Mannschaftskasse begleichen.'):'Alles bezahlt. Danke!',file:'Kontoauszug_'+p.name.replace(/\W+/g,'_')+'.png'});
+}
+function catalogCard(){
+ const act=state.catalog.filter(c=>c.active),by=k=>act.filter(c=>(c.unit==='Getränke'?'Getränke':'Strafen')===k).sort((a,b)=>a.name.localeCompare(b.name,'de'));
+ const rows=[];for(const k of ['Strafen','Getränke']){const xs=by(k);if(!xs.length)continue;rows.push(k);xs.forEach(c=>rows.push([c.name,eur(c.cents)]))}
+ shareCard({title:'Strafenkatalog',sub:'Saison '+seasonLbl(state.meta.season)+' · Stand '+dateLabel(today()),rows,foot:state.meta.paypal?'Zahlen per PayPal: '+state.meta.paypal.replace(/^https?:\/\/(www\.)?/,''):'',file:'Strafenkatalog_'+state.meta.team.replace(/\W+/g,'_')+'.png'});
 }
 function seasonCard(cur){shareCard(seasonCardData(cur))}
 function seasonCardData(cur){
@@ -1003,7 +1022,7 @@ function settingsView(){
 <section class="panel" id="methodPanel"><div class="panel-head"><h2>Zahlungsarten</h2><span class="muted small">optional</span></div><p class="muted small">Wenn ihr Zahlungen nach Art unterscheiden wollt, hier einschalten. Bei mehreren Arten fragt die App beim Bezahlen nach. Ist nur eine an, wird sie automatisch vermerkt.</p>
  ${Object.entries(METHOD_LABELS).map(([k,l])=>`<label class="switchline"><span>${l}</span><input type="checkbox" class="switch" data-method="${k}" ${payMethods().includes(k)?'checked':''}></label>`).join('')}</section>
 ${teamsPanel()}${syncPanel()}
- <section class="panel" id="reminderPanel"><div class="panel-head"><h2>Zahlungserinnerung</h2></div><form id="reminderForm">${field('Eigene Vorlage (optional)',`<textarea name="template" rows="10" maxlength="3000" placeholder="Leer lassen, um nur die mitgelieferten Vorlagen zu nutzen.">${esc(state.meta.reminderTpl||'')}</textarea>`)}<p class="muted small">Platzhalter: <code>{vorname}</code> <code>{name}</code> <code>{betrag}</code> <code>{monate}</code> <code>{monat}</code> <code>{link}</code> <code>{mannschaft}</code>. Mit *Sternchen* wird Text in WhatsApp fett.</p><div class="btnrow"><button class="btn primary">Speichern</button><button type="button" class="btn ghost" id="tplFromDefault">„Klassisch“ als Start übernehmen</button></div></form></section>
+ <section class="panel" id="reminderPanel"><div class="panel-head"><h2>Zahlungserinnerung</h2></div><form id="reminderForm">${field('Eigene Vorlage (optional)',`<textarea name="template" rows="10" maxlength="3000" placeholder="Leer lassen, um nur die mitgelieferten Vorlagen zu nutzen.">${esc(state.meta.reminderTpl||'')}</textarea>`)}<p class="muted small">Platzhalter: <code>{vorname}</code> <code>{name}</code> <code>{betrag}</code> <code>{monate}</code> <code>{monat}</code> <code>{link}</code> <code>{mannschaft}</code> <code>{aufstellung}</code> (Liste der offenen Posten). Mit *Sternchen* wird Text in WhatsApp fett.</p><div class="btnrow"><button class="btn primary">Speichern</button><button type="button" class="btn ghost" id="tplFromDefault">„Standard“ als Start übernehmen</button></div></form></section>
  <section class="panel" id="pagesPanel"><div class="panel-head"><h2>Seiten im Menü</h2></div><p class="muted small">Ohne Haken erscheint die Seite nicht unter „Mehr“. Sonderkassen, Strichliste und Kader zeigt die App von selbst, sobald du sie nutzt.</p>${OPT_PAGES.map(([k,t,sub])=>`<label class="checkline"><input type="checkbox" class="pageToggle" data-page="${k}" ${pageOn(k)?'checked':''}><span><b>${t}</b><br><small class="muted">${sub}</small></span></label>`).join('')}</section><section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
   <div class="field"><label>Farbpalette</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
   ${field('Hell oder dunkel','<div class="segmented">'+[['system','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([k,l])=>`<label><input type="radio" name="mode" value="${k}" ${Theme.get().mode===k?'checked':''}><span>${l}</span></label>`).join('')+'</div>')}
@@ -1016,7 +1035,7 @@ ${teamsPanel()}${syncPanel()}
   <label class="btn ghost filebtn">${icon('upload')}Sicherung oder Tabelle übernehmen<input type="file" id="restoreFile" accept=".json,.xlsx,.csv,.sqlite,application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
   <details id="localBackups"><summary>Automatische Sicherungen auf diesem Gerät</summary><p class="muted small">Vor jeder Änderung wird der vorherige Stand gespeichert (die letzten 30). Sie ersetzen keine heruntergeladene Sicherung.</p><div id="backupList" class="list">Wird geladen …</div></details></section>
  </div><div>
- <section class="panel"><div class="panel-head"><h2>Strafen & Getränke</h2><button class="btn small" id="newCatalog">${icon('plus')}Eintrag</button></div><p class="muted small">Preisänderungen gelten nur für neue Buchungen.</p>${(()=>{const xs=state.catalog.filter(looksDrink);return xs.length?`<div class="notice">${icon('alert')}<div>${xs.length===1?'Dieser Eintrag sieht':'Diese Einträge sehen'} nach Getränken aus, ${xs.length===1?'ist':'sind'} aber als Strafe angelegt: <b>${xs.map(c=>esc(c.name)).join(', ')}</b>. Dadurch zählen sie in Berichten als Strafen. <button class="textbtn" id="fixDrinks">Als Getränke einstufen</button></div></div>`:''})()}<div class="list">${state.catalog.map(catRow).join('')||empty('Noch keine Einträge.')}</div></section>
+ <section class="panel"><div class="panel-head"><h2>Strafen & Getränke</h2><div class="ph-actions">${state.catalog.some(c=>c.active)?`<button class="textbtn small" id="catalogCard">${icon('share')} Als Bild</button>`:''}<button class="btn small" id="newCatalog">${icon('plus')}Eintrag</button></div></div><p class="muted small">Preisänderungen gelten nur für neue Buchungen.</p>${(()=>{const xs=state.catalog.filter(looksDrink);return xs.length?`<div class="notice">${icon('alert')}<div>${xs.length===1?'Dieser Eintrag sieht':'Diese Einträge sehen'} nach Getränken aus, ${xs.length===1?'ist':'sind'} aber als Strafe angelegt: <b>${xs.map(c=>esc(c.name)).join(', ')}</b>. Dadurch zählen sie in Berichten als Strafen. <button class="textbtn" id="fixDrinks">Als Getränke einstufen</button></div></div>`:''})()}<div class="list">${state.catalog.map(catRow).join('')||empty('Noch keine Einträge.')}</div></section>
  ${imported?`<section class="panel"><div class="panel-head"><h2>Übernahme aus Excel</h2></div><p class="muted small">${imported} Buchungen stammen aus der ursprünglichen Excel-Datei. „Bezahlt“-Haken für leere Monate wurden nicht als Zahlung übernommen. Zusätzliche Kisten aus dem Katalog sind nur Hinweise und werden nicht berechnet.</p></section>`:''}
  <p class="muted small credits">Symbole im Strafenkatalog: <a href="https://www.flaticon.com/uicons" target="_blank" rel="noopener">Uicons von Flaticon</a>. Bibliotheken: jsPDF, jsPDF-AutoTable, sql.js.</p>
  <section class="panel"><details><summary>Änderungsverlauf (letzte 200)</summary><div class="audit">${state.audit.map(a=>`<div><small>${esc(a.time.replace('T',' '))} · ${esc(({charge:'Buchung',players_bulk:'Spieler importiert',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',player_delete:'Spieler gelöscht',reminder:'Erinnerungsvorlage',delete:'Buchung gelöscht',setup:'Einrichtung',widget:'fussball.de-Widget',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',recurring:'Wiederkehrender Beitrag',recurring_run:'Beiträge gebucht',season_close:'Saisonabschluss',undo:'Rückgängig',pay_open:'Alles bezahlt',paymethods:'Zahlungsarten',fund:'Sonderkasse',fund_pay:'Sonderkasse Zahlung',fund_expense:'Sonderkasse Ausgabe',fund_delete:'Sonderkasse gelöscht',import:'Excel-Übernahme'})[a.action]||a.action)}</small><code>${esc(a.details)}</code></div>`).join('')||empty('Noch keine Änderungen.')}</div></details></section>
@@ -1024,7 +1043,7 @@ ${teamsPanel()}${syncPanel()}
  bindBack('more');
  if($('#fixDrinks'))$('#fixDrinks').onclick=()=>{const xs=state.catalog.filter(looksDrink),n=xs.reduce((s,c)=>s+usedCount(c),0);
   dialog(`<h2>Als Getränke einstufen?</h2><p class="muted small">Berechnung wird „Getränk je Stück“, der Preis bleibt gleich. Wähle aus, was wirklich ein Getränk ist.</p>${xs.map(c=>`<label class="checkline"><input type="checkbox" name="c${c.id}" checked><span>${esc(c.name)} <small class="muted">(${usedCount(c)} Buchungen)</small></span></label>`).join('')}<hr><label class="checkline"><input type="checkbox" name="recat" checked><span>Auch die bisherigen Buchungen umstellen. Ohne Haken zählen nur neue Buchungen als Getränke.</span></label>`,'Umstellen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{const sel=xs.filter(c=>f.get('c'+c.id));if(!sel.length)throw Error('Bitte mindestens einen Eintrag auswählen.');for(const c of sel)await post('catalog',{id:c.id,name:c.name,amount:(c.cents/100).toFixed(2),unit:'Getränke',context:c.context,note:c.note,active:!!c.active,icon:c.icon||'',color:c.color||'',recategorize:!!f.get('recat')});await load();closeSheet();render();done(sel.length+(sel.length===1?' Eintrag':' Einträge')+' als Getränke eingestuft')}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null})};
- $('#newCatalog').onclick=()=>catalogDialog();$$('.editCatalog').forEach(b=>b.onclick=()=>catalogDialog(state.catalog.find(c=>c.id===+b.dataset.id)));
+ $('#newCatalog').onclick=()=>catalogDialog();if($('#catalogCard'))$('#catalogCard').onclick=catalogCard;$$('.editCatalog').forEach(b=>b.onclick=()=>catalogDialog(state.catalog.find(c=>c.id===+b.dataset.id)));
  bindSyncPanel();
  $('#newRecur').onclick=()=>recurDialog();$$('.editRecur').forEach(b=>b.onclick=()=>recurDialog((state.meta.recurring||[]).find(r=>r.id===+b.dataset.id)));$('#seasonClose').onclick=seasonCloseDialog;
  $$('[data-method]').forEach(i=>i.onchange=async()=>{try{await post('paymethods',{methods:$$('[data-method]').filter(x=>x.checked).map(x=>x.dataset.method)});await load();toast('Zahlungsarten gespeichert')}catch(e){toast(e.message,true)}});
