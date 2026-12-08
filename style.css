@@ -88,6 +88,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,.chip:focus-within
 input,select,textarea{width:100%;min-height:48px;border:1px solid var(--line);border-radius:13px;background:var(--surface-2);padding:10px 13px;font-size:16px;min-width:0}
 select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2366736b' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:18px;padding-right:38px}
 input[type=file]{min-height:auto;padding:10px}
+/* iOS Safari: native Datums-/Monatsfelder ignorieren sonst die Breite und zentrieren den Text */
+input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;text-align:left;line-height:26px}
+input[type=date]::-webkit-date-and-time-value,input[type=month]::-webkit-date-and-time-value{text-align:left;margin:0}
+.formgrid>*{min-width:0}
 .formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .stepper{display:flex;align-items:center;gap:6px}.stepper input{text-align:center;font-weight:700;-moz-appearance:textfield}.stepper input::-webkit-inner-spin-button{display:none}
 .step{flex:none;width:48px;height:48px;border-radius:13px;border:1px solid var(--line);background:var(--surface);font-size:22px;font-weight:600;cursor:pointer}
