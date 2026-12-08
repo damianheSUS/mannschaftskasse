@@ -81,7 +81,7 @@ const icon=(n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden=
 
 // ---------- Grundgerüst ----------
 const NAV=[['overview','home','Übersicht'],['players','users','Spieler'],['charge','plus','Erfassen'],['cash','wallet','Kasse'],['more','more','Mehr']];
-const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['funds','bus','Sonderkassen'],['report','file','Monatsbericht'],['stats','chart','Saison-Statistik'],['tally','beer','Strichliste'],['kit','kit','Kader & Größen'],['games','football','Spiele & Tabelle'],['settings','settings','Verwaltung']];
+const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['funds','bus','Sonderkassen'],['report','file','Monatsbericht'],['stats','chart','Saison-Statistik'],['tally','beer','Strichliste'],['kit','kit','Kader & Größen'],['settings','settings','Verwaltung']];
 function shell(){
  $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${logoSrc()}" alt=""><div><b id="sideBrand">teamtaler</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span id="sideNote">Daten nur auf diesem Gerät</span></div>`;
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
@@ -100,8 +100,9 @@ const syncFull=()=>{if(hasSync())Sync.queue({action:'__full'})};
 async function save(action,data,button){if(button)button.disabled=true;try{await post(action,data);await load();closeSheet();render();done('Gespeichert')}catch(e){const err=$('#formError');if(err)err.textContent=e.message;else toast(e.message,true)}finally{if(button)button.disabled=false}}
 let settingsSec=null;
 function show(v){if(v!==view)settingsSec=null;view=v;render();window.scrollTo(0,0)}
-const parentOf=v=>['recent','funds','report','stats','tally','kit','games','settings'].includes(v)?'more':v;
-function render(){
+const parentOf=v=>['recent','funds','report','stats','tally','kit','settings'].includes(v)?'more':v;
+const sideToggle=()=>$$('#side [data-view]').forEach(b=>{if(OPT_PAGES.some(x=>x[0]===b.dataset.view))b.hidden=!pageOn(b.dataset.view)});
+function render(){sideToggle();
  $('#topTeam').textContent=state.meta.team;{const multi=teamList.length>1;for(const el of [$('.top-team'),$('#side .brand')]){el.classList.toggle('switchable',multi);if(multi){el.setAttribute('role','button');el.tabIndex=0;el.setAttribute('aria-label','Mannschaft wechseln')}else{el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-label')}}}$('#sideBrand').textContent=state.empty?'teamtaler':state.meta.team;$('#sideTeam').textContent=state.empty?'':'Mannschaftskasse';document.title=state.empty?'teamtaler':state.meta.team;$('#sideNote').textContent=hasSync()?'Cloud-Sync aktiv, verschlüsselt':'Daten nur auf diesem Gerät';
  const seasons=new Set([state.meta.season,season]);const start=state.meta.season.slice(5);state.entries.forEach(e=>{let y=+e.date.slice(0,4);if(e.date.slice(5,7)<start)y--;seasons.add(y+'-'+start)});
  $('#seasonSelect').innerHTML=options([...seasons].sort().reverse(),x=>x,x=>`Saison ${x.slice(0,4)}/${String(+x.slice(0,4)+1).slice(2)}`,season);
@@ -111,7 +112,7 @@ function render(){
  document.body.classList.toggle('demo',!!state.meta.demo);
  if(state.empty&&view==='overview')return welcomeView();
  if(state.empty&&!['more','settings'].includes(view))return setupFirstView();
- ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,games:gamesView,tally:tallyView,kit:kitView,settings:settingsView,more:moreView}[view])();
+ ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,tally:tallyView,kit:kitView,settings:settingsView,more:moreView}[view])();
  if(state.meta.demo)$('#content').insertAdjacentHTML('afterbegin',`<div class="demobar"><span><b>Demo</b> mit erfundenen Beispieldaten</span><button class="textbtn" id="endDemo">Demo beenden</button></div>`),$('#endDemo').onclick=endDemo;
 }
 const head=(title,sub='',action='',back='')=>`<div class="pagehead">${back?`<button class="iconbtn back" id="backBtn" aria-label="Zurück">${icon('back')}</button>`:''}<div class="ph-text"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action?`<div class="ph-actions">${action}</div>`:''}</div>`;
@@ -235,7 +236,7 @@ function bindStartPanel(){
  if(!$('#startHide'))return;
  $('#startHide').onclick=async()=>{try{await post('mark',{key:'start',add:'hidden'});await load();render();done('Ausgeblendet')}catch(e){toast(e.message,true)}};
  const sec=k=>{show('settings');settingsSec=k;settingsView();window.scrollTo(0,0)};
- const go={players:()=>{playerId=null;show('players')},catalog:()=>sec('catalog'),paypal:()=>sec('team'),charge:()=>show('charge'),backup:()=>sec('safety')};
+ const go={players:()=>{playerId=null;show('players')},catalog:()=>sec('catalog'),paypal:()=>sec('team'),charge:()=>show('charge'),backup:()=>sec('backup')};
  $$('[data-step]').forEach(b=>b.onclick=()=>go[b.dataset.step]());
 }
 function overview(){
@@ -305,13 +306,14 @@ const lastDate=()=>{try{const o=JSON.parse(localStorage.getItem('mk-last-date')|
 const rememberDate=d=>{try{localStorage.setItem('mk-last-date',JSON.stringify({d,t:Date.now()}))}catch{}};
 function chargeView(){
  const cats=usageSorted(state.catalog.filter(c=>c.active)),players=state.players.filter(p=>p.active),qtys={};
+ const quick=[];for(const e of [...state.entries].sort((a,b)=>b.id-a.id)){if(e.kind!=='charge'||e.cancelled||e.source)continue;const c=cats.find(c=>c.name===e.label);if(c&&!quick.includes(c))quick.push(c);if(quick.length>=3)break}
  $('#content').innerHTML=head('Erfassen','Strafe oder Getränk für einen oder mehrere Spieler buchen.')+
  `<form id="chargeForm" class="charge"><section class="panel"><div class="panel-head"><h2><span class="stepno">1</span>Spieler</h2><span class="pill" id="count">0 ausgewählt</span></div>
   <div class="searchbox">${icon('search')}<input id="playerSearch" type="search" placeholder="Spieler suchen" aria-label="Spieler suchen"></div>
   <div class="chips-actions"><button type="button" class="textbtn" id="selectAll">Alle sichtbaren</button><button type="button" class="textbtn" id="selectNone">Leeren</button><button type="button" class="textbtn" id="individual">Anzahl je Spieler</button></div>
   <div class="chips">${players.map(p=>`<label class="chip" data-name="${esc(p.name.toLowerCase())}"><input type="checkbox" name="players" value="${p.id}"><span>${esc(p.name)}</span><em class="qtybadge" data-id="${p.id}"></em></label>`).join('')||empty('Noch keine aktiven Spieler. <button type="button" class="textbtn" id="toPlayers">Spieler anlegen</button>')}</div></section>
  <section class="panel"><div class="panel-head"><h2><span class="stepno">2</span>Was ist passiert?</h2></div>
-  ${field('Strafe oder Getränk',`<select name="catalog" id="catalog" required>${catOptions(cats)}</select>`)}${cats.length?'':`<p class="muted small" id="noCatalog">Noch keine Strafen oder Getränke im Katalog. <button type="button" class="textbtn" id="toCatalog">Katalog anlegen</button></p>`}<div class="catpick"><span class="badge-ico" id="catIcon"></span><div id="catNote" class="muted small"></div></div>
+  ${quick.length?`<div class="quickcats">${quick.map(c=>`<button type="button" class="pchip quickcat" data-cat="${c.id}">${esc(c.name)}</button>`).join('')}</div>`:''}${field('Strafe oder Getränk',`<select name="catalog" id="catalog" required>${catOptions(cats)}</select>`)}${cats.length?'':`<p class="muted small" id="noCatalog">Noch keine Strafen oder Getränke im Katalog. <button type="button" class="textbtn" id="toCatalog">Katalog anlegen</button></p>`}<div class="catpick"><span class="badge-ico" id="catIcon"></span><div id="catNote" class="muted small"></div></div>
   <div class="formgrid">${field('Anzahl',stepper('quantity',1,'quantity'))}${field('Datum','<input type="date" name="date" id="chargeDate" value="'+lastDate()+'" required>')}</div>${lastDate()!==today()?'<p class="muted small" id="dateHint">Datum von deiner letzten Buchung übernommen.</p>':''}
   <div id="extras"></div><button type="button" class="textbtn" id="addExtra">${icon('plus')}Weitere Strafe oder Getränk</button>
   ${field('Kontext','<div class="segmented">'+['Training','Spiel','Sonstiges'].map((c,i)=>`<label><input type="radio" name="context" value="${c}" ${i?'':'checked'}><span>${c}</span></label>`).join('')+'</div>')}
@@ -329,6 +331,8 @@ function chargeView(){
   $('#catIcon').innerHTML=c?fi(catIcon(c)):'';$('#catIcon').outerHTML=`<span id="catIcon" class="${catBadge(c)}">${c?fi(catIcon(c)):''}</span>`;$('#catNote').textContent=c?[c.context,c.note,c.unit==='fix'?'Anzahl 1 = eine Strafe':''].filter(Boolean).join(' · '):'';
   $$('.qtybadge').forEach(b=>{const id=+b.dataset.id;b.textContent=qtys[id]!=null&&ids.includes(id)?qtys[id]+'×':''});$('#submitCharge').disabled=!ids.length||!c};
  $('#chargeForm').oninput=update;$('#chargeForm').onchange=update;
+ const markQuick=()=>$$('.quickcat').forEach(x=>x.classList.toggle('on',x.dataset.cat===$('#catalog').value));
+ $$('.quickcat').forEach(b=>b.onclick=()=>{$('#catalog').value=b.dataset.cat;update();markQuick()});$('#catalog').addEventListener('change',markQuick);markQuick();
  $('#addExtra').onclick=()=>{const d=document.createElement('div');d.className='extrarow';d.innerHTML=`<select aria-label="Weitere Strafe oder Getränk">${catOptions(cats)}</select><input type="number" min="1" max="10000" step="1" value="1" inputmode="numeric" aria-label="Anzahl"><button type="button" class="iconbtn" aria-label="Zeile entfernen">${icon('x')}</button>`;d.querySelector('button').onclick=()=>{d.remove();update()};$('#extras').append(d);d.querySelector('select').focus();update()};
  $('#playerSearch').oninput=()=>{const q=$('#playerSearch').value.toLowerCase();$$('.chip').forEach(l=>l.hidden=!l.dataset.name.includes(q))};
  $('#selectAll').onclick=()=>{$$('.chip').filter(l=>!l.hidden).forEach(l=>l.querySelector('input').checked=true);update()};
@@ -371,13 +375,15 @@ function bindBack(to){const b=$('#backBtn');if(b)b.onclick=()=>show(to)}
 const parseNames=t=>String(t||'').split(/\r?\n/).map(l=>l.split('\t')[0].replace(/^[\s\-–•*·\d.)+]+/,'').replace(/\s+/g,' ').trim()).filter(l=>l&&/[a-zäöüß]/i.test(l));
 function playersView(){
  const p=state.players.find(p=>p.id===playerId);if(p)return playerView(p);
- const rows=state.players.map(p=>{const es=charges(p.id);return {p,open:openAmount(es),total:sum(es)}});
+ const byOpen=localStorage.getItem('mk-psort')!=='az';
+ const rows=state.players.map(p=>{const es=charges(p.id);return {p,open:openAmount(es),total:sum(es)}}).sort((a,b)=>(b.p.active-a.p.active)||(byOpen?b.open-a.open:0)||a.p.name.localeCompare(b.p.name,'de'));
  $('#content').innerHTML=head('Spieler',`${state.players.filter(p=>p.active).length} aktiv · ${state.players.length} insgesamt`,`<button class="btn" id="addList">Liste</button><button class="btn primary" id="addPlayer">${icon('plus')}<span>Spieler</span></button>`)+
  `<div class="searchbox">${icon('search')}<input id="searchAccounts" type="search" placeholder="Spieler suchen" aria-label="Spieler suchen"></div>
  <div class="segmented filter"><label><input type="radio" name="pf" value="all" checked><span>Alle</span></label><label><input type="radio" name="pf" value="open"><span>Mit Offenem</span></label><label><input type="radio" name="pf" value="inactive"><span>Inaktiv</span></label></div>
- <section class="panel"><div class="list">${rows.map(({p,open,total})=>`<button class="row account" data-id="${p.id}" data-name="${esc(p.name.toLowerCase())}" data-open="${open>0?1:0}" data-active="${p.active}">${avatar(p.name,p.photo||photoOf(p.id))}<span class="row-main"><b>${esc(p.name)}</b><small>${p.number?'#'+esc(p.number)+' · ':''}${p.active?'':'Inaktiv · '}Saison ${eur(total)}${p.birthday&&p.birthday.slice(5)===today().slice(5)?' · hat heute Geburtstag':''}</small></span><span class="amount ${open>0?'warn':'ok'}">${open>0?eur(open):'Alles bezahlt'}</span>${icon('chevron','chev')}</button>`).join('')||empty('Noch keine Spieler.')}</div></section>`;
+ <section class="panel"><div class="panel-head"><h2>Kader</h2><button type="button" class="textbtn small" id="pSort">${byOpen?'Offen zuerst':'A bis Z'} ${icon('down')}</button></div><div class="list">${rows.map(({p,open,total})=>`<button class="row account" data-id="${p.id}" data-name="${esc(p.name.toLowerCase())}" data-open="${open>0?1:0}" data-active="${p.active}">${avatar(p.name,p.photo||photoOf(p.id))}<span class="row-main"><b>${esc(p.name)}</b><small>${p.number?'#'+esc(p.number)+' · ':''}${p.active?'':'Inaktiv · '}Saison ${eur(total)}${p.birthday&&p.birthday.slice(5)===today().slice(5)?' · hat heute Geburtstag':''}</small></span><span class="amount ${open>0?'warn':'ok'}">${open>0?eur(open):'Alles bezahlt'}</span>${icon('chevron','chev')}</button>`).join('')||empty('Noch keine Spieler.')}</div></section>`;
  const filter=()=>{const q=$('#searchAccounts').value.toLowerCase(),f=$('input[name=pf]:checked').value;$$('.row.account').forEach(r=>r.hidden=!r.dataset.name.includes(q)||(f==='open'&&r.dataset.open!=='1')||(f==='inactive'&&r.dataset.active!=='0'))};
  $('#searchAccounts').oninput=filter;$$('input[name=pf]').forEach(i=>i.onchange=filter);
+ $('#pSort').onclick=()=>{localStorage.setItem('mk-psort',byOpen?'az':'open');playersView()};
  $('#addPlayer').onclick=()=>playerDialog();
  $('#addList').onclick=()=>dialog(`<h2>Spieler per Liste anlegen</h2><p class="muted small">Einen Namen pro Zeile einfügen, z. B. aus Excel oder einer WhatsApp-Gruppe. Nummern, Aufzählungszeichen und Telefonnummern am Zeilenanfang werden entfernt. Vorhandene Namen werden übersprungen.</p>${field('Namen',`<textarea name="names" rows="10" placeholder="Max Mustermann\nErik Beispiel"></textarea>`)}<p class="muted small" id="listCount"></p>`,'Anlegen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{const r=await post('players_bulk',{names:parseNames(f.get('names'))});await load();closeSheet();render();done(`${r.added} Spieler angelegt${r.skipped?`, ${r.skipped} schon vorhanden`:''}`)}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});$$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;render();window.scrollTo(0,0)});
 }
@@ -751,9 +757,13 @@ function tallyView(){
   catch(err){toast(err.message,true);btn.disabled=false}};
 }
 // ---------- Mehr ----------
+// Optionale Seiten erscheinen nur, wenn sie gebraucht werden; unter Verwaltung › Seiten im Menü umschaltbar
+const OPT_PAGES=[['funds','Sonderkassen','Extra-Töpfe wie die Mannschaftsfahrt'],['stats','Saison-Statistik','Top-Strafen, Strafenkönig, Verlauf'],['tally','Getränke-Strichliste','PDF zum Aufhängen und Striche eintragen'],['kit','Kader & Größen','Nummern und Größen für Bestellungen']];
+const pageAuto=k=>k==='funds'?state.funds.length>0:k==='tally'?state.catalog.some(c=>c.active&&c.unit==='Getränke'):k==='kit'?state.players.some(p=>p.number||p.shirt||p.jacket||p.pants):true;
+const pageOn=k=>{const m=state.meta.menu||{};return k in m?!!m[k]:pageAuto(k)};
 function moreView(){
  const item=(k,i,t,s)=>`<button class="row nav-row" data-go="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${s}</small></span>${icon('chevron','chev')}</button>`;
- $('#content').innerHTML=head('Mehr')+`<section class="panel"><div class="list">${item('recent','clock','Letzte Einträge','Bearbeiten und stornieren')}${item('funds','bus','Sonderkassen','Z. B. Mannschaftsfahrt pro Kopf')}${item('report','file','Monatsbericht','PDF für die Kabine')}${item('stats','chart','Saison-Statistik','Top-Strafen, Strafenkönig, Verlauf')}${item('tally','beer','Getränke-Strichliste','Zum Aufhängen, dann Striche eintragen')}${item('kit','kit','Kader & Größen','Nummern und Größen für Bestellungen')}${item('games','football','Spiele & Tabelle','Von fussball.de')}${item('settings','settings','Verwaltung','Katalog, Saison, PIN, Sicherungen')}</div></section>
+ $('#content').innerHTML=head('Mehr')+`<section class="panel"><div class="list">${item('recent','clock','Letzte Einträge','Bearbeiten und stornieren')}${pageOn('funds')?item('funds','bus','Sonderkassen','Z. B. Mannschaftsfahrt pro Kopf'):''}${item('report','file','Monatsbericht','PDF für die Kabine')}${pageOn('stats')?item('stats','chart','Saison-Statistik','Top-Strafen, Strafenkönig, Verlauf'):''}${pageOn('tally')?item('tally','beer','Getränke-Strichliste','Zum Aufhängen, dann Striche eintragen'):''}${pageOn('kit')?item('kit','kit','Kader & Größen','Nummern und Größen für Bestellungen'):''}${item('settings','settings','Verwaltung','Katalog, Saison, PIN, Sicherungen')}</div></section>
  <div class="notice">${icon('shield')}<div>${cloudSafe()?'Die Daten werden verschlüsselt in der Cloud gesichert und auf deinen Geräten abgeglichen.':'Alle Daten liegen nur in diesem Browser auf diesem Gerät. Lade regelmäßig unter „Verwaltung“ eine Sicherung herunter.'}</div></div>`;
  $$('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
 }
@@ -849,64 +859,16 @@ function kitView(){
  const pdf=async m=>{try{Store.kitPdf(m,{...Theme.pdfColors(),logo:await Theme.pdfLogo()},kitAll)}catch(err){toast(err.message,true)}};$('#kitPdf').onclick=()=>pdf('download');$('#kitOpen').onclick=()=>pdf('open');
 }
 
-// ---------- Spiele & Tabelle (fussball.de-Widget) ----------
-// Nur Inhalte von fussball.de werden übernommen: Skripte müssen von fussball.de kommen,
-// eingebettete Skripte dürfen nur die bekannten fussball.de-Widget-Befehle enthalten.
-const FB_HOST=/^(https?:)?\/\/([a-z0-9-]+\.)*fussball\.de\//i;
-const FB_INLINE=/^\s*(var\s+[A-Za-z_]\w*\s*=\s*new\s+fussballdeAPI\(\s*\)|[A-Za-z_]\w*\.(setze|zeige)[A-Za-z]+\(\s*('[\w.-]*'|"[\w.-]*")?\s*\))\s*;?\s*$/;
-function widgetParts(code){
- const doc=new DOMParser().parseFromString(`<!doctype html><html><head></head><body>${code}</body></html>`,'text/html'),out=[];
- const walk=n=>{for(const el of [...n.children]){const tag=el.tagName.toLowerCase();
-  if(tag==='script'){const src=el.getAttribute('src');
-   if(src){if(!FB_HOST.test(src))throw Error('Der Code enthält ein Skript, das nicht von fussball.de kommt.');out.push({script:src.replace(/^(https?:)?\/\//i,'https://')})}
-   else{const lines=el.textContent.split(/;|\n/).map(x=>x.trim()).filter(Boolean);if(!lines.every(l=>FB_INLINE.test(l)))throw Error('Der Code enthält Befehle, die nicht zum fussball.de-Widget gehören.');out.push({inline:el.textContent})}}
-  else if(['div','span','p','iframe'].includes(tag)||tag.startsWith('fussballde')){
-   if(tag==='iframe'&&!FB_HOST.test(el.getAttribute('src')||''))throw Error('Der Code bindet eine fremde Seite ein.');
-   const c=document.createElement(tag);for(const a of el.attributes)if(!/^on/i.test(a.name)&&!(/^(href|src)$/i.test(a.name)&&/^\s*javascript:/i.test(a.value)))c.setAttribute(a.name,a.value);c.innerHTML='';out.push({el:c});if(el.children.length&&tag!=='iframe')walk(el)}
-  else if(['link','meta','style','noscript','br'].includes(tag)){}else throw Error(`Unerwartetes Element im Code: <${tag}>.`)}};
- walk(doc.head);walk(doc.body);
- if(!out.some(x=>x.script||x.el?.tagName==='IFRAME'))throw Error('Im Code fehlt das Skript von fussball.de.');
- return out;
-}
-async function mountWidget(box,code){
- const parts=widgetParts(code);box.innerHTML='';
- for(const x of parts)if(x.el)box.append(x.el);
- for(const x of parts){
-  if(x.script){if(document.querySelector(`script[data-fb="${CSS.escape(x.script)}"]`))continue;await new Promise((ok,bad)=>{const sc=document.createElement('script');sc.src=x.script;sc.dataset.fb=x.script;sc.async=false;sc.onload=ok;sc.onerror=()=>bad(Error('fussball.de ist gerade nicht erreichbar. Bist du online?'));document.head.append(sc)})}
-  else if(x.inline)runFbInline(x.inline)}
-}
-// Die erlaubten fussball.de-Befehle direkt ausführen statt als eingebettetes Skript (nötig für die Sicherheitsrichtlinie).
-function runFbInline(code){
- for(const l of code.split(/;|\n/).map(x=>x.trim()).filter(Boolean)){
-  let m=l.match(/^var\s+([A-Za-z_]\w*)\s*=\s*new\s+fussballdeAPI\(\s*\)$/);
-  if(m){if(typeof window.fussballdeAPI!=='function')throw Error('fussball.de ist gerade nicht erreichbar. Bist du online?');window[m[1]]=new window.fussballdeAPI();continue}
-  m=l.match(/^([A-Za-z_]\w*)\.((?:setze|zeige)[A-Za-z]+)\(\s*(?:'([\w.-]*)'|"([\w.-]*)")?\s*\)$/);
-  if(m){const o=window[m[1]];if(o&&typeof o[m[2]]==='function'){const v=m[3]??m[4];v===undefined?o[m[2]]():o[m[2]](v)}}
- }
-}
-function gamesView(){
- const code=state.meta.fbWidget||'';
- $('#content').innerHTML=head('Spiele & Tabelle','Spielplan und Tabelle direkt von fussball.de.',code?`<button class="iconbtn" id="editWidget" aria-label="Widget ändern">${icon('edit')}</button>`:'','back')+
- (code?`<section class="panel fbwidget"><div id="fbBox"><p class="muted">Lade Daten von fussball.de …</p></div></section><p class="muted small">Daten und Darstellung: fussball.de. Dabei wird nur das Widget geladen, keine Daten aus der Kasse verlassen das Gerät.</p>`:
- `<section class="panel"><h2>So richtest du es einmal ein</h2><ol class="steps">
-  <li>Auf <b>fussball.de</b> als Fan registrieren und anmelden.</li>
-  <li>Oben rechts <b>Profil</b> → Menü (…) → <b>Meine Widgets</b> → <b>Neues Widget erstellen</b>.</li>
-  <li>Widget-Art wählen, z. B. „Spiele deiner Mannschaft“ oder „Tabelle“, und eure Mannschaft bzw. Liga suchen.</li>
-  <li>Als Webseite <code>${esc(location.host||'teamtaler.org')}</code> angeben, falls danach gefragt wird.</li>
-  <li>Den <b>Widget-Code kopieren</b> und hier einfügen. Du kannst auch mehrere Codes (Spiele und Tabelle) untereinander einfügen.</li></ol>
-  <button class="btn primary" id="addWidget">${icon('plus')}Widget-Code einfügen</button></section>`);
- bindBack('more');
- const edit=()=>dialog(`<h2>Widget von fussball.de</h2>${field('Widget-Code',`<textarea name="code" rows="9" spellcheck="false" placeholder="Code aus dem Widget-Center von fussball.de">${esc(code)}</textarea>`)}<p class="muted small">Es werden nur Inhalte von fussball.de angezeigt. Leer lassen und speichern entfernt das Widget.</p>`,'Speichern',f=>{const v=String(f.get('code')||'').trim();if(v)try{widgetParts(v)}catch(e){$('#formError').textContent=e.message;return null}return {action:'widget',data:{code:v}}});
- if($('#addWidget'))$('#addWidget').onclick=edit;if($('#editWidget'))$('#editWidget').onclick=edit;
- if(code)mountWidget($('#fbBox'),code).catch(e=>{const b=$('#fbBox');if(b)b.innerHTML=notice(esc(e.message),'warn')});
-}
-
 // ---------- Verwaltung ----------
-const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal, Zahlungsarten, Beiträge, Saisonabschluss',['Mannschaft & Saison','Zahlungsarten','Wiederkehrende Beiträge','Saisonabschluss','Weitere Mannschaften']],
+const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal-Link, Saisonabschluss',['Mannschaft & Saison','Saisonabschluss','Weitere Mannschaften']],
  ['catalog','whistle','Strafen & Getränke','Katalog, Preise, Symbole und Farben',['Strafen & Getränke','Übernahme aus Excel']],
- ['remind','send','Zahlungserinnerung','Eigene WhatsApp-Vorlage',['Zahlungserinnerung']],
  ['look','settings','Darstellung','Farben, hell oder dunkel, Logo',['Darstellung']],
- ['safety','shield','Daten & Sicherheit','Cloud-Sync, PIN, Sicherungen, Verlauf',['Cloud-Synchronisation','PIN-Sperre','Sicherungen','Änderungsverlauf']]];
+ ['backup','shield','Sicherungen','Sicherung herunterladen oder einspielen',['Sicherungen']],
+ ['fees','wallet','Zahlungsarten & Beiträge','Bar, Überweisung, monatliche Beiträge',['Zahlungsarten','Wiederkehrende Beiträge'],1],
+ ['remind','send','Zahlungserinnerung','Eigene WhatsApp-Vorlage',['Zahlungserinnerung'],1],
+ ['pages','file','Seiten im Menü','Was unter „Mehr“ angezeigt wird',['Seiten im Menü'],1],
+ ['safety','lock','Cloud-Sync & PIN','Geräte abgleichen, PIN-Sperre, Änderungsverlauf',['Cloud-Synchronisation','PIN-Sperre','Änderungsverlauf'],1]];
+let lastSec=null;
 function settingsSections(){
  const sec=SETTINGS_SECS.find(x=>x[0]===settingsSec);
  if(sec){$('.pagehead h1').textContent=sec[2];const p=$('.pagehead p');if(p)p.textContent='Verwaltung'}
@@ -914,8 +876,9 @@ function settingsSections(){
  const cols=$('#content > .cols');
  $$('#content .cols section.panel').forEach(el=>{const t=(el.querySelector('h2,summary')?.textContent||'').trim();const g=SETTINGS_SECS.find(x=>x[4].some(h=>t.startsWith(h)));el.hidden=!sec||!g||g!==sec});
  const cr=$('#content .credits');if(cr)cr.hidden=!sec||sec[0]!=='catalog';
- if(!sec){const due=backupDue();cols.insertAdjacentHTML('beforebegin',`<section class="panel"><div class="list">${SETTINGS_SECS.map(([k,i,t,sub])=>`<button class="row nav-row" data-sec="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${sub}</small></span>${k==='safety'&&due?'<span class="pill warn">Sicherung fällig</span>':''}${icon('chevron','chev')}</button>`).join('')}</div></section>`);
-  $$('[data-sec]').forEach(b=>b.onclick=()=>{settingsSec=b.dataset.sec;settingsView();window.scrollTo(0,0)});cols.hidden=true}
+ if(!sec){const due=backupDue(),row=([k,i,t,sub])=>`<button class="row nav-row" data-sec="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${sub}</small></span>${k==='backup'&&due?'<span class="pill warn">Sicherung fällig</span>':''}${icon('chevron','chev')}</button>`;
+  cols.insertAdjacentHTML('beforebegin',`<section class="panel"><div class="list">${SETTINGS_SECS.filter(x=>!x[5]).map(row).join('')}</div></section><section class="panel"><details class="moresettings"${SETTINGS_SECS.some(x=>x[5]&&x[0]===lastSec)?' open':''}><summary>Weitere Einstellungen</summary><div class="list">${SETTINGS_SECS.filter(x=>x[5]).map(row).join('')}</div></details></section>`);
+  $$('[data-sec]').forEach(b=>b.onclick=()=>{settingsSec=lastSec=b.dataset.sec;settingsView();window.scrollTo(0,0)});cols.hidden=true}
  else{cols.classList.toggle('single',true);$('#backBtn').onclick=()=>{settingsSec=null;settingsView();window.scrollTo(0,0)}}
 }
 function settingsView(){
@@ -931,7 +894,7 @@ function settingsView(){
  ${Object.entries(METHOD_LABELS).map(([k,l])=>`<label class="switchline"><span>${l}</span><input type="checkbox" class="switch" data-method="${k}" ${payMethods().includes(k)?'checked':''}></label>`).join('')}</section>
 ${teamsPanel()}${syncPanel()}
  <section class="panel" id="reminderPanel"><div class="panel-head"><h2>Zahlungserinnerung</h2></div><form id="reminderForm">${field('Eigene Vorlage (optional)',`<textarea name="template" rows="10" maxlength="3000" placeholder="Leer lassen, um nur die mitgelieferten Vorlagen zu nutzen.">${esc(state.meta.reminderTpl||'')}</textarea>`)}<p class="muted small">Platzhalter: <code>{vorname}</code> <code>{name}</code> <code>{betrag}</code> <code>{monate}</code> <code>{monat}</code> <code>{link}</code> <code>{mannschaft}</code>. Mit *Sternchen* wird Text in WhatsApp fett.</p><div class="btnrow"><button class="btn primary">Speichern</button><button type="button" class="btn ghost" id="tplFromDefault">„Klassisch“ als Start übernehmen</button></div></form></section>
- <section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
+ <section class="panel" id="pagesPanel"><div class="panel-head"><h2>Seiten im Menü</h2></div><p class="muted small">Ohne Haken erscheint die Seite nicht unter „Mehr“. Sonderkassen, Strichliste und Kader zeigt die App von selbst, sobald du sie nutzt.</p>${OPT_PAGES.map(([k,t,sub])=>`<label class="checkline"><input type="checkbox" class="pageToggle" data-page="${k}" ${pageOn(k)?'checked':''}><span><b>${t}</b><br><small class="muted">${sub}</small></span></label>`).join('')}</section><section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
   <div class="field"><label>Farbpalette</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
   ${field('Hell oder dunkel','<div class="segmented">'+[['system','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([k,l])=>`<label><input type="radio" name="mode" value="${k}" ${Theme.get().mode===k?'checked':''}><span>${l}</span></label>`).join('')+'</div>')}
   <div class="field"><label>Logo</label><div class="logo-edit"><img class="clublogo" src="${logoSrc()}" alt="Aktuelles Logo"><div class="muted small">Erscheint in der Kopfzeile, auf dem Sperrbildschirm, im PDF-Bericht und als App-Symbol, wenn du die Seite auf dem iPhone zum Home-Bildschirm hinzufügst. Ist die App schon auf dem Home-Bildschirm, sie dort einmal entfernen und neu hinzufügen.</div></div>
@@ -957,6 +920,7 @@ ${teamsPanel()}${syncPanel()}
  $$('[data-method]').forEach(i=>i.onchange=async()=>{try{await post('paymethods',{methods:$$('[data-method]').filter(x=>x.checked).map(x=>x.dataset.method)});await load();toast('Zahlungsarten gespeichert')}catch(e){toast(e.message,true)}});
  $('#reminderForm').onsubmit=async e=>{e.preventDefault();try{await post('reminder',{template:new FormData(e.target).get('template')});await load();render();toast('Vorlage gespeichert')}catch(err){toast(err.message,true)}};
  $('#tplFromDefault').onclick=()=>{const t=$('#reminderForm').template;if(!t.value.trim()||confirmReplace(t))t.value=REMINDER_TPLS[0][1]};
+ $$('.pageToggle').forEach(i=>i.onchange=async()=>{try{await post('menu',{page:i.dataset.page,on:i.checked});await load();sideToggle()}catch(err){toast(err.message,true);i.checked=!i.checked}});
  $('#settingsForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await post('settings',{team:f.get('team'),season:f.get('season'),paypal:f.get('paypal')});season=f.get('season');await load();render();toast('Einstellungen gespeichert')}catch(err){toast(err.message,true);b.disabled=false}};
  $('#downloadBackup').onclick=downloadBackup;pinSettings();
  $$('input[name=palette]').forEach(i=>i.onchange=async()=>{await Theme.set({palette:i.value});toast('Farbpalette „'+Theme.PALETTES.find(p=>p.key===i.value).name+'“ aktiv')});
