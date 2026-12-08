@@ -113,7 +113,7 @@ const sideToggle=()=>$$('#side [data-view]').forEach(b=>{if(OPT_PAGES.some(x=>x[
 function render(){sideToggle();
  $('#topTeam').textContent=state.meta.team;{const multi=teamList.length>1;for(const el of [$('.top-team'),$('#side .brand')]){el.classList.toggle('switchable',multi);if(multi){el.setAttribute('role','button');el.tabIndex=0;el.setAttribute('aria-label','Mannschaft wechseln')}else{el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-label')}}}$('#sideBrand').textContent=state.empty?'teamtaler':state.meta.team;$('#sideTeam').textContent=state.empty?'':'Mannschaftskasse';document.title=state.empty?'teamtaler':state.meta.team;$('#sideNote').textContent=hasSync()?'Cloud-Sync aktiv, verschlüsselt':'Daten nur auf diesem Gerät';
  const seasons=new Set([state.meta.season,season]);const start=state.meta.season.slice(5);state.entries.forEach(e=>{let y=+e.date.slice(0,4);if(e.date.slice(5,7)<start)y--;seasons.add(y+'-'+start)});
- $('#seasonSelect').innerHTML=options([...seasons].sort().reverse(),x=>x,x=>`Saison ${x.slice(0,4)}/${String(+x.slice(0,4)+1).slice(2)}`,season);
+ $('#seasonSelect').innerHTML=options([...seasons].sort().reverse(),x=>x,x=>`${x.slice(0,4)}/${String(+x.slice(0,4)+1).slice(2)}`,season);
  $$('.sidenav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  $$('#tabbar [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===parentOf(view)));
  document.body.dataset.view=view;
@@ -144,7 +144,7 @@ const UI=(()=>{const memo={};const mob=()=>!matchMedia('(min-width:900px)').matc
   if(!h1||!h1.isConnected||!mob()){document.body.classList.remove('titled');return}
   const r=h1.getBoundingClientRect(),top=tb.getBoundingClientRect().bottom,p=Math.min(1,Math.max(0,(top-r.top)/(r.height||1)));
   h1.style.opacity=String(1-p*.9);h1.style.transform=p?`scale(${1-p*.08})`:'';document.body.classList.toggle('titled',p>.55)};
- addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(title)},{passive:true});
+ addEventListener('scroll',()=>{document.body.classList.toggle('scrolled',scrollY>4);if(!raf)raf=requestAnimationFrame(title)},{passive:true});
  const ink=(anim=true)=>{const i=$('#tabInk'),b=$('#tabbar button.active');if(!i)return;
   if(!b||b.classList.contains('tab-main')){i.style.opacity='0';return}
   const ic=b.querySelector('.ico'),bb=$('#tabbar').getBoundingClientRect(),r=ic.getBoundingClientRect();
