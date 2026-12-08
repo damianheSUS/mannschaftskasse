@@ -147,9 +147,12 @@ const UI=(()=>{const memo={};const mob=()=>!matchMedia('(min-width:900px)').matc
  addEventListener('scroll',()=>{document.body.classList.toggle('scrolled',scrollY>4);if(!raf)raf=requestAnimationFrame(title)},{passive:true});
  const ink=(anim=true)=>{const i=$('#tabInk'),b=$('#tabbar button.active');if(!i)return;
   if(!b||b.classList.contains('tab-main')){i.style.opacity='0';return}
-  const ic=b.querySelector('.ico'),bb=$('#tabbar').getBoundingClientRect(),r=ic.getBoundingClientRect();
-  if(!anim||i.style.opacity!=='1')i.style.transition='none';
-  i.style.transform=`translate(${r.left+r.width/2-bb.left-28}px,${r.top+r.height/2-bb.top-16}px)`;i.style.opacity='1';
+  // Ziel = Mitte des Symbols, unabhängig vom Eindrück-Effekt beim Antippen (Skalierung um die Knopfmitte herausrechnen)
+  const ic=b.querySelector('.ico'),br=b.getBoundingClientRect(),r=ic.getBoundingClientRect(),k=b.offsetWidth/(br.width||1),bx=br.left+br.width/2,by=br.top+br.height/2,cx=bx+(r.left+r.width/2-bx)*k,cy=by+(r.top+r.height/2-by)*k;
+  // Ursprung des Markers ohne Verschiebung messen
+  const old=i.style.transform,fresh=!anim||i.style.opacity!=='1';i.style.transition='none';i.style.transform='none';const o=i.getBoundingClientRect();i.style.transform=old;i.offsetWidth;
+  if(!fresh)i.style.transition='';
+  i.style.transform=`translate(${cx-o.left-o.width/2}px,${cy-o.top-o.height/2}px)`;i.style.opacity='1';
   i.offsetWidth;i.style.transition=''};
  const thumb=(seg,anim)=>{const l=seg.querySelector('input:checked')?.closest('label');let t=seg.querySelector(':scope>.segthumb');
   const key=seg.querySelector('input')?.name||'';
@@ -165,6 +168,7 @@ const UI=(()=>{const memo={};const mob=()=>!matchMedia('(min-width:900px)').matc
  let q=0;const later=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;thumbs()})};
  for(const id of ['content','dialogContent'])new MutationObserver(later).observe(document.getElementById(id),{childList:true,subtree:true});
  addEventListener('resize',()=>{thumbs(false);ink(false)});
+ if(window.ResizeObserver)new ResizeObserver(()=>ink(false)).observe(document.getElementById('tabbar'));
  const after=()=>{h1=$('#content .pagehead h1');const t=$('#topTitle');if(t)t.textContent=h1?h1.textContent:'';document.body.classList.remove('titled');title();ink();thumbs()};
  const ok=sel=>{const b=$(sel);if(!b||Motion.calm())return;b.style.setProperty('--okc',getComputedStyle(b).color);b.insertAdjacentHTML('beforeend','<svg class="okmark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');b.classList.add('okflash');setTimeout(()=>{b.classList.remove('okflash');b.querySelector('.okmark')?.remove();b.style.removeProperty('--okc')},950)};
  return {after,ok,ink}})();
