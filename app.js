@@ -1199,7 +1199,8 @@ function joinDialog(pre){
 }
 // Startschutz: zeigt bei Problemen eine Meldung mit Reparatur-Knopf statt einer leeren Seite.
 let booted=false;
-function hideSplash(){const el=document.getElementById('splash');if(!el)return;el.classList.add('gone');setTimeout(()=>el.remove(),500)}
+// Erst ausblenden, wenn die Seite dahinter scharf gezeichnet ist (iOS zeigt sonst kurz eine grobe Vorschau)
+function hideSplash(){const el=document.getElementById('splash');if(!el||el.dataset.hiding)return;el.dataset.hiding='1';requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>{el.classList.add('gone');setTimeout(()=>el.remove(),400)},180)))}
 function bootError(msg){hideSplash();if(booted)return;const c=$('#content');if(!c)return;document.body.classList.remove('locked');$('#lockscreen')?.remove();
  c.innerHTML=`<div class="panel" style="margin-top:24px"><h2>Die App konnte nicht starten</h2><p class="muted">${esc(msg||'Unbekannter Fehler')}</p><p class="muted small">Deine Daten sind nicht betroffen. „Reparieren“ lädt die App-Dateien neu und lässt die Daten auf dem Gerät unangetastet.</p><div class="btnrow"><button class="btn primary" id="repairBtn">Reparieren und neu laden</button></div></div>`;
  $('#repairBtn').onclick=async()=>{try{for(const r of (await navigator.serviceWorker?.getRegistrations?.())||[])await r.unregister();for(const k of (await caches?.keys?.())||[])await caches.delete(k)}catch{}location.reload()}}
