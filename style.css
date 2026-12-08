@@ -50,7 +50,7 @@ p{margin:0 0 12px}.muted{color:var(--muted)}.small{font-size:13px}
 .textbtn{border:0;background:none;color:var(--brand);font-weight:650;padding:8px 6px;min-height:40px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-align:left}.textbtn svg{width:16px;height:16px}
 .btnrow,.duo{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.duo>*{flex:1}
 .filebtn{width:100%;margin-top:4px}
-button:focus-visible,input:focus-visible,select:focus-visible,.chip:focus-within,.segmented label:focus-within{outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,.chip:has(input:focus-visible),.segmented label:has(input:focus-visible){outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent);outline-offset:2px}
 
 /* Hero & Kennzahlen */
 .hero{position:relative;overflow:hidden;border-radius:24px;padding:22px;color:var(--hero-ink,#fff);background:linear-gradient(140deg,var(--hero-a),var(--hero-b));margin-bottom:16px;box-shadow:0 10px 30px color-mix(in srgb,var(--hero-a) 45%,transparent)}
@@ -466,3 +466,26 @@ body.swiping #content{box-shadow:-18px 0 30px -24px rgba(0,0,0,.35);will-change:
 .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.kpis b{white-space:nowrap}
 .duo>.btn{white-space:nowrap;min-width:0}
 @media (max-width:360px){.kpis{gap:8px}.kpis div{padding:10px 9px}.kpis b{font-size:15px}.duo{gap:8px}.duo>.btn{padding-inline:10px;font-size:14px}}
+
+/* ---------- Schrumpfender Titel ---------- */
+.top-team{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+.top-team #topTeam,.top-team #topTitle{grid-column:2;grid-row:1;transition:opacity .2s ease,transform .24s cubic-bezier(.22,.8,.24,1)}
+#topTitle{opacity:0;transform:translateY(8px);font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+body.titled #topTeam{opacity:0;transform:translateY(-8px)}
+body.titled #topTitle{opacity:1;transform:none}
+.pagehead h1{transform-origin:left center;will-change:opacity,transform}
+/* ---------- Gleitender Tab-Marker ---------- */
+#tabInk{position:absolute;left:0;top:0;width:56px;height:32px;border-radius:16px;background:color-mix(in srgb,var(--brand) 13%,transparent);opacity:0;pointer-events:none;transition:transform .3s cubic-bezier(.3,.8,.3,1.12),opacity .2s}
+#tabbar button{position:relative}
+/* ---------- Gleitende Umschalter ---------- */
+.segmented{position:relative}
+.segmented .segthumb{position:absolute;left:0;top:0;border-radius:10px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.1);pointer-events:none;opacity:0;transition:transform .26s cubic-bezier(.3,.8,.3,1.1),width .26s cubic-bezier(.3,.8,.3,1.1),opacity .15s}
+.segmented label{position:relative;z-index:1}
+.segmented.has-thumb input:checked+span{background:transparent;box-shadow:none}
+/* ---------- Haken im Knopf ---------- */
+.btn.okflash{position:relative;color:transparent!important;opacity:1!important}
+.btn.okflash>:not(.okmark){visibility:hidden}
+.btn .okmark{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;fill:none;stroke:var(--okc,#fff);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;animation:okdraw .32s .05s cubic-bezier(.3,.7,.3,1) forwards}
+@keyframes okdraw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){#tabInk,.segmented .segthumb,#topTitle,#topTeam{transition:none!important}}
+#tabInk{view-transition-name:tabink}
