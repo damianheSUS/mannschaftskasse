@@ -526,6 +526,28 @@ const Store=(()=>{
     if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
   }
 
+  // Getränke-Strichliste zum Ausdrucken (A4, mit Logo)
+  function tallyPdf(mode='download',opt={}){
+    const brand=opt.brand||'#12304A',zebra=opt.zebra||'#f4f5fa',logo=opt.logo||null,drinks=(opt.drinks||[]).slice(0,3);
+    const players=data.players.filter(p=>p.active).sort((a,b)=>a.name.localeCompare(b.name,'de'));
+    const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});doc.setProperties({title:'Getränke-Strichliste',author:data.meta.team});
+    if(logo){try{const pr=doc.getImageProperties(logo),h=58,w=Math.min(90,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(brand);doc.text(data.meta.team,30,40);
+    doc.setFontSize(24);doc.setTextColor('#14122b');doc.text('Getränke-Strichliste',30,72);
+    doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor('#14122b');doc.text('Monat:',30,98);doc.setDrawColor('#9aa0b4');doc.setLineWidth(.6);doc.line(66,100,220,100);
+    if(drinks.length){doc.setFontSize(9);doc.setTextColor('#6a6884');doc.text(drinks.map(d=>d.name+' '+euro(d.cents)).join('   ·   '),565,98,{align:'right'})}
+    const cols=drinks.length?drinks.map(d=>d.name):['Striche'];
+    const body=[...players.map((p,i)=>[p.number||'',p.name,...cols.map(()=>'')]),...Array.from({length:4},()=>['','',...cols.map(()=>'')])];
+    doc.autoTable({startY:116,margin:{left:30,right:30,bottom:40},head:[['Nr.','Spieler',...cols]],body,
+      styles:{font:'helvetica',fontSize:10,cellPadding:{top:4,bottom:4,left:6,right:6},textColor:'#14122b',minCellHeight:24,valign:'middle',lineColor:'#dfe2ea',lineWidth:.5},
+      headStyles:{fillColor:brand,textColor:'#ffffff',fontStyle:'bold',lineWidth:0},alternateRowStyles:{fillColor:zebra},
+      columnStyles:{0:{cellWidth:34,halign:'right',textColor:'#6a6884'},1:{cellWidth:150,fontStyle:'bold'}}});
+    const pages=doc.getNumberOfPages();
+    for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor('#6a6884');doc.text('Getränke-Strichliste · Striche am Monatsende in der App eintragen',30,822);doc.text('Seite '+i,565,822,{align:'right'})}
+    const name='Getraenke_Strichliste.pdf';
+    if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
+  }
+
   // ---------- PIN-Sperre (nur Bildschirmsperre, keine Verschlüsselung) ----------
   const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
   async function hashPin(pin,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:150000,hash:'SHA-256'},k,256))}
@@ -537,5 +559,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {tallyPdf,teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();

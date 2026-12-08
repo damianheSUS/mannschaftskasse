@@ -81,7 +81,7 @@ const icon=(n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden=
 
 // ---------- Grundgerüst ----------
 const NAV=[['overview','home','Übersicht'],['players','users','Spieler'],['charge','plus','Erfassen'],['cash','wallet','Kasse'],['more','more','Mehr']];
-const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['funds','bus','Sonderkassen'],['report','file','Monatsbericht'],['stats','chart','Saison-Statistik'],['kit','kit','Kader & Größen'],['games','football','Spiele & Tabelle'],['settings','settings','Verwaltung']];
+const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['funds','bus','Sonderkassen'],['report','file','Monatsbericht'],['stats','chart','Saison-Statistik'],['tally','beer','Strichliste'],['kit','kit','Kader & Größen'],['games','football','Spiele & Tabelle'],['settings','settings','Verwaltung']];
 function shell(){
  $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${logoSrc()}" alt=""><div><b id="sideBrand">teamtaler</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span id="sideNote">Daten nur auf diesem Gerät</span></div>`;
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
@@ -100,7 +100,7 @@ const syncFull=()=>{if(hasSync())Sync.queue({action:'__full'})};
 async function save(action,data,button){if(button)button.disabled=true;try{await post(action,data);await load();closeSheet();render();done('Gespeichert')}catch(e){const err=$('#formError');if(err)err.textContent=e.message;else toast(e.message,true)}finally{if(button)button.disabled=false}}
 let settingsSec=null;
 function show(v){if(v!==view)settingsSec=null;view=v;render();window.scrollTo(0,0)}
-const parentOf=v=>['recent','funds','report','stats','kit','games','settings'].includes(v)?'more':v;
+const parentOf=v=>['recent','funds','report','stats','tally','kit','games','settings'].includes(v)?'more':v;
 function render(){
  $('#topTeam').textContent=state.meta.team;{const multi=teamList.length>1;for(const el of [$('.top-team'),$('#side .brand')]){el.classList.toggle('switchable',multi);if(multi){el.setAttribute('role','button');el.tabIndex=0;el.setAttribute('aria-label','Mannschaft wechseln')}else{el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-label')}}}$('#sideBrand').textContent=state.empty?'teamtaler':state.meta.team;$('#sideTeam').textContent=state.empty?'':'Mannschaftskasse';document.title=state.empty?'teamtaler':state.meta.team;$('#sideNote').textContent=hasSync()?'Cloud-Sync aktiv, verschlüsselt':'Daten nur auf diesem Gerät';
  const seasons=new Set([state.meta.season,season]);const start=state.meta.season.slice(5);state.entries.forEach(e=>{let y=+e.date.slice(0,4);if(e.date.slice(5,7)<start)y--;seasons.add(y+'-'+start)});
@@ -111,7 +111,7 @@ function render(){
  document.body.classList.toggle('demo',!!state.meta.demo);
  if(state.empty&&view==='overview')return welcomeView();
  if(state.empty&&!['more','settings'].includes(view))return setupFirstView();
- ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,games:gamesView,kit:kitView,settings:settingsView,more:moreView}[view])();
+ ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,games:gamesView,tally:tallyView,kit:kitView,settings:settingsView,more:moreView}[view])();
  if(state.meta.demo)$('#content').insertAdjacentHTML('afterbegin',`<div class="demobar"><span><b>Demo</b> mit erfundenen Beispieldaten</span><button class="textbtn" id="endDemo">Demo beenden</button></div>`),$('#endDemo').onclick=endDemo;
 }
 const head=(title,sub='',action='',back='')=>`<div class="pagehead">${back?`<button class="iconbtn back" id="backBtn" aria-label="Zurück">${icon('back')}</button>`:''}<div class="ph-text"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action?`<div class="ph-actions">${action}</div>`:''}</div>`;
@@ -386,8 +386,8 @@ function playerView(p){
  $('#content').innerHTML=head(esc(p.name),p.active?'Spielerkonto · ausgewählte Saison':'Inaktiv · Buchungen bleiben erhalten',`<button class="iconbtn" id="editPlayer" aria-label="Spieler bearbeiten">${icon('edit')}</button>`,'back')+
  (p.photo?`<div class="player-top"><img class="player-photo" src="${esc(p.photo)}" alt="">${profileChips(p)}</div>`:profileChips(p))+`<section class="hero small"><div class="hero-label">Noch offen</div><div class="hero-value">${eur(open)}</div><div class="hero-stats ${es.some(e=>!['Strafen','Getränke'].includes(e.category))?'three':''}"><div><span>Strafen</span><b>${eur(sum(es.filter(e=>e.category==='Strafen')))}</b></div><div><span>Getränke</span><b>${eur(sum(es.filter(e=>e.category==='Getränke')))}</b></div>${es.some(e=>!['Strafen','Getränke'].includes(e.category))?`<div><span>Beiträge & Übertrag</span><b>${eur(sum(es.filter(e=>!['Strafen','Getränke'].includes(e.category))))}</b></div>`:''}</div>
   <div class="duo"><button class="btn light" id="pay">${icon('wallet')}Zahlung erfassen</button>${open>0?`<button class="btn light" id="remind">${icon('send')}Erinnern</button>`:''}</div>${open>0?`<button class="btn light wide" id="payAll">${icon('check')}Alles bezahlt (${eur(open)})</button>`:''}</section>
- <section class="panel"><div class="panel-head"><h2>Buchungen</h2><span class="muted small">Tippen zum Bearbeiten</span></div><div class="list">${entries.map(e=>entryRow(e,{account:true})).join('')||empty('Keine Buchungen in dieser Saison.')}</div></section>`;
- $('#backBtn').onclick=()=>{playerId=null;render()};$('#editPlayer').onclick=()=>playerDialog(p);if($('#addProfile'))$('#addProfile').onclick=()=>playerDialog(p);$('#pay').onclick=()=>paymentDialog(p);if($('#remind'))$('#remind').onclick=()=>remindDialog(p,es);if($('#payAll'))$('#payAll').onclick=()=>payOpenDialog(p,es);bindEntries();
+ <section class="panel"><div class="panel-head"><h2>Buchungen</h2><button class="textbtn small" id="playerCard">${icon('share')} Kontoauszug</button></div><div class="list">${entries.map(e=>entryRow(e,{account:true})).join('')||empty('Keine Buchungen in dieser Saison.')}</div></section>`;
+ $('#backBtn').onclick=()=>{playerId=null;render()};$('#editPlayer').onclick=()=>playerDialog(p);if($('#addProfile'))$('#addProfile').onclick=()=>playerDialog(p);$('#pay').onclick=()=>paymentDialog(p);$('#playerCard').onclick=()=>playerCard(p);if($('#remind'))$('#remind').onclick=()=>remindDialog(p,es);if($('#payAll'))$('#payAll').onclick=()=>payOpenDialog(p,es);bindEntries();
 }
 // Vorlagen für die Zahlungserinnerung. Platzhalter: {vorname} {name} {betrag} {monate} {monat} {link} {mannschaft}
 const REMINDER_TPLS=[
@@ -434,12 +434,48 @@ function fillTemplate(tpl,data){
 }
 function reminderTemplates(){return state.meta.reminderTpl?[['Eigene',state.meta.reminderTpl],...REMINDER_TPLS]:REMINDER_TPLS}
 // ---------- Offene Beträge als Bild für die WhatsApp-Gruppe ----------
+// Schlichte Bildkarte (wie der Monatsbericht) zum Teilen per WhatsApp
+async function shareCard({title,sub,hero,heroLabel,rows=[],total,foot,file}){
+ try{
+  const W=1080,P=64,RH=76,heroH=hero?150:0,top=250+heroH,H=top+rows.length*RH+(total?RH+20:0)+(foot?140:70),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const col=Theme.pdfColors(),font=(w,sz)=>`${w} ${sz}px Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
+  const fit=(t,max)=>{t=String(t);if(x.measureText(t).width<=max)return t;while(t.length>1&&x.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…'};
+  x.fillStyle='#ffffff';x.fillRect(0,0,W,H);x.fillStyle=col.brand;x.fillRect(0,0,W,200);
+  try{const src=await Theme.pdfLogo();if(src){const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=src});const h=112,w=Math.min(160,img.width*h/img.height);x.fillStyle='#ffffff';x.beginPath();x.roundRect?x.roundRect(W-P-w-16,28,w+32,h+32,28):x.rect(W-P-w-16,28,w+32,h+32);x.fill();x.drawImage(img,W-P-w,44,w,h)}}catch{}
+  x.fillStyle='#ffffff';x.font=font(600,34);x.fillText(fit(state.meta.team,W-2*P-220),P,78);x.font=font(800,58);x.fillText(fit(title,W-2*P-200),P,148);
+  x.font=font(500,30);x.fillStyle='#6a6884';x.fillText(sub,P,250-14);
+  if(hero){x.fillStyle='#6a6884';x.font=font(600,28);x.fillText(heroLabel,P,300);x.fillStyle='#14122b';x.font=font(800,84);x.fillText(hero,P,380)}
+  rows.forEach(([l,v,sm],i)=>{const y=top+i*RH;if(i%2===0){x.fillStyle=col.zebra;x.fillRect(P-20,y,W-2*P+40,RH)}x.textAlign='right';x.fillStyle='#14122b';x.font=font(700,34);const vw=x.measureText(v).width;x.fillText(v,W-P,y+49);x.textAlign='left';
+   x.font=font(600,34);x.fillText(fit(l,W-2*P-vw-(sm?200:40)),P,y+49);if(sm){x.font=font(500,26);x.fillStyle='#6a6884';x.textAlign='right';x.fillText(sm,W-P-vw-28,y+48);x.textAlign='left'}});
+  let y=top+rows.length*RH;if(total){y+=20;x.fillStyle=col.soft;x.fillRect(P-20,y,W-2*P+40,RH);x.fillStyle='#14122b';x.font=font(800,36);x.fillText(total[0],P,y+50);x.textAlign='right';x.fillText(total[1],W-P,y+50);x.textAlign='left';y+=RH}
+  if(foot){x.font=font(500,28);x.fillStyle='#6a6884';x.fillText(fit(foot,W-2*P),P,y+70)}
+  const blob=await new Promise(r=>c.toBlob(r,'image/png')),f=new File([blob],file,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Bild gespeichert');
+ }catch(e){if(e.name!=='AbortError')toast(e.message||'Das Bild konnte nicht erstellt werden.',true)}
+}
+const seasonLbl=s=>s.slice(0,4)+'/'+String(+s.slice(0,4)+1).slice(2);
+function playerCard(p){
+ const open=charges(p.id).filter(e=>e.cents-paid(e.id)>0).sort((a,b)=>a.date<b.date?-1:1),n=open.length,shown=open.slice(0,12);
+ const rows=shown.map(e=>[labelOf(e)+(e.quantity>1?` (${e.quantity}×)`:''),eur(e.cents-paid(e.id)),shortDate(e.date)]);if(n>shown.length)rows.push([`und ${n-shown.length} weitere`,eur(open.slice(12).reduce((s,e)=>s+e.cents-paid(e.id),0))]);
+ shareCard({title:p.name,sub:'Kontoauszug · Stand '+dateLabel(today())+' · Saison '+seasonLbl(season),rows,total:['Offen',eur(openAmount(open))],foot:n?(state.meta.paypal?'Bitte zahlen: '+state.meta.paypal.replace(/^https?:\/\/(www\.)?/,''):'Bitte bei der Mannschaftskasse begleichen.'):'Alles bezahlt. Danke!',file:'Kontoauszug_'+p.name.replace(/\W+/g,'_')+'.png'});
+}
+function seasonCard(cur){shareCard(seasonCardData(cur))}
+function seasonCardData(cur){
+ const end=String(+cur.slice(0,4)+1)+cur.slice(4),inS=e=>e.date.slice(0,7)>=cur&&e.date.slice(0,7)<end,es=activeEntries().filter(e=>e.kind==='charge'&&!e.transfer&&inS(e));
+ const pen=es.filter(e=>e.category==='Strafen'),drk=es.filter(e=>e.category==='Getränke'),pays=activeEntries().filter(e=>e.kind==='payment'&&!e.transfer&&inS(e));
+ const topBy=(xs,key)=>{const m=new Map();for(const e of xs){const k=key(e);const o=m.get(k)||{k,c:0,q:0};o.c+=e.cents;o.q+=e.quantity||1;m.set(k,o)}return [...m.values()].sort((a,b)=>b.c-a.c)[0]};
+ const king=topBy(pen,e=>e.player),thirst=topBy(drk,e=>e.player),topFine=(()=>{const m=new Map();for(const e of pen)m.set(e.label,(m.get(e.label)||0)+(e.quantity||1));const t=[...m].sort((a,b)=>b[1]-a[1])[0];return t&&{k:t[0],q:t[1]}})();
+ const bal=activeEntries().filter(e=>!e.transfer&&['opening','income','expense','payment'].includes(e.kind)).reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0);
+ const rows=[['Strafen',eur(sum(pen))],['Getränke',eur(sum(drk))],['Eingezahlt',eur(sum(pays))],king?['Strafenkönig: '+name(king.k),eur(king.c)]:null,thirst?['Durstigster: '+name(thirst.k),eur(thirst.c)]:null,topFine?['Häufigste Strafe: '+topFine.k,topFine.q+'×']:null].filter(Boolean);
+ return ({title:'Saisonbilanz '+seasonLbl(cur),sub:es.length+' Buchungen · '+new Set(es.map(e=>e.player)).size+' Spieler',hero:eur(sum(es)),heroLabel:'Gebucht in der Saison',rows,total:['Kassenstand',eur(bal)],file:'Saisonbilanz_'+cur.slice(0,4)+'.png'});
+}
 async function debtorImage(list){
  try{
   const W=1080,P=64,RH=78,top=250,H=top+list.length*RH+190,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   const col=Theme.pdfColors(),font=(w,s)=>`${w} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
   x.fillStyle='#ffffff';x.fillRect(0,0,W,H);x.fillStyle=col.brand;x.fillRect(0,0,W,200);
-  try{const src=await Theme.pdfLogo();if(src){const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=src});const h=130,w=Math.min(180,img.width*h/img.height);x.drawImage(img,W-P-w,35,w,h)}}catch{}
+  try{const src=await Theme.pdfLogo();if(src){const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=src});const h=112,w=Math.min(160,img.width*h/img.height);x.fillStyle='#ffffff';x.beginPath();x.roundRect?x.roundRect(W-P-w-16,28,w+32,h+32,28):x.rect(W-P-w-16,28,w+32,h+32);x.fill();x.drawImage(img,W-P-w,44,w,h)}}catch{}
   x.fillStyle='#ffffff';x.font=font(600,34);x.fillText(state.meta.team,P,78);x.font=font(800,60);x.fillText('Offene Beträge',P,148);
   x.font=font(500,30);x.fillStyle='#6a6884';x.fillText('Stand '+dateLabel(today())+' · Saison '+season.slice(0,4)+'/'+String(+season.slice(0,4)+1).slice(2),P,top-14);
   list.forEach((p,i)=>{const y=top+i*RH;if(i%2===0){x.fillStyle=col.zebra;x.fillRect(P-20,y,W-2*P+40,RH)}x.fillStyle='#14122b';x.font=font(600,36);x.fillText(p.name,P,y+50);x.textAlign='right';x.fillStyle='#b4441b';x.font=font(700,36);x.fillText(eur(p.open),W-P,y+50);x.textAlign='left'});
@@ -480,7 +516,8 @@ function seasonCloseDialog(){
  <div id="payoutWrap" hidden>${field('Wofür?','<input name="payoutLabel" maxlength="300" placeholder="z. B. An den Verein abgegeben">')}</div>`,
  'Saison abschließen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;
   try{if(f.get('pdf'))Store.seasonPdf(cur,'download',{...Theme.pdfColors(),logo:await Theme.pdfLogo()});
-   await post('season_close',{season:f.get('season'),carry:!!f.get('carry'),payout:!!f.get('payout'),payoutLabel:f.get('payoutLabel')});await load();season=state.meta.season;closeSheet();render();done('Neue Saison '+lbl(season)+' gestartet')}
+   const closed=cur,card=seasonCardData(cur);await post('season_close',{season:f.get('season'),carry:!!f.get('carry'),payout:!!f.get('payout'),payoutLabel:f.get('payoutLabel')});await load();season=state.meta.season;render();
+   dialog(`<h2>Saison ${lbl(closed)} abgeschlossen</h2><p class="muted">Die neue Saison ${lbl(season)} läuft. Magst du die Bilanz der alten Saison mit der Mannschaft teilen?</p><div class="summary-box"><b>Saisonbilanz ${lbl(closed)}</b><span>Gesamtsumme, Strafenkönig, durstigster Spieler, häufigste Strafe und Kassenstand als Bild</span></div>`,'Saisonbilanz teilen',()=>{shareCard(card);closeSheet();return null});$('#closeDialog').textContent='Später';}
   catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
  $('#payoutBox').onchange=e=>$('#payoutWrap').hidden=!e.target.checked;
 }
@@ -687,10 +724,36 @@ function statsView(){
  bindBack('more');
 }
 
+// ---------- Getränke-Strichliste ----------
+let tallyCat=null;
+function tallyView(){
+ const drinks=usageSorted(state.catalog.filter(c=>c.active&&c.unit==='Getränke')),players=state.players.filter(p=>p.active).sort((a,b)=>a.name.localeCompare(b.name,'de'));
+ if(!drinks.some(c=>c.id===tallyCat))tallyCat=drinks[0]?.id??null;const cat=drinks.find(c=>c.id===tallyCat);
+ $('#content').innerHTML=head('Getränke-Strichliste','Zum Aufhängen in der Kabine. Am Monatsende die Striche hier eintragen.','','back')+
+ (!drinks.length?notice('Im Katalog gibt es noch kein Getränk. <button class="textbtn" id="tallyCatalog">Getränk anlegen</button>'):
+ `<div class="duo"><button class="btn primary" id="tallyPdf">${icon('download')}PDF laden</button><button class="btn" id="tallyPrint">${icon('printer')}Drucken</button></div>
+ <form id="tallyForm"><section class="panel"><div class="panel-head"><h2>Striche eintragen</h2></div>
+ <div class="formgrid">${drinks.length>1?field('Getränk',`<select id="tallyDrink">${options(drinks,c=>c.id,c=>`${c.name} · ${eur(c.cents)}`,tallyCat)}</select>`):field('Getränk',`<input value="${esc(cat.name)} · ${eur(cat.cents)}" disabled>`)}${field('Datum',`<input type="date" id="tallyDate" value="${today()}" required>`)}</div>
+ <div class="list tallylist">${players.map(p=>`<div class="row tallyrow">${avatar(p.name,p.photo)}<span class="row-main"><b>${esc(p.name)}</b></span><div class="tstep"><button type="button" class="iconbtn" data-t="-1" data-id="${p.id}" aria-label="Weniger">−</button><input inputmode="numeric" class="tcount" data-id="${p.id}" value="0" aria-label="Striche ${esc(p.name)}"><button type="button" class="iconbtn" data-t="1" data-id="${p.id}" aria-label="Mehr">+</button></div></div>`).join('')||empty('Noch keine aktiven Spieler.')}</div></section>
+ <div class="savebar"><div><small id="tallyInfo">0 Striche</small><b id="tallyTotal">0,00 €</b></div><button class="btn primary" id="tallySave">${icon('check')}Buchen</button></div></form>`);
+ bindBack('more');
+ if($('#tallyCatalog'))$('#tallyCatalog').onclick=()=>{show('settings');settingsSec='catalog';settingsView()};
+ if(!drinks.length)return;
+ const pdf=async m=>{try{Store.tallyPdf(m,{...Theme.pdfColors(),logo:await Theme.pdfLogo(),drinks:drinks.slice(0,3)})}catch(err){toast(err.message,true)}};
+ $('#tallyPdf').onclick=()=>pdf('download');$('#tallyPrint').onclick=()=>pdf('open');
+ if($('#tallyDrink'))$('#tallyDrink').onchange=e=>{tallyCat=+e.target.value;upd()};
+ const counts=()=>$$('.tcount').map(i=>[+i.dataset.id,Math.max(0,parseInt(i.value,10)||0)]).filter(([,n])=>n>0);
+ const upd=()=>{const c=drinks.find(x=>x.id===tallyCat),n=counts().reduce((s,[,q])=>s+q,0);$('#tallyInfo').textContent=`${n} Strich${n===1?'':'e'} · ${counts().length} Spieler`;$('#tallyTotal').textContent=eur(n*(c?.cents||0));$('#tallySave').disabled=!n};
+ $$('.tstep [data-t]').forEach(b=>b.onclick=()=>{const i=$(`.tcount[data-id="${b.dataset.id}"]`);i.value=Math.max(0,(parseInt(i.value,10)||0)+(+b.dataset.t));upd()});
+ $$('.tcount').forEach(i=>{i.oninput=upd;i.onfocus=()=>i.select()});upd();
+ $('#tallyForm').onsubmit=async e=>{e.preventDefault();const cs=counts();if(!cs.length)return;const btn=$('#tallySave');btn.disabled=true;
+  try{await post('charge',{date:$('#tallyDate').value,players:cs.map(([id])=>id),catalog:tallyCat,quantity:1,quantities:Object.fromEntries(cs),context:'Sonstiges',note:'Strichliste'});await load();rememberDate($('#tallyDate').value);tallyView();window.scrollTo(0,0);done(`${cs.reduce((s,[,q])=>s+q,0)} Striche für ${cs.length} Spieler gebucht`)}
+  catch(err){toast(err.message,true);btn.disabled=false}};
+}
 // ---------- Mehr ----------
 function moreView(){
  const item=(k,i,t,s)=>`<button class="row nav-row" data-go="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${s}</small></span>${icon('chevron','chev')}</button>`;
- $('#content').innerHTML=head('Mehr')+`<section class="panel"><div class="list">${item('recent','clock','Letzte Einträge','Bearbeiten und stornieren')}${item('funds','bus','Sonderkassen','Z. B. Mannschaftsfahrt pro Kopf')}${item('report','file','Monatsbericht','PDF für die Kabine')}${item('stats','chart','Saison-Statistik','Top-Strafen, Strafenkönig, Verlauf')}${item('kit','kit','Kader & Größen','Nummern und Größen für Bestellungen')}${item('games','football','Spiele & Tabelle','Von fussball.de')}${item('settings','settings','Verwaltung','Katalog, Saison, PIN, Sicherungen')}</div></section>
+ $('#content').innerHTML=head('Mehr')+`<section class="panel"><div class="list">${item('recent','clock','Letzte Einträge','Bearbeiten und stornieren')}${item('funds','bus','Sonderkassen','Z. B. Mannschaftsfahrt pro Kopf')}${item('report','file','Monatsbericht','PDF für die Kabine')}${item('stats','chart','Saison-Statistik','Top-Strafen, Strafenkönig, Verlauf')}${item('tally','beer','Getränke-Strichliste','Zum Aufhängen, dann Striche eintragen')}${item('kit','kit','Kader & Größen','Nummern und Größen für Bestellungen')}${item('games','football','Spiele & Tabelle','Von fussball.de')}${item('settings','settings','Verwaltung','Katalog, Saison, PIN, Sicherungen')}</div></section>
  <div class="notice">${icon('shield')}<div>${cloudSafe()?'Die Daten werden verschlüsselt in der Cloud gesichert und auf deinen Geräten abgeglichen.':'Alle Daten liegen nur in diesem Browser auf diesem Gerät. Lade regelmäßig unter „Verwaltung“ eine Sicherung herunter.'}</div></div>`;
  $$('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
 }
