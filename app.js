@@ -37,7 +37,7 @@ const ICONS={
  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  book:'<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V4.5M8 7h8M8 11h6"/>',
  home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>',
- heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',send:'<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4 18-7z"/>',
+ iosshare:'<path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M7 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/>',heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',send:'<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4 18-7z"/>',
  football:'<circle cx="12" cy="12" r="9"/><path d="m12 7.5 4 2.9-1.5 4.7h-5L8 10.4z"/><path d="M12 3v4.5M16 10.4l4.3-1.4M14.5 15.1l2.6 3.7M9.5 15.1l-2.6 3.7M8 10.4 3.7 9"/>',
  kit:'<path d="M8 3 3.5 5.5 2 10l3.2 1.3L6 10v11h12V10l.8 1.3L22 10l-1.5-4.5L16 3c-.6 1.5-2.1 2.5-4 2.5S8.6 4.5 8 3z"/>',
  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2"/>',
@@ -92,14 +92,19 @@ function shell(){
 }
 function toast(text,error=false,undo=false){let t=$('#toast');if(t.showPopover){try{t.hidePopover()}catch{}try{t.showPopover()}catch{}}t.innerHTML=icon(error?'alert':'check')+`<span>${esc(text)}</span>`+(undo?`<button type="button" id="undoBtn">${icon('undo')}Rückgängig</button>`:'');t.className='show'+(error?' error':'')+(undo?' undo':'');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.className='',error?8000:undo?7000:3000);
  if(undo)$('#undoBtn').onclick=async()=>{t.className='';try{await Store.undo();syncFull();await load();render();toast('Rückgängig gemacht')}catch(e){toast(e.message,true)}}}
-const done=text=>toast(text,false,Store.canUndo());
+const done=text=>{Motion.tap();toast(text,false,Store.canUndo())};
 async function load(){state=await Store.load()}
 const hasSync=()=>typeof Sync!=='undefined'&&Sync.enabled();
 async function post(action,data){const r=await Store.mutate(action,data);if(hasSync())Sync.queue({action,data});return r}
 const syncFull=()=>{if(hasSync())Sync.queue({action:'__full'})};
 async function save(action,data,button){if(button)button.disabled=true;try{await post(action,data);await load();closeSheet();render();done('Gespeichert')}catch(e){const err=$('#formError');if(err)err.textContent=e.message;else toast(e.message,true)}finally{if(button)button.disabled=false}}
 let settingsSec=null;
-function show(v){if(v!==view)settingsSec=null;view=v;render();window.scrollTo(0,0)}
+// Navigation mit Richtung, damit Seitenwechsel als Vor/Zurück-Bewegung erscheinen
+let navLvl=0;
+const lvlOf=v=>(v==='players'&&playerId?1:['recent','funds','report','stats','tally','kit','settings'].includes(v)?1:0)+(v==='settings'&&settingsSec?1:0);
+function nav(fn,lvl){const dir=lvl>navLvl?'forward':lvl<navLvl?'back':'fade';navLvl=lvl;Motion.go(()=>{fn();window.scrollTo(0,0)},dir)}
+function showSec(k){nav(()=>{view='settings';settingsSec=k;render()},2)}
+function show(v){if(v!==view)settingsSec=null;nav(()=>{view=v;render()},lvlOf(v))}
 const parentOf=v=>['recent','funds','report','stats','tally','kit','settings'].includes(v)?'more':v;
 const sideToggle=()=>$$('#side [data-view]').forEach(b=>{if(OPT_PAGES.some(x=>x[0]===b.dataset.view))b.hidden=!pageOn(b.dataset.view)});
 function render(){sideToggle();
@@ -113,6 +118,7 @@ function render(){sideToggle();
  if(state.empty&&view==='overview')return welcomeView();
  if(state.empty&&!['more','settings'].includes(view))return setupFirstView();
  ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,tally:tallyView,kit:kitView,settings:settingsView,more:moreView}[view])();
+ Motion.counters(view+(view==='players'?playerId||'':'')+season);
  if(state.meta.demo)$('#content').insertAdjacentHTML('afterbegin',`<div class="demobar"><span><b>Demo</b> mit erfundenen Beispieldaten</span><button class="textbtn" id="endDemo">Demo beenden</button></div>`),$('#endDemo').onclick=endDemo;
 }
 const head=(title,sub='',action='',back='')=>`<div class="pagehead">${back?`<button class="iconbtn back" id="backBtn" aria-label="Zurück">${icon('back')}</button>`:''}<div class="ph-text"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action?`<div class="ph-actions">${action}</div>`:''}</div>`;
@@ -126,16 +132,41 @@ function dialog(content,submit,handler,{danger=false}={}){
  $('#modalForm').onsubmit=e=>{e.preventDefault();if(!e.target.reportValidity())return;const r=handler(new FormData(e.target));if(r&&r.action)save(r.action,r.data,$('#modalSubmit'))};
  const d=$('#dialog');if(!d.open)d.showModal();
 }
-function closeSheet(){const d=$('#dialog');if(d.open)d.close()}
+let sheetT=null;
+function closeSheet(){const d=$('#dialog');if(!d.open)return;if(Motion.calm()){d.close();return}d.classList.add('closing');clearTimeout(sheetT);sheetT=setTimeout(()=>{d.classList.remove('closing');d.close()},190)}
+new MutationObserver(()=>{const d=$('#dialog');if(d&&d.classList.contains('closing')){clearTimeout(sheetT);d.classList.remove('closing')}}).observe(document.getElementById('dialogContent'),{childList:true});
 $('#dialog')?.addEventListener('click',e=>{if(e.target.id==='dialog')closeSheet()});
 
 // ---------- Willkommen / Import ----------
 function welcomeView(){
- $('#content').innerHTML=`<div class="welcome"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h1>Willkommen bei teamtaler</h1><p class="welcome-lead">Die Mannschaftskasse, die einfach funktioniert.</p><p>Strafen, Getränke und Beiträge mit zwei Fingertipps erfassen. Wer noch zahlen muss, siehst du auf einen Blick und erinnerst ihn direkt per WhatsApp. Monatsbericht und Kassenbuch kommen als fertiges PDF.</p><p class="small">Kein Konto, keine Zettel, keine Excel-Liste. Deine Daten bleiben auf deinem Gerät, Cloud-Sync ist optional.</p>
- <div class="welcome-cards"><label class="choice" for="welcomeFile">${icon('upload')}<b>Bestehende Daten übernehmen</b><span>Deine bisherige Kasse als Excel- oder CSV-Tabelle, oder eine teamtaler-Sicherung (.json) von einem anderen Gerät.</span><span class="small">Mit Cloud-Sync? Unter Verwaltung → Cloud-Synchronisation mit deinem Sync-Code verbinden.</span><input type="file" id="welcomeFile" accept=".xlsx,.csv,.json,.sqlite,application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
- <button class="choice" id="welcomeNew">${icon('plus')}<b>Neu anfangen</b><span>Mannschaft, Saison, Logo und Farben in wenigen Schritten einrichten. Ein Beispiel-Strafenkatalog ist auf Wunsch gleich dabei.</span></button></div><p class="welcome-demo"><button class="textbtn" id="welcomeDemo">Erst mal mit Beispieldaten ansehen</button></p></div>`;
+ const shot=(n,t)=>`<figure><img src="icons/welcome-${n}.webp" alt="${t}" loading="lazy" width="540" height="1080"><figcaption>${t}</figcaption></figure>`;
+ $('#content').innerHTML=`<div class="welcome landing"><img class="clublogo big" src="${logoSrc()}" alt="teamtaler"><p class="brandword">teamtaler</p><h1>Die Mannschaftskasse, die einfach funktioniert.</h1>
+ <p class="welcome-lead">Strafen, Getränke und Beiträge in Sekunden erfassen. Sehen, wer noch zahlen muss, und direkt per WhatsApp erinnern.</p>
+ <div class="trust"><span>${icon('check')}Kostenlos</span><span>${icon('check')}Ohne Anmeldung</span><span>${icon('check')}Daten auf deinem Gerät</span></div>
+ <div class="shots">${shot(1,'Alles auf einen Blick')}${shot(2,'In Sekunden gebucht')}${shot(3,'Jedes Spielerkonto')}</div>
+ <div class="landing-cta"><button class="btn primary big" id="welcomeNew">${icon('plus')}Jetzt starten</button>
+ <label class="btn big" for="welcomeFile">${icon('upload')}Bestehende Daten übernehmen<input type="file" id="welcomeFile" accept=".xlsx,.csv,.json,.sqlite,application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
+ <p class="small muted">Excel- oder CSV-Tabelle, oder eine teamtaler-Sicherung. Mit Cloud-Sync? Unter Verwaltung › Cloud-Sync &amp; PIN mit deinem Sync-Code verbinden.</p></div>
+ <p class="welcome-demo"><button class="textbtn" id="welcomeDemo">Erst mal mit Beispieldaten ansehen</button></p></div>`;
  $('#welcomeNew').onclick=setupWizard;$('#welcomeDemo').onclick=startDemo;$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
 }
+// ---------- Installieren-Hinweis (einmal, nach dem Einrichten) ----------
+let installEvt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(view==='overview'&&!state?.empty)render()});
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function installPanel(){
+ if(standalone()||state.empty||state.meta.demo||localStorage.getItem('mk-install-hint'))return '';
+ if(!isIOS()&&!installEvt)return '';
+ const how=isIOS()?`Tippe in Safari auf ${icon('iosshare')} <b>Teilen</b> und dann auf <b>Zum Home-Bildschirm</b>.`:'Ein Tipp genügt, dann startet teamtaler wie eine App vom Home-Bildschirm.';
+ return `<section class="panel installhint"><button class="iconbtn close" id="installClose" aria-label="Hinweis ausblenden">${icon('x')}</button><img class="clublogo sm" src="icons/apple-touch-icon.png" alt=""><div><b>teamtaler auf den Home-Bildschirm</b><p class="muted small">${how} Dann öffnet sie sich im Vollbild und funktioniert auch offline.</p>${installEvt&&!isIOS()?'<button class="btn primary small" id="installNow">Installieren</button>':''}</div></section>`;
+}
+function bindInstall(){
+ const hide=()=>{localStorage.setItem('mk-install-hint','1');const p=$('.installhint');if(p){p.classList.add('leaving');setTimeout(()=>p.remove(),220)}};
+ if($('#installClose'))$('#installClose').onclick=hide;
+ if($('#installNow'))$('#installNow').onclick=async()=>{try{installEvt.prompt();const r=await installEvt.userChoice;installEvt=null;if(r.outcome==='accepted')hide()}catch{}};
+}
+
 // Demo: erfundene Beispielmannschaft, nur auf diesem Gerät, mit „Demo beenden“ wieder weg
 async function startDemo(){
  const btn=$('#welcomeDemo');if(btn)btn.disabled=true;
@@ -177,7 +208,7 @@ function setupWizard(){
  <div class="field"><label>Logo (optional)</label><div class="logo-edit"><img class="clublogo" id="wizLogo" src="${logoSrc()}" alt=""><label class="btn">${icon('upload')}Logo auswählen<input type="file" id="wizLogoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label></div></div>
  <div class="field"><label>Farbe</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
  <label class="checkline"><input type="checkbox" name="starter" checked><span>Beispiel-Strafenkatalog anlegen (z. B. Zu spät, Training verpasst, Getränk). Lässt sich danach frei ändern.</span></label>`,
- 'Los geht’s',f=>{(async()=>{const btn=$('#modalSubmit');btn.disabled=true;try{await post('setup',{team:f.get('team'),season:f.get('season'),starter:!!f.get('starter')});await Theme.set({palette:f.get('palette')||Theme.get().palette,...(logo?{logo}:{})});await load();season=state.meta.season;closeSheet();view='players';render();toast('Mannschaft angelegt. Jetzt die Spieler hinzufügen.')}catch(err){$('#formError').textContent=err.message;btn.disabled=false}})();return null});
+ 'Los geht’s',f=>{(async()=>{const btn=$('#modalSubmit');btn.disabled=true;try{await post('setup',{team:f.get('team'),season:f.get('season'),starter:!!f.get('starter')});await Theme.set({palette:f.get('palette')||Theme.get().palette,...(logo?{logo}:{})});await load();season=state.meta.season;closeSheet();Motion.go(()=>{view='players';render();window.scrollTo(0,0)});toast('Mannschaft angelegt. Jetzt die Spieler hinzufügen.')}catch(err){$('#formError').textContent=err.message;btn.disabled=false}})();return null});
  $$('#modalForm input[name=palette]').forEach(i=>i.onchange=()=>Theme.set({palette:i.value}));
  $('#wizLogoFile').onchange=async e=>{try{logo=await Theme.readLogo(e.target.files[0]);$('#wizLogo').src=logo}catch(err){$('#formError').textContent=err.message}};
 }
@@ -235,7 +266,7 @@ function startPanel(){
 function bindStartPanel(){
  if(!$('#startHide'))return;
  $('#startHide').onclick=async()=>{try{await post('mark',{key:'start',add:'hidden'});await load();render();done('Ausgeblendet')}catch(e){toast(e.message,true)}};
- const sec=k=>{show('settings');settingsSec=k;settingsView();window.scrollTo(0,0)};
+ const sec=k=>{showSec(k)};
  const go={players:()=>{playerId=null;show('players')},catalog:()=>sec('catalog'),paypal:()=>sec('team'),charge:()=>show('charge'),backup:()=>sec('backup')};
  $$('[data-step]').forEach(b=>b.onclick=()=>go[b.dataset.step]());
 }
@@ -247,14 +278,14 @@ function overview(){
  $('#content').innerHTML=head('Übersicht','',`<button class="btn primary desk-only" id="newCharge">${icon('plus')}Erfassen</button>`)+
  `<section class="hero"><div class="hero-label">Noch offen in dieser Saison</div><div class="hero-value">${eur(remaining)}</div><div class="hero-sub">${debtors.length} ${debtors.length===1?'Spieler hat':'Spieler haben'} offene Beträge</div>
   <div class="hero-stats"><div><span>Eingezahlt</span><b>${eur(sum(payments))}</b></div><div><span>${hasOpening?'Kassenbestand':'Geldbewegungen'}</span><b>${eur(balance)}</b></div></div></section>`+
- startPanel()+(backupDue()&&!startPanel()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
+ installPanel()+startPanel()+(backupDue()&&!startPanel()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
  (!hasOpening?notice('Für den echten Kassenbestand fehlt noch der Anfangsbestand. <button class="textbtn" id="setOpening">Anfangsbestand eintragen</button>'):'')+
  birthdayPanel()+`<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer muss noch zahlen?</h2><span>${debtors.length?`<button class="textbtn" id="debtImg">${icon('share')} Als Bild</button> `:''}<button class="textbtn" id="allPlayers">Alle</button></span></div>${debtors.length?`<button class="btn primary bulkbtn" id="bulkRemind">${icon('send')}Alle erinnern (${debtors.length})</button>`:''}
   <div class="list">${debtors.slice(0,8).map(p=>`<button class="row account" data-id="${p.id}">${avatar(p.name,p.photo||photoOf(p.id))}<span class="row-main"><b>${esc(p.name)}</b></span><span class="amount warn">${eur(p.open)}</span>${icon('chevron','chev')}</button>`).join('')||empty('Alles ausgeglichen. Niemand hat etwas offen.')}</div></section>
  <section class="panel"><div class="panel-head"><h2>Zuletzt erfasst</h2><button class="textbtn" id="goRecent">Alle</button></div><div class="list">${recent.map(entryRow).join('')||empty('Noch keine Buchungen.')}</div></section></div>
  <button class="report-link" id="goClose">${icon('flag')}<span><b>Monatsabschluss</b><small>Prüfen, erinnern, Bericht teilen, sichern</small></span>${icon('chevron','chev')}</button><button class="report-link" id="goReport">${icon('file')}<span><b>Monatsbericht für die Kabine</b><small>A4-Übersicht als PDF zum Ausdrucken</small></span>${icon('chevron','chev')}</button>`;
  if($('#bulkRemind'))$('#bulkRemind').onclick=()=>bulkRemind();if($('#debtImg'))$('#debtImg').onclick=()=>debtorImage(debtors);$('#newCharge').onclick=()=>show('charge');$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goReport').onclick=()=>show('report');$('#goClose').onclick=()=>closeMonthDialog();$('#goRecent').onclick=()=>show('recent');
- if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;bindStartPanel();
+ if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;bindStartPanel();bindInstall();
  $$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;show('players')});bindEntries();
 }
 
@@ -325,7 +356,7 @@ function chargeView(){
   <button type="button" class="textbtn" id="addNote" ${keep?.note?'hidden':''}>${icon('plus')}Notiz hinzufügen</button><div id="noteWrap" ${keep?.note?'':'hidden'}>${field('Gegner oder Notiz (optional)',`<input name="note" id="chargeNote" maxlength="300" placeholder="z. B. Heisinger SV" value="${esc(keep?.note||'')}">`)}${(()=>{const n=recentNotes();return n.length?`<div class="notesugs">${n.map(x=>`<button type="button" class="pchip notesug">${esc(x)}</button>`).join('')}</div>`:''})()}</div>
   <div id="chargeError" class="error-text" role="alert"></div></section>
  <div class="savebar"><div><small id="selectionInfo">0 Spieler</small><b id="total">0,00 €</b></div><button class="btn primary" id="submitCharge">${icon('check')}Buchen</button></div></form>`;
- $('#toCatalog')&&($('#toCatalog').onclick=()=>{show('settings');settingsSec='catalog';settingsView()});$('#toPlayers')&&($('#toPlayers').onclick=()=>{playerId=null;show('players')});
+ $('#toCatalog')&&($('#toCatalog').onclick=()=>{showSec('catalog')});$('#toPlayers')&&($('#toPlayers').onclick=()=>{playerId=null;show('players')});
  bindSteppers();
  if(keep)$('#catalog').value=keep.cat;
  $('#addNote').onclick=()=>{$('#addNote').hidden=true;$('#noteWrap').hidden=false;$('#chargeNote').focus()};
@@ -394,7 +425,7 @@ function playersView(){
  $('#searchAccounts').oninput=filter;$$('input[name=pf]').forEach(i=>i.onchange=filter);
  $('#pSort').onclick=()=>{localStorage.setItem('mk-psort',byOpen?'az':'open');playersView()};
  $('#addPlayer').onclick=()=>playerDialog();
- $('#addList').onclick=()=>dialog(`<h2>Spieler per Liste anlegen</h2><p class="muted small">Einen Namen pro Zeile einfügen, z. B. aus Excel oder einer WhatsApp-Gruppe. Nummern, Aufzählungszeichen und Telefonnummern am Zeilenanfang werden entfernt. Vorhandene Namen werden übersprungen.</p>${field('Namen',`<textarea name="names" rows="10" placeholder="Max Mustermann\nErik Beispiel"></textarea>`)}<p class="muted small" id="listCount"></p>`,'Anlegen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{const r=await post('players_bulk',{names:parseNames(f.get('names'))});await load();closeSheet();render();done(`${r.added} Spieler angelegt${r.skipped?`, ${r.skipped} schon vorhanden`:''}`)}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});$$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;render();window.scrollTo(0,0)});
+ $('#addList').onclick=()=>dialog(`<h2>Spieler per Liste anlegen</h2><p class="muted small">Einen Namen pro Zeile einfügen, z. B. aus Excel oder einer WhatsApp-Gruppe. Nummern, Aufzählungszeichen und Telefonnummern am Zeilenanfang werden entfernt. Vorhandene Namen werden übersprungen.</p>${field('Namen',`<textarea name="names" rows="10" placeholder="Max Mustermann\nErik Beispiel"></textarea>`)}<p class="muted small" id="listCount"></p>`,'Anlegen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{const r=await post('players_bulk',{names:parseNames(f.get('names'))});await load();closeSheet();render();done(`${r.added} Spieler angelegt${r.skipped?`, ${r.skipped} schon vorhanden`:''}`)}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});$$('.account').forEach(b=>{const n=b.querySelector('.row-main b');if(n)n.style.viewTransitionName='pn'+b.dataset.id;b.onclick=()=>nav(()=>{playerId=+b.dataset.id;render()},1)});
 }
 function playerView(p){
  const es=charges(p.id),entries=state.entries.filter(e=>e.player===p.id&&inSeason(e)),open=openAmount(es);
@@ -402,7 +433,7 @@ function playerView(p){
  (p.photo?`<div class="player-top"><img class="player-photo" src="${esc(p.photo)}" alt="">${profileChips(p)}</div>`:profileChips(p))+`<section class="hero small"><div class="hero-label">Noch offen</div><div class="hero-value">${eur(open)}</div><div class="hero-stats ${es.some(e=>!['Strafen','Getränke'].includes(e.category))?'three':''}"><div><span>Strafen</span><b>${eur(sum(es.filter(e=>e.category==='Strafen')))}</b></div><div><span>Getränke</span><b>${eur(sum(es.filter(e=>e.category==='Getränke')))}</b></div>${es.some(e=>!['Strafen','Getränke'].includes(e.category))?`<div><span>Beiträge & Übertrag</span><b>${eur(sum(es.filter(e=>!['Strafen','Getränke'].includes(e.category))))}</b></div>`:''}</div>
   <div class="duo"><button class="btn light" id="pay">${icon('wallet')}Zahlung erfassen</button>${open>0?`<button class="btn light" id="remind">${icon('send')}Erinnern</button>`:''}</div>${open>0?`<button class="btn light wide" id="payAll">${icon('check')}Alles bezahlt (${eur(open)})</button>`:''}</section>
  <section class="panel"><div class="panel-head"><h2>Buchungen</h2><button class="textbtn small" id="playerCard">${icon('share')} Kontoauszug</button></div><div class="list">${entries.map(e=>entryRow(e,{account:true})).join('')||empty('Keine Buchungen in dieser Saison.')}</div></section>`;
- $('#backBtn').onclick=()=>{playerId=null;render()};$('#editPlayer').onclick=()=>playerDialog(p);if($('#addProfile'))$('#addProfile').onclick=()=>playerDialog(p);$('#pay').onclick=()=>paymentDialog(p);$('#playerCard').onclick=()=>playerCard(p);if($('#remind'))$('#remind').onclick=()=>remindDialog(p,es);if($('#payAll'))$('#payAll').onclick=()=>payOpenDialog(p,es);bindEntries();
+ $('#backBtn').onclick=()=>nav(()=>{playerId=null;render()},0);{const h=$('.pagehead h1');if(h)h.style.viewTransitionName='pn'+p.id}$('#editPlayer').onclick=()=>playerDialog(p);if($('#addProfile'))$('#addProfile').onclick=()=>playerDialog(p);$('#pay').onclick=()=>paymentDialog(p);$('#playerCard').onclick=()=>playerCard(p);if($('#remind'))$('#remind').onclick=()=>remindDialog(p,es);if($('#payAll'))$('#payAll').onclick=()=>payOpenDialog(p,es);bindEntries();
 }
 // Vorlagen für die Zahlungserinnerung. Platzhalter: {vorname} {name} {betrag} {monate} {monat} {link} {mannschaft}
 const REMINDER_TPLS=[
@@ -763,7 +794,7 @@ function tallyView(){
  <div class="list tallylist">${players.map(p=>`<div class="row tallyrow">${avatar(p.name,p.photo)}<span class="row-main"><b>${esc(p.name)}</b></span><div class="tstep"><button type="button" class="iconbtn" data-t="-1" data-id="${p.id}" aria-label="Weniger">−</button><input inputmode="numeric" class="tcount" data-id="${p.id}" value="0" aria-label="Striche ${esc(p.name)}"><button type="button" class="iconbtn" data-t="1" data-id="${p.id}" aria-label="Mehr">+</button></div></div>`).join('')||empty('Noch keine aktiven Spieler.')}</div></section>
  <div class="savebar"><div><small id="tallyInfo">0 Striche</small><b id="tallyTotal">0,00 €</b></div><button class="btn primary" id="tallySave">${icon('check')}Buchen</button></div></form>`);
  bindBack('more');
- if($('#tallyCatalog'))$('#tallyCatalog').onclick=()=>{show('settings');settingsSec='catalog';settingsView()};
+ if($('#tallyCatalog'))$('#tallyCatalog').onclick=()=>{showSec('catalog')};
  if(!drinks.length)return;
  const pdf=async m=>{try{Store.tallyPdf(m,{...Theme.pdfColors(),logo:await Theme.pdfLogo(),drinks:drinks.slice(0,3)})}catch(err){toast(err.message,true)}};
  $('#tallyPdf').onclick=()=>pdf('download');$('#tallyPrint').onclick=()=>pdf('open');
@@ -900,8 +931,8 @@ function settingsSections(){
  const cr=$('#content .credits');if(cr)cr.hidden=!sec||sec[0]!=='catalog';
  if(!sec){const due=backupDue(),row=([k,i,t,sub])=>`<button class="row nav-row" data-sec="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${sub}</small></span>${k==='backup'&&due?'<span class="pill warn">Sicherung fällig</span>':''}${icon('chevron','chev')}</button>`;
   cols.insertAdjacentHTML('beforebegin',`<section class="panel"><div class="list">${SETTINGS_SECS.filter(x=>!x[5]).map(row).join('')}</div></section><section class="panel"><details class="moresettings"${SETTINGS_SECS.some(x=>x[5]&&x[0]===lastSec)?' open':''}><summary>Weitere Einstellungen</summary><div class="list">${SETTINGS_SECS.filter(x=>x[5]).map(row).join('')}</div></details></section><section class="panel support"><h2>teamtaler unterstützen</h2><p class="muted">teamtaler ist und bleibt kostenlos, ohne Werbung und ohne eingeschränkte Funktionen. Ich entwickle die App in meiner Freizeit, weil es mir Spaß macht und ich sie gerne zur Verfügung stelle. Wenn sie eurer Mannschaft hilft, freue ich mich über eine kleine Unterstützung.</p>${SUPPORT_URL?`<a class="btn" href="${SUPPORT_URL}" target="_blank" rel="noopener">${icon('heart')}Unterstützen</a>`:''}</section>`);
-  $$('[data-sec]').forEach(b=>b.onclick=()=>{settingsSec=lastSec=b.dataset.sec;settingsView();window.scrollTo(0,0)});cols.hidden=true}
- else{cols.classList.toggle('single',true);$('#backBtn').onclick=()=>{settingsSec=null;settingsView();window.scrollTo(0,0)}}
+  $$('[data-sec]').forEach(b=>b.onclick=()=>nav(()=>{settingsSec=lastSec=b.dataset.sec;settingsView()},2));cols.hidden=true}
+ else{cols.classList.toggle('single',true);$('#backBtn').onclick=()=>nav(()=>{settingsSec=null;settingsView()},1)}
 }
 function settingsView(){
  const imported=state.entries.filter(e=>e.source).length;
