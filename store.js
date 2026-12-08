@@ -72,7 +72,7 @@ const Store=(()=>{
     return view();
   }
   // Beispiel-Katalog für neue Mannschaften (frei änderbar)
-  const STARTER=[['Zu spät zum Training',2,'fix','alarm-clock'],['Zu spät zum Spiel',5,'fix','clock'],['Training unentschuldigt verpasst',5,'fix','calendar-xmark'],['Gelbe Karte (Meckern)',5,'fix','rectangle-vertical'],['Rote Karte',15,'fix','ban'],['Handy in der Kabine',2,'fix','smartphone'],['Trikot vergessen',3,'fix','shirt-running'],['Getränk',1,'Getränke','beer']];
+  const STARTER=[['Zu spät zum Training',2,'fix','alarm-clock'],['Zu spät zum Spiel',5,'fix','clock'],['Training unentschuldigt verpasst',5,'fix','calendar-xmark'],['Strafe vom Schiri wegen Meckern',5,'fix','rectangle-vertical'],['Platzverweis',15,'fix','ban'],['Handy in der Kabine',2,'fix','smartphone'],['Trikot vergessen',3,'fix','shirt-running'],['Getränk',1,'Getränke','beer']];
   const isEmpty=()=>!data.meta.setup&&!data.players.length&&!data.entries.length&&!data.catalog.length;
   async function commit(next,before){
     const backups=(await get('backups'))||[];
