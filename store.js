@@ -234,6 +234,24 @@ const Store=(()=>{
       const v=String(b.code||'').trim();if(v.length>8000)throw Error('Der Widget-Code ist zu lang.');
       if(v&&!/fussball\.de/i.test(v))throw Error('Das sieht nicht nach einem Widget-Code von fussball.de aus.');
       d.meta.fbWidget=v;b={length:v.length};
+    }else if(action==='import_table'){
+      // Übernahme aus einer fremden Tabelle (Excel/CSV): Spieler, Belastungen, Zahlungen, optional Katalog
+      const rows=(Array.isArray(b.charges)?b.charges:[]).slice(0,20000),pays=(Array.isArray(b.payments)?b.payments:[]).slice(0,20000);
+      const names=[...new Set([...(b.players||[]),...rows.map(r=>r.player),...pays.map(r=>r.player)].map(n=>clean(n,100)).filter(Boolean))];
+      const pidOf={};let np=0,nc=0,sum=0,npay=0,ncat=0;
+      for(const n of names){let p=d.players.find(p=>p.name.toLowerCase()===n.toLowerCase());if(!p){p={id:nextId(d,'players'),name:n,active:1};d.players.push(p);np++}pidOf[n.toLowerCase()]=p.id}
+      for(const c of (Array.isArray(b.catalog)?b.catalog:[]).slice(0,300)){const name=clean(c.name,180);if(!name||d.catalog.some(x=>x.name.toLowerCase()===name.toLowerCase()))continue;const cents=money(c.amount);if(cents<=0)continue;d.catalog.push({id:nextId(d,'catalog'),name,cents,unit:c.drink?'Getränke':'fix',context:'',note:'',active:1});ncat++}
+      for(const r of rows){const pid=pidOf[clean(r.player,100).toLowerCase()];if(!pid)continue;const dt=validDate(r.date),cents=money(r.amount);if(cents<=0)continue;
+        const q=r.quantity?wholeQty(String(r.quantity),'Ungültige Anzahl in der Tabelle.'):1;
+        addEntry(d,'charge',dt,pid,r.drink?'Getränke':'Strafen',clean(r.label,180)||'Übernahme',cents,q,clean(r.note,300),'import');nc++;sum+=cents}
+      for(const r of pays){const pid=pidOf[clean(r.player,100).toLowerCase()];if(!pid)continue;const dt=validDate(r.date);let budget=money(r.amount);if(budget<=0)continue;
+        const ms=[...new Set(d.entries.filter(e=>e.kind==='charge'&&!e.cancelled&&e.player===pid&&e.cents>allocatedTo(d,e.id)).map(e=>e.date.slice(0,7)))].sort();
+        for(const month of ms){if(budget<=0)break;
+          const alloc=[];for(const e of d.entries.filter(e=>e.kind==='charge'&&!e.cancelled&&e.player===pid&&e.date.slice(0,7)===month).sort((a,c)=>a.date<c.date?-1:a.date>c.date?1:a.id-c.id)){const open=e.cents-allocatedTo(d,e.id),take=Math.min(open,budget);if(take<=0)continue;alloc.push({id:e.id,cents:take});budget-=take}
+          const amount=alloc.reduce((s,x)=>s+x.cents,0);if(!amount)continue;
+          const p=addEntry(d,'payment',dt<month+'-01'?month+'-01':dt,pid,'Zahlung','Zahlung für '+month,amount,1,'Übernahme','import');for(const x of alloc)d.allocations.push({payment:p.id,charge:x.id,cents:x.cents});npay++}}
+      if(!np&&!nc&&!npay&&!ncat)throw Error('In der Tabelle wurde nichts gefunden, das sich übernehmen lässt.');
+      b={players:np,charges:nc,cents:sum,payments:npay,catalog:ncat,file:clean(b.file,120)};
     }else if(action==='pay_open'){
       // Alles Offene eines Spielers auf einmal als bezahlt buchen (eine Zahlung je Monat)
       const dt=validDate(b.date),pid=+b.player,ms=[...new Set((b.months||[]).map(validMonth))].sort(),note=clean(b.note);
