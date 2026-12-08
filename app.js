@@ -31,6 +31,8 @@ const kindLabel=k=>({charge:'Belastung',payment:'Zahlung',income:'Einnahme',expe
 
 // ---------- Icons ----------
 const ICONS={
+ play:'<path d="M8 5.5v13l10.5-6.5z"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><path d="M12 17.2h.01"/>',
  tshirt:'<path d="M8.5 3 3 6l1.8 4L7 9v12h10V9l2.2 1L21 6l-5.5-3a3.5 3.5 0 0 1-7 0z"/>',
  jacket:'<path d="M9 3 5.5 4.5 3 20h3.2L7.5 12v9h9v-9l1.3 8H21L18.5 4.5 15 3"/><path d="M9 3l3 3.5L15 3M12 6.5V21"/>',
  pants:'<path d="M6.5 3h11l1.5 18h-5.2L12 10.5 10.2 21H5z"/><path d="M6.3 6.5h11.4"/>',
@@ -102,11 +104,11 @@ async function save(action,data,button){if(button)button.disabled=true;try{await
 let settingsSec=null;
 // Navigation mit Richtung, damit Seitenwechsel als Vor/Zurück-Bewegung erscheinen
 let navLvl=0,splashMemo='',pnBack=null;
-const lvlOf=v=>(v==='players'&&playerId?1:['recent','funds','report','stats','tally','kit','settings'].includes(v)?1:0)+(v==='settings'&&settingsSec?1:0);
+const lvlOf=v=>(v==='players'&&playerId?1:['recent','funds','report','stats','tally','kit','settings','help'].includes(v)?1:0)+(v==='settings'&&settingsSec?1:0);
 function nav(fn,lvl){const dir=lvl>navLvl?'forward':lvl<navLvl?'back':'fade';navLvl=lvl;Motion.go(()=>{fn();window.scrollTo(0,0)},dir)}
 function showSec(k){nav(()=>{view='settings';settingsSec=k;render()},2)}
 function show(v){if(v!==view)settingsSec=null;nav(()=>{view=v;render()},lvlOf(v))}
-const parentOf=v=>['recent','funds','report','stats','tally','kit','settings'].includes(v)?'more':v;
+const parentOf=v=>['recent','funds','report','stats','tally','kit','settings','help'].includes(v)?'more':v;
 const sideToggle=()=>$$('#side [data-view]').forEach(b=>{if(OPT_PAGES.some(x=>x[0]===b.dataset.view))b.hidden=!pageOn(b.dataset.view)});
 function render(){sideToggle();
  $('#topTeam').textContent=state.meta.team;{const multi=teamList.length>1;for(const el of [$('.top-team'),$('#side .brand')]){el.classList.toggle('switchable',multi);if(multi){el.setAttribute('role','button');el.tabIndex=0;el.setAttribute('aria-label','Mannschaft wechseln')}else{el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-label')}}}$('#sideBrand').textContent=state.empty?'teamtaler':state.meta.team;$('#sideTeam').textContent=state.empty?'':'Mannschaftskasse';document.title=state.empty?'teamtaler':state.meta.team;$('#sideNote').textContent=hasSync()?'Cloud-Sync aktiv, verschlüsselt':'Daten nur auf diesem Gerät';
@@ -117,8 +119,8 @@ function render(){sideToggle();
  document.body.dataset.view=view;
  document.body.classList.toggle('demo',!!state.meta.demo);
  if(state.empty&&view==='overview')return welcomeView();
- if(state.empty&&!['more','settings'].includes(view))return setupFirstView();
- ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,tally:tallyView,kit:kitView,settings:settingsView,more:moreView}[view])();
+ if(state.empty&&!['more','settings','help'].includes(view))return setupFirstView();
+ ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,tally:tallyView,kit:kitView,settings:settingsView,more:moreView,help:helpView}[view])();
  {const cs=getComputedStyle(document.documentElement),sp=JSON.stringify({a:cs.getPropertyValue('--hero-a').trim(),b:cs.getPropertyValue('--hero-b').trim(),logo:(typeof Theme!=='undefined'&&Theme.get().logo)||'icons/logo-weiss.png'});if(sp!==splashMemo){splashMemo=sp;try{localStorage.setItem('mk-splash',sp)}catch{}}}
  UI.after();
  Motion.counters(view+(view==='players'?playerId||'':'')+season);
@@ -203,9 +205,9 @@ function welcomeView(){
  <div class="shots">${shot(1,'Alles auf einen Blick')}${shot(2,'In Sekunden gebucht')}${shot(3,'Jedes Spielerkonto')}</div>
  <div class="landing-cta"><button class="btn primary big" id="welcomeNew">${icon('plus')}Jetzt starten</button>
  <label class="btn big" for="welcomeFile">${icon('upload')}Bestehende Daten übernehmen<input type="file" id="welcomeFile" accept=".xlsx,.csv,.json,.sqlite,application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
- <p class="small muted">Excel- oder CSV-Tabelle, oder eine teamtaler-Sicherung. Mit Cloud-Sync? Unter Verwaltung › Cloud-Sync &amp; PIN mit deinem Sync-Code verbinden.</p></div>
- <p class="welcome-demo"><button class="textbtn" id="welcomeDemo">Erst mal mit Beispieldaten ansehen</button></p></div>`;
- $('#welcomeNew').onclick=setupWizard;$('#welcomeDemo').onclick=startDemo;$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
+ <p class="small muted">Excel- oder CSV-Tabelle, oder eine teamtaler-Sicherung.</p>${typeof Sync!=='undefined'?`<button class="btn big" id="welcomeSync">${icon('lock')}Ich habe einen Sync-Code</button><p class="small muted">Für den zweiten Kassenwart: Code oder Einladung vom anderen Handy, dann ist alles da. ${soGehts('sync')}</p>`:''}</div>
+ <p class="welcome-demo"><button class="textbtn" id="welcomeDemo">Erst mal mit Beispieldaten ansehen</button></p><p class="welcome-demo">${soGehts('setup')}</p></div>`;
+ $('#welcomeNew').onclick=setupWizard;if($('#welcomeSync'))$('#welcomeSync').onclick=()=>joinDialog('');$('#welcomeDemo').onclick=startDemo;$('#welcomeFile').onchange=e=>importFile(e.target.files[0]);
 }
 // ---------- Installieren-Hinweis (einmal, nach dem Einrichten) ----------
 let installEvt=null;
@@ -550,6 +552,57 @@ function fillTemplate(tpl,data){
  return t.trim();
 }
 function reminderTemplates(){return state.meta.reminderTpl?[['Eigene',state.meta.reminderTpl],...REMINDER_TPLS]:REMINDER_TPLS}
+// ---------- Hilfe & Anleitungen (kurze Videos aus der echten App, dazu die Schritte zum Nachlesen) ----------
+const HELP=[
+ ['sync','Zweiten Kassenwart verbinden','Beide Handys zeigen dieselbe Kasse',[
+  'Auf deinem Handy: Verwaltung öffnen, „Weitere Einstellungen“ und dann „Cloud-Sync & PIN“.',
+  'Einmalig „Einschalten“ tippen. Deine Daten werden verschlüsselt gespeichert.',
+  '„Gerät hinzufügen“ und dann „Einladung per WhatsApp senden“ tippen und den zweiten Kassenwart auswählen.',
+  'Der zweite Kassenwart tippt in WhatsApp auf den Link. teamtaler öffnet sich und der Code ist schon eingefügt.',
+  'Er tippt auf „Verbinden“. Fertig: Ab jetzt sehen beide Handys immer denselben Stand.']],
+ ['setup','Erste Schritte','Mannschaft anlegen und loslegen',[
+  'teamtaler.org öffnen und „Jetzt starten“ tippen.',
+  'Namen der Mannschaft eingeben, Saisonbeginn prüfen und eine Farbe wählen. Ein Logo ist freiwillig.',
+  'Den Haken beim Beispiel-Strafenkatalog drinlassen. Die Strafen kannst du später ändern.',
+  '„Los geht’s“ tippen und danach die Spieler eintragen, am schnellsten mit „Liste“.']],
+ ['charge','Strafe oder Getränk erfassen','In wenigen Sekunden gebucht',[
+  'Unten auf das große Plus „Erfassen“ tippen.',
+  'Einen oder mehrere Spieler antippen.',
+  'Strafe oder Getränk auswählen. Bei Bedarf die Anzahl ändern.',
+  'Unten auf „Buchen“ tippen. Vertippt? Einfach „Rückgängig“ tippen.']],
+ ['pay','Zahlung eintragen','Wenn ein Spieler bezahlt hat',[
+  'Unten „Spieler“ öffnen und den Spieler antippen.',
+  '„Alles bezahlt“ tippen, wenn er alles bezahlt hat.',
+  'Hat er nur einen Teil bezahlt, „Zahlung erfassen“ tippen und den Betrag eingeben.']],
+ ['remind','Per WhatsApp erinnern','Freundlich an offene Beträge erinnern',[
+  'Unten „Spieler“ öffnen und den Spieler antippen.',
+  '„Erinnern“ tippen und eine Vorlage wählen, zum Beispiel „Ausführlich“ mit allen offenen Posten.',
+  '„WhatsApp öffnen“ tippen und die Nachricht abschicken.',
+  'Für alle auf einmal: In der Übersicht „Alle erinnern“ tippen.']],
+ ['report','Monatsbericht teilen','Für die Kabine oder die WhatsApp-Gruppe',[
+  'Unten „Mehr“ und dann „Monatsbericht“ öffnen.',
+  'Oben den Monat auswählen.',
+  '„Teilen“ tippen und die WhatsApp-Gruppe wählen. Oder „Drucken“ für die Kabine.']],
+ ['backup','Sicherung','Damit nichts verloren geht',[
+  'Verwaltung öffnen und „Sicherungen“ tippen.',
+  '„Sicherung herunterladen“ tippen. Die Datei am besten in der Cloud oder per Mail an dich selbst ablegen.',
+  'Neues Handy? Dort teamtaler.org öffnen, „Bestehende Daten übernehmen“ tippen und die Sicherungsdatei auswählen.']],
+ ['install','App auf den Startbildschirm','Wie eine richtige App öffnen',[
+  'iPhone: teamtaler.org in Safari öffnen, unten auf das Teilen-Symbol tippen und „Zum Home-Bildschirm“ wählen.',
+  'Android: teamtaler.org in Chrome öffnen, oben rechts auf die drei Punkte tippen und „App installieren“ wählen.',
+  'Ab jetzt teamtaler einfach über das Symbol auf dem Startbildschirm öffnen.'],0]];
+function helpView(){
+ $('#content').innerHTML=head('Hilfe & Anleitungen','Kurze Videos, Schritt für Schritt erklärt.','','back')+`<section class="panel"><div class="list">${HELP.map(([k,t,sub])=>`<button class="row nav-row" data-help="${k}">${HELP.find(x=>x[0]===k)[4]===0?`<span class="badge-ico">${icon('help')}</span>`:`<span class="badge-ico play">${icon('play')}</span>`}<span class="row-main"><b>${t}</b><small>${sub}</small></span>${icon('chevron','chev')}</button>`).join('')}</div></section>
+ <p class="muted small helpfoot">Noch Fragen? Frag am besten den, der teamtaler bei euch eingerichtet hat.</p>`;
+ bindBack('more');$$('[data-help]').forEach(b=>b.onclick=()=>helpSheet(b.dataset.help));
+}
+function helpSheet(k){
+ const h=HELP.find(x=>x[0]===k);if(!h)return;
+ dialog(`<h2>${h[1]}</h2>${h[4]===0?'':`<div class="helpvideo"><video src="help/${k}.mp4" poster="help/${k}.jpg" controls playsinline preload="none"></video></div>`}<ol class="helpsteps">${h[3].map(x=>`<li>${x}</li>`).join('')}</ol>`,'Fertig',()=>{closeSheet();return null});
+ const v=$('.helpvideo video');if(v)v.onerror=()=>{v.parentElement.innerHTML=`<p class="muted small">Das Video konnte nicht geladen werden. Bist du offline? Die Schritte unten gelten trotzdem.</p>`};
+}
+const soGehts=k=>`<button type="button" class="textbtn small sogehts" data-howto="${k}">${icon('play')}So geht's</button>`;
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-howto]');if(b){e.preventDefault();helpSheet(b.dataset.howto)}});
 // ---------- Offene Beträge als Bild für die WhatsApp-Gruppe ----------
 // Schlichte Bildkarte (wie der Monatsbericht) zum Teilen per WhatsApp
 async function shareCard({title,sub,hero,heroLabel,rows=[],total,foot,file}){
@@ -892,6 +945,7 @@ function moreView(){
  const item=(k,i,t,s)=>`<button class="row nav-row" data-go="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${s}</small></span>${icon('chevron','chev')}</button>`;
  $('#content').innerHTML=head('Mehr')+`<section class="panel"><div class="list">${item('recent','clock','Letzte Einträge','Bearbeiten und stornieren')}${pageOn('funds')?item('funds','bus','Sonderkassen','Z. B. Mannschaftsfahrt pro Kopf'):''}${item('report','file','Monatsbericht','PDF für die Kabine')}${pageOn('stats')?item('stats','chart','Saison-Statistik','Top-Strafen, Strafenkönig, Verlauf'):''}${pageOn('tally')?item('tally','beer','Getränke-Strichliste','Zum Aufhängen, dann Striche eintragen'):''}${pageOn('kit')?item('kit','kit','Kader & Größen','Nummern und Größen für Bestellungen'):''}${item('settings','settings','Verwaltung','Katalog, Saison, PIN, Sicherungen')}</div></section>
  <div class="notice">${icon('shield')}<div>${cloudSafe()?'Die Daten werden verschlüsselt in der Cloud gesichert und auf deinen Geräten abgeglichen.':'Alle Daten liegen nur in diesem Browser auf diesem Gerät. Lade regelmäßig unter „Verwaltung“ eine Sicherung herunter.'}</div></div>`;
+ $('#content').insertAdjacentHTML('beforeend',`<button class="helplink" data-go="help">${icon('help')}Hilfe & Anleitungen</button>`);
  $$('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
 }
 
@@ -1110,12 +1164,12 @@ async function startSync(){
 function syncPanel(){
  if(typeof Sync==='undefined')return '';
  const st=Sync.status(),def=Sync.defaultServer();
- if(!st)return `<section class="panel" id="syncPanel"><div class="panel-head"><h2>Cloud-Synchronisation</h2><span class="muted small">optional</span></div>
+ if(!st)return `<section class="panel" id="syncPanel"><div class="panel-head"><h2>Cloud-Synchronisation</h2>${soGehts('sync')}</div>
   <p class="muted small">Standardmäßig liegen alle Daten nur auf diesem Gerät. Mit der Cloud-Synchronisation nutzt ihr die Kasse auf mehreren Handys, z. B. mit einem Co-Kassenwart. Die Daten werden vorher auf dem Gerät verschlüsselt. Ohne den Sync-Code kann niemand sie lesen.</p>
   <details ${def.url?'':'open'} class="syncserver"><summary>${def.url?'Eigenen Server verwenden (optional)':'Server'}</summary>${field('Supabase Project URL',`<input id="syncUrl" inputmode="url" autocomplete="off" placeholder="https://xyz.supabase.co" value="${esc(def.url)}">`)}${field('Anon / publishable key',`<input id="syncKey" autocomplete="off" value="${esc(def.key)}">`)}<p class="muted small">${def.url?'Nur nötig, wenn ihr einen eigenen Supabase-Server nutzen wollt. Sonst einfach „Einschalten“ tippen.':'Einmalig ein kostenloses Supabase-Projekt anlegen und das Einrichtungs-Skript ausführen (siehe README).'}</p></details>
   <div class="btnrow"><button class="btn primary" id="syncCreate">${icon('upload')}Einschalten</button><button class="btn" id="syncJoin">Mit Sync-Code verbinden</button></div></section>`;
  const when=st.last?new Date(st.last).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'noch nie';
- return `<section class="panel" id="syncPanel"><div class="panel-head"><h2>Cloud-Synchronisation</h2><span class="pill ${st.error?'warn':'ok'}">${st.error?'Problem':'Aktiv'}</span></div>
+ return `<section class="panel" id="syncPanel"><div class="panel-head"><h2>Cloud-Synchronisation</h2><span class="ph-actions">${soGehts('sync')}<span class="pill ${st.error?'warn':'ok'}">${st.error?'Problem':'Aktiv'}</span></span></div>
   <p class="muted small">Zuletzt synchronisiert: ${when}${st.pending?` · ${st.pending} Änderung${st.pending===1?'':'en'} warten auf Übertragung`:''}</p>${st.error?`<p class="error-text">${esc(st.error)}</p>`:''}
   <div class="btnrow"><button class="btn primary" id="syncNowBtn">Jetzt synchronisieren</button><button class="btn" id="syncShare">Gerät hinzufügen</button></div>
   <button class="textbtn danger-text" id="syncOff">Auf diesem Gerät ausschalten</button></section>`;
@@ -1131,12 +1185,13 @@ function bindSyncPanel(){
 }
 function shareDialog(){
  const c=Sync.code(),link=location.origin+location.pathname+'#sync='+c;
- dialog(`<h2>Weiteres Gerät verbinden</h2><p class="muted small">Auf dem anderen Handy die Kasse öffnen → Verwaltung → Cloud-Synchronisation → „Mit Sync-Code verbinden“ und diesen Code einfügen. <b>Nur an Personen geben, die die Kasse führen dürfen</b>: Mit dem Code kann man alles lesen und ändern.</p>${field('Sync-Code',`<textarea readonly rows="4" id="syncCode" spellcheck="false">${esc(c)}</textarea>`)}<div class="btnrow"><button type="button" class="btn" id="copyCode">Code kopieren</button>${navigator.share?'<button type="button" class="btn" id="shareCode">Teilen</button>':''}</div>`,'Fertig',()=>{closeSheet();return null});
+ dialog(`<h2>Weiteres Gerät verbinden</h2><p class="muted small">Am einfachsten per Einladung. Oder auf dem anderen Handy teamtaler.org öffnen, „Ich habe einen Sync-Code“ tippen und diesen Code einfügen. <b>Nur an Personen geben, die die Kasse führen dürfen</b>: Mit dem Code kann man alles lesen und ändern.</p>${field('Sync-Code',`<textarea readonly rows="4" id="syncCode" spellcheck="false">${esc(c)}</textarea>`)}<button type="button" class="btn primary wide" id="inviteWa">${icon('send')}Einladung per WhatsApp senden</button><p class="muted small">Der andere tippt auf den Link, die App öffnet sich mit dem Code, dann nur noch „Verbinden“ drücken.</p><div class="btnrow"><button type="button" class="btn" id="copyCode">Code kopieren</button>${navigator.share?'<button type="button" class="btn" id="shareCode">Teilen</button>':''}</div>`,'Fertig',()=>{closeSheet();return null});
+ $('#inviteWa').onclick=()=>openWhatsApp(null,`Hier ist die Einladung für unsere Mannschaftskasse ${state.meta.team} in teamtaler. Einfach auf den Link tippen und „Verbinden“ drücken:\n\n${link}\n\nBitte nicht weiterleiten, mit dem Link kann man die Kasse bearbeiten.`);
  $('#copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(c);toast('Code kopiert')}catch{$('#syncCode').select();toast('Code markiert, bitte kopieren')}};
  if($('#shareCode'))$('#shareCode').onclick=()=>navigator.share({title:'Sync-Code Mannschaftskasse',text:c}).catch(()=>{});
 }
 function joinDialog(pre){
- dialog(`<h2>Mit Sync-Code verbinden</h2><p class="muted small">Den Code vom anderen Gerät einfügen. <b>Die Daten auf diesem Gerät werden durch den Stand aus der Cloud ersetzt</b> (vorher wird automatisch gesichert).</p>${field('Sync-Code',`<textarea name="code" rows="4" spellcheck="false" placeholder="MK1-…">${esc(pre||'')}</textarea>`)}`,'Verbinden',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await Sync.join(f.get('code'));await Theme.init();await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();toast('Verbunden. Die Kasse ist jetzt synchron.')}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
+ dialog(`<h2>Mit Sync-Code verbinden</h2><p class="muted small">${pre?'Der Code aus der Einladung ist schon eingefügt. Einfach auf „Verbinden“ tippen.':'Den Code vom anderen Handy hier einfügen: lange ins Feld tippen und „Einsetzen“ wählen.'}${state&&!state.empty?' <b>Die Daten auf diesem Gerät werden durch den Stand aus der Cloud ersetzt</b> (vorher wird automatisch gesichert).':''}</p>${field('Sync-Code',`<textarea name="code" rows="4" spellcheck="false" placeholder="MK1-…">${esc(pre||'')}</textarea>`)}`,'Verbinden',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await Sync.join(f.get('code'));await Theme.init();await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();toast('Verbunden. Die Kasse ist jetzt synchron.')}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
 }
 // Startschutz: zeigt bei Problemen eine Meldung mit Reparatur-Knopf statt einer leeren Seite.
 let booted=false;
