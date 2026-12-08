@@ -235,6 +235,9 @@ const Store=(()=>{
       const v=[...new Set(b.methods||[])].filter(m=>METHODS.includes(m));d.meta.payMethods=v;b={methods:v};
     }else if(action==='reminder'){
       d.meta.reminderTpl=clean(b.template,3000);b={length:d.meta.reminderTpl.length};
+    }else if(action==='fixtures'){
+      const list=(Array.isArray(b.list)?b.list:[]).slice(0,150).map(f=>({date:validDate(f.date),opp:clean(String(f.opp??'').slice(0,80),80)})).filter(f=>f.opp);
+      const seen=new Set();d.meta.fixtures=list.sort((x,y)=>x.date<y.date?-1:1).filter(f=>!seen.has(f.date)&&seen.add(f.date));b={count:d.meta.fixtures.length};
     }else if(action==='menu'){
       if(!['funds','stats','tally','kit'].includes(b.page))throw Error('Unbekannte Seite.');
       d.meta.menu={...(d.meta.menu||{}),[b.page]:!!b.on};delete d.meta.fbWidget;b={page:b.page,on:!!b.on};
