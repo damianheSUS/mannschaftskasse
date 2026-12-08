@@ -98,7 +98,12 @@ const pdfPrep=async()=>{await Store.pdfLib();return Theme.pdfLogo()};
 const done=text=>{Motion.tap();toast(text,false,Store.canUndo())};
 async function load(){state=await Store.load()}
 const hasSync=()=>typeof Sync!=='undefined'&&Sync.enabled();
-async function post(action,data){const r=await Store.mutate(action,data);if(hasSync())Sync.queue({action,data});return r}
+// Kürzel dieses Handys (nur mit Sync): steht an neuen Buchungen, damit man sieht, wer eingetragen hat
+const myInitials=()=>{try{return localStorage.getItem('mk-initials')||''}catch{return ''}};
+const byLabel=x=>x&&x!==myInitials()?x:'';
+function initialsDialog(again=false){dialog(`<h2>${again?'Deine Initialen':'Wer trägt hier ein?'}</h2><p class="muted small">Deine Initialen stehen klein an jeder Buchung, die du einträgst. So seht ihr, wer was gebucht hat. Deine eigenen Einträge zeigt die App dir ohne Kürzel.</p>${field('Initialen',`<input name="ini" maxlength="3" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="z. B. DH" value="${esc(myInitials())}" required>`)}`,'Speichern',f=>{const v=String(f.get('ini')||'').replace(/[^A-Za-zÄÖÜäöüß]/g,'').slice(0,3).toUpperCase();if(!v){$('#formError').textContent='Bitte 1 bis 3 Buchstaben eingeben.';return null}try{localStorage.setItem('mk-initials',v)}catch{}closeSheet();render();toast('Gespeichert');return null})}
+function askInitials(){try{if(!hasSync()||myInitials()||sessionStorage.getItem('mk-ini-asked')||$('#dialog').open)return;sessionStorage.setItem('mk-ini-asked','1')}catch{return}initialsDialog()}
+async function post(action,data){if(hasSync()&&myInitials()&&data&&typeof data==='object')data={...data,by:myInitials()};const r=await Store.mutate(action,data);if(hasSync())Sync.queue({action,data});return r}
 const syncFull=()=>{if(hasSync())Sync.queue({action:'__full'})};
 async function save(action,data,button){if(button)button.disabled=true;try{await post(action,data);await load();closeSheet();render();done('Gespeichert')}catch(e){const err=$('#formError');if(err)err.textContent=e.message;else toast(e.message,true)}finally{if(button)button.disabled=false}}
 let settingsSec=null;
@@ -362,13 +367,13 @@ function entryRow(e,{account=false}={}){
  const isCharge=e.kind==='charge',drink=e.category==='Getränke',neg=e.kind==='expense',inflow=['payment','income','opening'].includes(e.kind);
  const ic=isCharge?(drink?'beer':'whistle'):(neg?'arrowUp':'arrowDown');
  const title=isCharge?(account?e.label:name(e.player)||e.label):(e.kind==='payment'&&!account?name(e.player):labelOf(e));
- const sub=[isCharge?(account?'':e.label):(e.transfer?'Übertrag':kindLabel(e.kind))+(e.method?' per '+(METHOD_LABELS[e.method]||e.method):''),shortDate(e.date),isCharge&&e.quantity>1?e.quantity+'×':''].filter(Boolean).join(' · ');
+ const sub=[isCharge?(account?'':e.label):(e.transfer?'Übertrag':kindLabel(e.kind))+(e.method?' per '+(METHOD_LABELS[e.method]||e.method):''),shortDate(e.date),isCharge&&e.quantity>1?e.quantity+'×':'',byLabel(e.by)].filter(Boolean).join(' · ');
  const open=account&&isCharge&&!e.cancelled?e.cents-paid(e.id):null;
- return `<button class="row entry ${e.cancelled?'cancelled':''}" data-entry="${e.id}">${(()=>{const c=isCharge?(catByName(e.label)||{name:e.label,unit:drink?'Getränke':'fix'}):null;return `<span class="${isCharge?catBadge(c):'badge-ico '+(neg?'out':'in')}">${isCharge?fi(catIcon(c)):icon(ic)}</span>`})()}<span class="row-main"><b>${esc(title)}</b><small>${esc(sub)}${e.cancelled?' · storniert':''}</small></span><span class="amount ${neg?'neg':inflow?'pos':''}">${neg?'−':inflow?'+':''}${eur(e.cents)}${open!==null?`<small>${open?'offen '+eur(open):'bezahlt'}</small>`:''}</span></button>`;
+ return `<button class="row entry ${e.cancelled?'cancelled':''}" data-entry="${e.id}">${(()=>{const c=isCharge?(catByName(e.label)||{name:e.label,unit:drink?'Getränke':'fix'}):null;return `<span class="${isCharge?catBadge(c):'badge-ico '+(neg?'out':'in')}">${isCharge?fi(catIcon(c)):icon(ic)}</span>`})()}<span class="row-main"><b>${esc(title)}</b><small>${esc(sub)}${e.cancelled?' · storniert'+(byLabel(e.cancelledBy)?' von '+esc(e.cancelledBy):''):''}</small></span><span class="amount ${neg?'neg':inflow?'pos':''}">${neg?'−':inflow?'+':''}${eur(e.cents)}${open!==null?`<small>${open?'offen '+eur(open):'bezahlt'}</small>`:''}</span></button>`;
 }
 function bindEntries(){$$('[data-entry]').forEach(b=>b.onclick=()=>entrySheet(state.entries.find(e=>e.id===+b.dataset.entry)))}
 function entrySheet(e){
- const rows=[['Art',e.cancelled?'Storniert':kindLabel(e.kind)],['Datum',dateLabel(e.date)],e.player?['Spieler',name(e.player)]:null,['Buchung',labelOf(e)],e.kind==='charge'?['Anzahl',e.quantity]:null,['Betrag',eur(e.cents)],e.kind==='charge'&&!e.cancelled?['Davon bezahlt',eur(paid(e.id))]:null,e.method?['Bezahlt per',METHOD_LABELS[e.method]||e.method]:null,e.note?['Notiz',e.note]:null,['Nr.','#'+e.id+(e.source?' · aus Excel übernommen':'')]].filter(Boolean);
+ const rows=[['Art',e.cancelled?'Storniert':kindLabel(e.kind)],['Datum',dateLabel(e.date)],e.player?['Spieler',name(e.player)]:null,['Buchung',labelOf(e)],e.kind==='charge'?['Anzahl',e.quantity]:null,['Betrag',eur(e.cents)],e.kind==='charge'&&!e.cancelled?['Davon bezahlt',eur(paid(e.id))]:null,e.method?['Bezahlt per',METHOD_LABELS[e.method]||e.method]:null,e.note?['Notiz',e.note]:null,e.by?['Eingetragen von',e.by]:null,e.cancelledBy?['Storniert von',e.cancelledBy]:null,['Nr.','#'+e.id+(e.source?' · aus Excel übernommen':'')]].filter(Boolean);
  $('#dialogContent').innerHTML=`<div class="sheet-grip" tabindex="-1" autofocus></div><h2>${esc(labelOf(e))}</h2><dl class="details">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${e.receipt?`<img class="receipt" src="${e.receipt}" alt="Beleg">`:''}${e.kind==='expense'&&!e.cancelled?`<label class="receiptpick textbtn"><input type="file" accept="image/*" id="sheetReceipt" hidden>${icon('upload')}${e.receipt?'Beleg ersetzen':'Beleg-Foto anhängen'}</label>`:''}<div class="sheet-actions">${e.cancelled?'<button class="btn ghost" id="closeDialog">Schließen</button>':`<button class="btn ghost danger" id="sheetCancel">Stornieren</button><button class="btn primary" id="sheetEdit">${icon('edit')}Bearbeiten</button>`}</div><button class="textbtn danger-text" id="sheetDelete">Endgültig löschen</button>`;
  if($('#sheetReceipt'))$('#sheetReceipt').onchange=async ev=>{try{const r=await readReceipt(ev.target.files[0]);if(!r)return;await post('receipt',{id:e.id,receipt:r});await load();render();entrySheet(state.entries.find(x=>x.id===e.id));done('Beleg gespeichert')}catch(err){toast(err.message,true)}};
  if(e.cancelled)$('#closeDialog').onclick=closeSheet;else{$('#sheetEdit').onclick=()=>editDialog(e);$('#sheetCancel').onclick=()=>cancelDialog(e)}$('#sheetDelete').onclick=()=>deleteDialog(e);
@@ -1170,6 +1175,7 @@ async function startSync(){
  setInterval(()=>{if(document.visibilityState==='visible')syncNow()},60000);
  const h=location.hash.match(/sync=(MK1-[A-Za-z0-9_-]+)/);if(h){history.replaceState(null,'',location.pathname);if(!(Sync.enabled()&&Sync.code()===h[1]))joinDialog(h[1])}
  carrySync();
+ setTimeout(askInitials,800);
 }
 function syncPanel(){
  if(typeof Sync==='undefined')return '';
@@ -1182,6 +1188,7 @@ function syncPanel(){
  return `<section class="panel" id="syncPanel"><div class="panel-head"><h2>Cloud-Synchronisation</h2><span class="ph-actions">${soGehts('sync')}<span class="pill ${st.error?'warn':'ok'}">${st.error?'Problem':'Aktiv'}</span></span></div>
   <p class="muted small">Zuletzt synchronisiert: ${when}${st.pending?` · ${st.pending} Änderung${st.pending===1?'':'en'} warten auf Übertragung`:''}</p>${st.error?`<p class="error-text">${esc(st.error)}</p>`:''}
   <div class="btnrow"><button class="btn primary" id="syncNowBtn">Jetzt synchronisieren</button><button class="btn" id="syncShare">Gerät hinzufügen</button></div>
+  <p class="muted small inirow">Deine Initialen an Buchungen: <b>${esc(myInitials()||'noch keine')}</b> <button class="textbtn" id="syncIni">${myInitials()?'Ändern':'Festlegen'}</button></p>
   <button class="textbtn danger-text" id="syncOff">Auf diesem Gerät ausschalten</button></section>`;
 }
 function bindSyncPanel(){
@@ -1191,6 +1198,7 @@ function bindSyncPanel(){
  if($('#teamAdd'))$('#teamAdd').onclick=addTeam;if($('#teamSwitch'))$('#teamSwitch').onclick=teamSheet;if($('#teamRemove'))$('#teamRemove').onclick=removeTeamDialog;
  if($('#syncNowBtn'))$('#syncNowBtn').onclick=()=>syncNow(true);
  if($('#syncShare'))$('#syncShare').onclick=shareDialog;
+ if($('#syncIni'))$('#syncIni').onclick=()=>initialsDialog(true);
  if($('#syncOff'))$('#syncOff').onclick=()=>dialog(`<h2>Synchronisation ausschalten?</h2><p class="muted">Dieses Gerät gleicht dann nicht mehr mit der Cloud ab. Die Daten bleiben auf dem Gerät erhalten. Andere Geräte synchronisieren weiter.</p>`,'Ausschalten',()=>{(async()=>{await Sync.disable();closeSheet();settingsView();toast('Synchronisation ausgeschaltet')})();return null},{danger:true});
 }
 function shareDialog(){
@@ -1202,7 +1210,7 @@ function shareDialog(){
 }
 function homeHint(){dialog(`<h2>Jetzt zum Home-Bildschirm hinzufügen</h2><p>Tippe in Safari auf <b>Teilen</b> und dann auf <b>Zum Home-Bildschirm</b>.</p><p class="muted small">Der Sync-Code wird dabei mitgenommen. Öffne danach teamtaler über das neue Symbol und tippe dort einmal auf „Verbinden“. Die App auf dem Home-Bildschirm hat bei Apple einen eigenen Speicher, deshalb ist dieser eine Schritt nötig.</p>`,'Verstanden',()=>{closeSheet()})}
 function joinDialog(pre){
- dialog(`<h2>Mit Sync-Code verbinden</h2><p class="muted small">${pre?'Der Code aus der Einladung ist schon eingefügt. Einfach auf „Verbinden“ tippen.':'Den Code vom anderen Handy hier einfügen: lange ins Feld tippen und „Einsetzen“ wählen.'}${state&&!state.empty?' <b>Die Daten auf diesem Gerät werden durch den Stand aus der Cloud ersetzt</b> (vorher wird automatisch gesichert).':''}</p>${field('Sync-Code',`<textarea name="code" rows="4" spellcheck="false" placeholder="MK1-…">${esc(pre||'')}</textarea>`)}`,'Verbinden',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await Sync.join(f.get('code'));await Theme.init();await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();toast('Verbunden. Die Kasse ist jetzt synchron.');carrySync();if(iosBrowser())setTimeout(homeHint,600)}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
+ dialog(`<h2>Mit Sync-Code verbinden</h2><p class="muted small">${pre?'Der Code aus der Einladung ist schon eingefügt. Einfach auf „Verbinden“ tippen.':'Den Code vom anderen Handy hier einfügen: lange ins Feld tippen und „Einsetzen“ wählen.'}${state&&!state.empty?' <b>Die Daten auf diesem Gerät werden durch den Stand aus der Cloud ersetzt</b> (vorher wird automatisch gesichert).':''}</p>${field('Sync-Code',`<textarea name="code" rows="4" spellcheck="false" placeholder="MK1-…">${esc(pre||'')}</textarea>`)}`,'Verbinden',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await Sync.join(f.get('code'));await Theme.init();await load();season=state.meta.season;playerId=null;view='overview';closeSheet();render();toast('Verbunden. Die Kasse ist jetzt synchron.');carrySync();setTimeout(iosBrowser()?homeHint:askInitials,600)}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
 }
 // Startschutz: zeigt bei Problemen eine Meldung mit Reparatur-Knopf statt einer leeren Seite.
 let booted=false;
