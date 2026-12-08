@@ -451,3 +451,18 @@ html[data-nav] #content>*{animation:none}
 .installhint.leaving{transition:opacity .2s,transform .2s;opacity:0;transform:scale(.98)}
 #toast{width:max-content;border-radius:16px;padding:11px 12px 11px 16px;line-height:1.35}#toast>span{min-width:0}#toast .ico{flex:none}#toast #undoBtn{flex:none;white-space:nowrap}
 #toast:not(.error){background:linear-gradient(135deg,var(--hero-a),var(--hero-b));color:#fff;box-shadow:0 14px 34px -10px color-mix(in srgb,var(--hero-a) 70%,transparent)}
+
+/* ---------- Startbild ---------- */
+#splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:linear-gradient(160deg,var(--splash-a,#12304A),var(--splash-b,#1f5b86));transition:opacity .4s ease}
+#splash img{width:104px;height:104px;object-fit:contain;animation:splash-in .6s cubic-bezier(.2,.9,.25,1) both}
+#splash.gone{opacity:0;pointer-events:none}#splash.gone img{transform:scale(1.06);transition:transform .4s ease}
+@keyframes splash-in{from{opacity:0;transform:scale(.92)}}
+/* Wegziehen und Zurückwischen */
+dialog[open]::backdrop{opacity:var(--sheet-drag,1)}
+body.swiping #content{box-shadow:-18px 0 30px -24px rgba(0,0,0,.35);will-change:transform}
+/* ---------- Zahlen und Rhythmus ---------- */
+.amount,.hero-value,.hero-stats b,.savebar b,.details dd,.tcount,.qty,.pill,#total,#tallyTotal,.mhead span,.bulkprog+small,td{font-variant-numeric:tabular-nums}
+.hero-value{letter-spacing:-.03em}
+.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.kpis b{white-space:nowrap}
+.duo>.btn{white-space:nowrap;min-width:0}
+@media (max-width:360px){.kpis{gap:8px}.kpis div{padding:10px 9px}.kpis b{font-size:15px}.duo{gap:8px}.duo>.btn{padding-inline:10px;font-size:14px}}

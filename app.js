@@ -92,6 +92,7 @@ function shell(){
 }
 function toast(text,error=false,undo=false){let t=$('#toast');if(t.showPopover){try{t.hidePopover()}catch{}try{t.showPopover()}catch{}}t.innerHTML=icon(error?'alert':'check')+`<span>${esc(text)}</span>`+(undo?`<button type="button" id="undoBtn">${icon('undo')}Rückgängig</button>`:'');t.className='show'+(error?' error':'')+(undo?' undo':'');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.className='',error?8000:undo?7000:3000);
  if(undo)$('#undoBtn').onclick=async()=>{t.className='';try{await Store.undo();syncFull();await load();render();toast('Rückgängig gemacht')}catch(e){toast(e.message,true)}}}
+const pdfPrep=async()=>{await Store.pdfLib();return Theme.pdfLogo()};
 const done=text=>{Motion.tap();toast(text,false,Store.canUndo())};
 async function load(){state=await Store.load()}
 const hasSync=()=>typeof Sync!=='undefined'&&Sync.enabled();
@@ -100,7 +101,7 @@ const syncFull=()=>{if(hasSync())Sync.queue({action:'__full'})};
 async function save(action,data,button){if(button)button.disabled=true;try{await post(action,data);await load();closeSheet();render();done('Gespeichert')}catch(e){const err=$('#formError');if(err)err.textContent=e.message;else toast(e.message,true)}finally{if(button)button.disabled=false}}
 let settingsSec=null;
 // Navigation mit Richtung, damit Seitenwechsel als Vor/Zurück-Bewegung erscheinen
-let navLvl=0;
+let navLvl=0,splashMemo='';
 const lvlOf=v=>(v==='players'&&playerId?1:['recent','funds','report','stats','tally','kit','settings'].includes(v)?1:0)+(v==='settings'&&settingsSec?1:0);
 function nav(fn,lvl){const dir=lvl>navLvl?'forward':lvl<navLvl?'back':'fade';navLvl=lvl;Motion.go(()=>{fn();window.scrollTo(0,0)},dir)}
 function showSec(k){nav(()=>{view='settings';settingsSec=k;render()},2)}
@@ -118,6 +119,7 @@ function render(){sideToggle();
  if(state.empty&&view==='overview')return welcomeView();
  if(state.empty&&!['more','settings'].includes(view))return setupFirstView();
  ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,tally:tallyView,kit:kitView,settings:settingsView,more:moreView}[view])();
+ {const cs=getComputedStyle(document.documentElement),sp=JSON.stringify({a:cs.getPropertyValue('--hero-a').trim(),b:cs.getPropertyValue('--hero-b').trim(),logo:(typeof Theme!=='undefined'&&Theme.get().logo)||'icons/logo-weiss.png'});if(sp!==splashMemo){splashMemo=sp;try{localStorage.setItem('mk-splash',sp)}catch{}}}
  Motion.counters(view+(view==='players'?playerId||'':'')+season);
  if(state.meta.demo)$('#content').insertAdjacentHTML('afterbegin',`<div class="demobar"><span><b>Demo</b> mit erfundenen Beispieldaten</span><button class="textbtn" id="endDemo">Demo beenden</button></div>`),$('#endDemo').onclick=endDemo;
 }
@@ -133,6 +135,30 @@ function dialog(content,submit,handler,{danger=false}={}){
  const d=$('#dialog');if(!d.open)d.showModal();
 }
 let sheetT=null;
+// Fenster mit dem Finger nach unten wegziehen (nur Handy-Ansicht)
+(()=>{const c=document.getElementById('dialogContent'),d=document.getElementById('dialog');let y0=null,dy=0,on=false,t0=0;
+ const mobile=()=>!matchMedia('(min-width:900px)').matches;
+ c.addEventListener('touchstart',e=>{if(!mobile()||e.touches.length>1||c.scrollTop>0||e.target.closest('textarea,select,input[type=range],.chips,.qtylist,.tallylist'))return;y0=e.touches[0].clientY;t0=Date.now();dy=0;on=false},{passive:true});
+ c.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;
+  if(!on){if(dy>10&&c.scrollTop<=0){on=true;c.style.transition='none';c.style.animation='none'}else if(dy<-6){y0=null;return}else return}
+  e.preventDefault();const t=dy<0?dy*.2:dy;c.style.transform=`translateY(${t}px)`;d.style.setProperty('--sheet-drag',Math.max(0,1-dy/500))},{passive:false});
+ const end=()=>{if(y0==null)return;y0=null;if(!on)return;on=false;const v=dy/Math.max(1,Date.now()-t0);
+  if(dy>110||v>.7){c.style.transition='transform .2s cubic-bezier(.4,0,1,1)';c.style.transform='translateY(100%)';Motion.tap();setTimeout(()=>{d.close();c.style.transition='';c.style.transform='';c.style.animation='';d.style.removeProperty('--sheet-drag')},200)}
+  else{c.style.transition='transform .3s cubic-bezier(.2,.9,.25,1.15)';c.style.transform='';d.style.removeProperty('--sheet-drag');setTimeout(()=>{c.style.transition='';c.style.animation=''},300)}};
+ c.addEventListener('touchend',end);c.addEventListener('touchcancel',end);
+})();
+// Vom linken Rand zurückwischen, wenn es einen Zurück-Knopf gibt
+(()=>{const m=document.getElementById('content');let x0=null,y0=0,dx=0,on=false,t0=0;
+ document.addEventListener('touchstart',e=>{const t=e.touches[0];if(e.touches.length>1||t.clientX>24||$('#dialog').open||!$('#backBtn')||matchMedia('(min-width:900px)').matches)return;x0=t.clientX;y0=t.clientY;dx=0;on=false;t0=Date.now()},{passive:true});
+ document.addEventListener('touchmove',e=>{if(x0==null)return;const t=e.touches[0];dx=t.clientX-x0;const dy=t.clientY-y0;
+  if(!on){if(Math.abs(dy)>Math.abs(dx)+4){x0=null;return}if(dx>10){on=true;m.style.transition='none';document.body.classList.add('swiping')}else return}
+  e.preventDefault();m.style.transform=`translateX(${Math.max(0,dx)}px)`;m.style.opacity=String(Math.max(.4,1-dx/(innerWidth*1.4)))},{passive:false});
+ const end=()=>{if(x0==null)return;x0=null;if(!on)return;on=false;const v=dx/Math.max(1,Date.now()-t0),go=dx>innerWidth*.33||v>.6;
+  m.style.transition='transform .22s cubic-bezier(.2,.8,.3,1),opacity .22s';
+  if(go){m.style.transform='translateX(100%)';m.style.opacity='0';Motion.tap();setTimeout(()=>{Motion.skip=true;$('#backBtn')?.click();Motion.skip=false;m.style.transition='none';m.style.transform='translateX(-18px)';m.style.opacity='0';requestAnimationFrame(()=>{m.style.transition='transform .26s cubic-bezier(.2,.8,.3,1),opacity .26s';m.style.transform='';m.style.opacity='';setTimeout(()=>{m.style.transition='';document.body.classList.remove('swiping')},280)})},200)}
+  else{m.style.transform='';m.style.opacity='';setTimeout(()=>{m.style.transition='';document.body.classList.remove('swiping')},240)}};
+ document.addEventListener('touchend',end);document.addEventListener('touchcancel',end);
+})();
 function closeSheet(){const d=$('#dialog');if(!d.open)return;if(Motion.calm()){d.close();return}d.classList.add('closing');clearTimeout(sheetT);sheetT=setTimeout(()=>{d.classList.remove('closing');d.close()},190)}
 new MutationObserver(()=>{const d=$('#dialog');if(d&&d.classList.contains('closing')){clearTimeout(sheetT);d.classList.remove('closing')}}).observe(document.getElementById('dialogContent'),{childList:true});
 $('#dialog')?.addEventListener('click',e=>{if(e.target.id==='dialog')closeSheet()});
@@ -561,7 +587,7 @@ function seasonCloseDialog(){
  <label class="checkline"><input type="checkbox" name="payout" id="payoutBox"><span><b>Kassenstand ausbuchen</b><br><small class="muted">Nur wenn das Geld abgegeben wird (z. B. an den Verein oder für die Abschlussfeier). Bucht ${eur(Math.max(bal,0))} als Ausgabe. Ohne Haken läuft der Kassenstand einfach weiter.</small></span></label>
  <div id="payoutWrap" hidden>${field('Wofür?','<input name="payoutLabel" maxlength="300" placeholder="z. B. An den Verein abgegeben">')}</div>`,
  'Saison abschließen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;
-  try{if(f.get('pdf'))Store.seasonPdf(cur,'download',{...Theme.pdfColors(),logo:await Theme.pdfLogo()});
+  try{if(f.get('pdf'))Store.seasonPdf(cur,'download',{...Theme.pdfColors(),logo:await pdfPrep()});
    const closed=cur,card=seasonCardData(cur);await post('season_close',{season:f.get('season'),carry:!!f.get('carry'),payout:!!f.get('payout'),payoutLabel:f.get('payoutLabel')});await load();season=state.meta.season;render();
    dialog(`<h2>Saison ${lbl(closed)} abgeschlossen</h2><p class="muted">Die neue Saison ${lbl(season)} läuft. Magst du die Bilanz der alten Saison mit der Mannschaft teilen?</p><div class="summary-box"><b>Saisonbilanz ${lbl(closed)}</b><span>Gesamtsumme, Strafenkönig, durstigster Spieler, häufigste Strafe und Kassenstand als Bild</span></div>`,'Saisonbilanz teilen',()=>{shareCard(card);closeSheet();return null});$('#closeDialog').textContent='Später';}
   catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
@@ -694,7 +720,7 @@ function cashView(){
  <section class="panel"><div class="panel-head"><h2>Geldbewegungen der Saison</h2></div>${monthGroups(es,cashSum)||empty('Noch keine Geldbewegungen in dieser Saison.')}</section>`;
  $('#ppHelp').onclick=ppHelp;
  $('#ppFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)paypalImport(f)};
- $('#cashbook').onclick=async()=>{try{Store.cashbookPdf(season,'download',{...Theme.pdfColors(),logo:await Theme.pdfLogo()})}catch(err){toast(err.message,true)}};
+ $('#cashbook').onclick=async()=>{try{Store.cashbookPdf(season,'download',{...Theme.pdfColors(),logo:await pdfPrep()})}catch(err){toast(err.message,true)}};
  $('#csvCash').onclick=()=>Store.csv();$('#income').onclick=()=>cashDialog('income');$('#expense').onclick=()=>cashDialog('expense');if($('#opening'))$('#opening').onclick=()=>cashDialog('opening');bindEntries();
 }
 // ---------- PayPal-Abgleich ----------
@@ -796,7 +822,7 @@ function tallyView(){
  bindBack('more');
  if($('#tallyCatalog'))$('#tallyCatalog').onclick=()=>{showSec('catalog')};
  if(!drinks.length)return;
- const pdf=async m=>{try{Store.tallyPdf(m,{...Theme.pdfColors(),logo:await Theme.pdfLogo(),drinks:drinks.slice(0,3)})}catch(err){toast(err.message,true)}};
+ const pdf=async m=>{try{Store.tallyPdf(m,{...Theme.pdfColors(),logo:await pdfPrep(),drinks:drinks.slice(0,3)})}catch(err){toast(err.message,true)}};
  $('#tallyPdf').onclick=()=>pdf('download');$('#tallyPrint').onclick=()=>pdf('open');
  if($('#tallyDrink'))$('#tallyDrink').onchange=e=>{tallyCat=+e.target.value;upd()};
  const counts=()=>$$('.tcount').map(i=>[+i.dataset.id,Math.max(0,parseInt(i.value,10)||0)]).filter(([,n])=>n>0);
@@ -884,12 +910,12 @@ function reportView(){
  <div class="kpis"><div><span>Gesamt</span><b>${eur(tot('total'))}</b></div><div><span>Bezahlt</span><b>${eur(tot('paid'))}</b></div><div><span>Offen</span><b>${eur(tot('open'))}</b></div></div>
  <article class="report-sheet"><div class="report-top"><div><small>${esc(state.meta.team)}</small><h2>${monthLabel(month)}</h2></div><img class="clublogo" src="${logoSrc()}" alt=""></div><p class="muted small">Zahlungsstand ${dateLabel(today())}. „Offen“ bezieht sich nur auf diesen Monat.</p>
  <div class="tablewrap"><table><thead><tr><th>Spieler</th>${cols.map(k=>`<th class="num">${colName[k]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.p.name)}</td>${cols.map(k=>`<td class="num">${eur(r[k])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Summe</td>${cols.map(k=>`<td class="num">${eur(tot(k))}</td>`).join('')}</tr></tfoot></table></div></article>`;
- bindBack('more');$('#reportMonth').onchange=e=>{month=e.target.value;reportView()};const pdf=async m=>{try{Store.reportPdf(month,m,{...Theme.pdfColors(),logo:await Theme.pdfLogo()})}catch(err){toast(err.message,true)}};$('#downloadPdf').onclick=()=>pdf('download');$('#openPdf').onclick=()=>pdf('open');$('#sharePdf').onclick=()=>shareReport(month);
+ bindBack('more');$('#reportMonth').onchange=e=>{month=e.target.value;reportView()};const pdf=async m=>{try{Store.reportPdf(month,m,{...Theme.pdfColors(),logo:await pdfPrep()})}catch(err){toast(err.message,true)}};$('#downloadPdf').onclick=()=>pdf('download');$('#openPdf').onclick=()=>pdf('open');$('#sharePdf').onclick=()=>shareReport(month);
 }
 async function shareReport(m){
- try{const f=Store.reportPdf(m,'file',{...Theme.pdfColors(),logo:await Theme.pdfLogo()});
+ try{const f=Store.reportPdf(m,'file',{...Theme.pdfColors(),logo:await pdfPrep()});
   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Monatsbericht '+monthLabel(m),text:`${state.meta.team}: Monatsbericht ${monthLabel(m)}`});await markClose(m,'report');return true}
-  Store.reportPdf(m,'download',{...Theme.pdfColors(),logo:await Theme.pdfLogo()});await markClose(m,'report');toast('Teilen geht hier nicht, das PDF wurde geladen.');return true}
+  Store.reportPdf(m,'download',{...Theme.pdfColors(),logo:await pdfPrep()});await markClose(m,'report');toast('Teilen geht hier nicht, das PDF wurde geladen.');return true}
  catch(e){if(e.name!=='AbortError')toast(e.message,true);return false}
 }
 
@@ -907,7 +933,7 @@ function kitView(){
  bindBack('more');
  $$('input[name=kitAll]').forEach(i=>i.onchange=()=>{kitAll=i.value==='1';kitView()});
  $$('.kitrow').forEach(tr=>tr.onclick=()=>{const p=state.players.find(x=>x.id===+tr.dataset.id);if(p)playerDialog(p)});
- const pdf=async m=>{try{Store.kitPdf(m,{...Theme.pdfColors(),logo:await Theme.pdfLogo()},kitAll)}catch(err){toast(err.message,true)}};$('#kitPdf').onclick=()=>pdf('download');$('#kitOpen').onclick=()=>pdf('open');
+ const pdf=async m=>{try{Store.kitPdf(m,{...Theme.pdfColors(),logo:await pdfPrep()},kitAll)}catch(err){toast(err.message,true)}};$('#kitPdf').onclick=()=>pdf('download');$('#kitOpen').onclick=()=>pdf('open');
 }
 
 // ---------- Verwaltung ----------
@@ -1005,7 +1031,7 @@ function backupDue(){if(state.empty||state.meta.demo||(!state.players.length&&!s
 // ---------- Sperre & Start ----------
 async function unlock(){
  if(!(await Store.hasLock()))return;
- document.body.classList.add('locked');const box=document.createElement('div');box.id='lockscreen';
+ hideSplash();document.body.classList.add('locked');const box=document.createElement('div');box.id='lockscreen';
  box.innerHTML=`<form id="lockForm"><img class="clublogo big" src="${logoSrc()}" alt="Vereinslogo"><h2>${esc(state&&!state.empty?state.meta.team:'teamtaler')}</h2><p class="muted">Bitte PIN eingeben</p><input id="lockPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" aria-label="PIN"><div id="lockError" class="error-text" role="alert"></div><button class="btn primary">Entsperren</button></form>`;
  document.body.append(box);$('#lockPin').focus();
  await new Promise(res=>{$('#lockForm').onsubmit=async e=>{e.preventDefault();if(await Store.checkPin($('#lockPin').value)){box.remove();document.body.classList.remove('locked');res()}else{$('#lockError').textContent='Falsche PIN';$('#lockPin').value='';$('#lockPin').focus()}}});
@@ -1064,12 +1090,13 @@ function joinDialog(pre){
 }
 // Startschutz: zeigt bei Problemen eine Meldung mit Reparatur-Knopf statt einer leeren Seite.
 let booted=false;
-function bootError(msg){if(booted)return;const c=$('#content');if(!c)return;document.body.classList.remove('locked');$('#lockscreen')?.remove();
+function hideSplash(){const el=document.getElementById('splash');if(!el)return;el.classList.add('gone');setTimeout(()=>el.remove(),500)}
+function bootError(msg){hideSplash();if(booted)return;const c=$('#content');if(!c)return;document.body.classList.remove('locked');$('#lockscreen')?.remove();
  c.innerHTML=`<div class="panel" style="margin-top:24px"><h2>Die App konnte nicht starten</h2><p class="muted">${esc(msg||'Unbekannter Fehler')}</p><p class="muted small">Deine Daten sind nicht betroffen. „Reparieren“ lädt die App-Dateien neu und lässt die Daten auf dem Gerät unangetastet.</p><div class="btnrow"><button class="btn primary" id="repairBtn">Reparieren und neu laden</button></div></div>`;
  $('#repairBtn').onclick=async()=>{try{for(const r of (await navigator.serviceWorker?.getRegistrations?.())||[])await r.unregister();for(const k of (await caches?.keys?.())||[])await caches.delete(k)}catch{}location.reload()}}
 window.addEventListener('error',e=>bootError(e.message));
 window.addEventListener('unhandledrejection',e=>bootError(e.reason?.message||String(e.reason)));
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(r,ms))]);
 try{shell()}catch(e){bootError(e.message)}
-withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>withTimeout(loadTeams(),3000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=(()=>{const d=new Date();if(d.getDate()<=10)d.setDate(0);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();render();booted=true;if(state.empty&&sessionStorage.getItem('mk-newteam')){sessionStorage.removeItem('mk-newteam');setupWizard()}migrateLogo();startSync();runRecurring();migrateMarks()}).catch(e=>bootError(e.message));
+withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>withTimeout(loadTeams(),3000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=(()=>{const d=new Date();if(d.getDate()<=10)d.setDate(0);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();render();booted=true;hideSplash();setTimeout(()=>Store.pdfLib().catch(()=>{}),5000);if(state.empty&&sessionStorage.getItem('mk-newteam')){sessionStorage.removeItem('mk-newteam');setupWizard()}migrateLogo();startSync();runRecurring();migrateMarks()}).catch(e=>bootError(e.message));
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -8,7 +8,7 @@ const Motion=(()=>{
 
   // Seitenwechsel: dir = forward (tiefer), back (zurück) oder fade (Tab-Wechsel)
   function go(fn,dir='fade'){
-    if(calm()||!document.startViewTransition||document.hidden){fn();return}
+    if(api.skip||calm()||!document.startViewTransition||document.hidden){fn();return}
     if(running){try{running.skipTransition()}catch{}}
     const root=document.documentElement;root.dataset.nav=dir;
     try{
@@ -40,5 +40,5 @@ const Motion=(()=>{
       sw.click();
     }catch{}
   }
-  return {go,counters,tap,calm};
+  const api={go,counters,tap,calm,skip:false};return api;
 })();
