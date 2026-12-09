@@ -248,9 +248,17 @@ const Store=(()=>{
     }else if(action==='import_table'){
       // Übernahme aus einer fremden Tabelle (Excel/CSV): Spieler, Belastungen, Zahlungen, optional Katalog
       const rows=(Array.isArray(b.charges)?b.charges:[]).slice(0,20000),pays=(Array.isArray(b.payments)?b.payments:[]).slice(0,20000);
-      const names=[...new Set([...(b.players||[]),...rows.map(r=>r.player),...pays.map(r=>r.player)].map(n=>clean(n,100)).filter(Boolean))];
-      const pidOf={};let np=0,nc=0,sum=0,npay=0,ncat=0;
-      for(const n of names){let p=d.players.find(p=>p.name.toLowerCase()===n.toLowerCase());if(!p){p={id:nextId(d,'players'),name:n,active:1};d.players.push(p);np++}pidOf[n.toLowerCase()]=p.id}
+      const profs=(Array.isArray(b.profiles)?b.profiles:[]).slice(0,2000);
+      const names=[...new Set([...(b.players||[]),...rows.map(r=>r.player),...pays.map(r=>r.player),...profs.map(r=>r.player)].map(n=>clean(n,100)).filter(Boolean))];
+      const pidOf={};let np=0,nc=0,sum=0,npay=0,ncat=0,npro=0;
+      for(const n of names){let p=d.players.find(p=>p.name.toLowerCase()===n.toLowerCase());if(!p){if(b.noNew)continue;p={id:nextId(d,'players'),name:n,active:1};d.players.push(p);np++}pidOf[n.toLowerCase()]=p.id}
+      // Spielerdaten (Geburtstag, Nummer, Größen): nur gültige, nicht leere Werte überschreiben
+      for(const r of profs){const p=d.players.find(p=>p.id===pidOf[clean(r.player,100).toLowerCase()]);if(!p)continue;let changed=false;
+        const bd=String(r.birthday||'').trim(),m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(bd),dt=m&&new Date(bd+'T12:00:00');
+        if(m&&!isNaN(dt)&&dt.toISOString().slice(0,10)===bd&&+m[1]>=1900&&dt<=new Date()&&p.birthday!==bd){p.birthday=bd;changed=true}
+        const nr=String(r.number??'').trim();if(/^\d{1,3}$/.test(nr)&&p.number!==nr){p.number=nr;changed=true}
+        for(const k of ['shirt','jacket','shorts']){const v=clean(r[k],12);if(v&&p[k]!==v){p[k]=v;changed=true}}
+        if(changed)npro++}
       for(const c of (Array.isArray(b.catalog)?b.catalog:[]).slice(0,300)){const name=clean(c.name,180);if(!name||d.catalog.some(x=>x.name.toLowerCase()===name.toLowerCase()))continue;const cents=money(c.amount);if(cents<=0)continue;d.catalog.push({id:nextId(d,'catalog'),name,cents,unit:c.drink?'Getränke':'fix',context:'',note:'',active:1});ncat++}
       for(const r of rows){const pid=pidOf[clean(r.player,100).toLowerCase()];if(!pid)continue;const dt=validDate(r.date),cents=money(r.amount);if(cents<=0)continue;
         const q=r.quantity?wholeQty(String(r.quantity),'Ungültige Anzahl in der Tabelle.'):1;
@@ -261,8 +269,8 @@ const Store=(()=>{
           const alloc=[];for(const e of d.entries.filter(e=>e.kind==='charge'&&!e.cancelled&&e.player===pid&&e.date.slice(0,7)===month).sort((a,c)=>a.date<c.date?-1:a.date>c.date?1:a.id-c.id)){const open=e.cents-allocatedTo(d,e.id),take=Math.min(open,budget);if(take<=0)continue;alloc.push({id:e.id,cents:take});budget-=take}
           const amount=alloc.reduce((s,x)=>s+x.cents,0);if(!amount)continue;
           const p=addEntry(d,'payment',dt<month+'-01'?month+'-01':dt,pid,'Zahlung','Zahlung für '+month,amount,1,'Übernahme','import');for(const x of alloc)d.allocations.push({payment:p.id,charge:x.id,cents:x.cents});npay++}}
-      if(!np&&!nc&&!npay&&!ncat)throw Error('In der Tabelle wurde nichts gefunden, das sich übernehmen lässt.');
-      b={players:np,charges:nc,cents:sum,payments:npay,catalog:ncat,file:clean(b.file,120)};
+      if(!np&&!nc&&!npay&&!ncat&&!npro)throw Error(profs.length?'Die Spielerdaten sind schon auf dem neuesten Stand.':'In der Tabelle wurde nichts gefunden, das sich übernehmen lässt.');
+      b={players:np,charges:nc,cents:sum,payments:npay,catalog:ncat,profiles:npro,file:clean(b.file,120)};
     }else if(action==='pay_open'){
       // Alles Offene eines Spielers auf einmal als bezahlt buchen (eine Zahlung je Monat)
       const dt=validDate(b.date),pid=+b.player,ms=[...new Set((b.months||[]).map(validMonth))].sort(),note=clean(b.note);
@@ -333,7 +341,7 @@ const Store=(()=>{
     audit(d,action,b);
     await commit(d,before);
     lastChange={before,after:data,action};
-    return {ok:true};
+    return action==='import_table'?{ok:true,players:b.players,profiles:b.profiles}:{ok:true};
   }
 
   // ---------- Sicherung, Übernahme, Export ----------

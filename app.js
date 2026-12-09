@@ -498,7 +498,7 @@ function playersView(){
  $('#searchAccounts').oninput=filter;$$('input[name=pf]').forEach(i=>i.onchange=filter);
  $('#pSort').onclick=()=>{localStorage.setItem('mk-psort',byOpen?'az':'open');playersView()};
  $('#addPlayer').onclick=()=>playerDialog();
- $('#addList').onclick=()=>dialog(`<h2>Spieler per Liste anlegen</h2><p class="muted small">Einen Namen pro Zeile einfügen, z. B. aus Excel oder einer WhatsApp-Gruppe. Nummern, Aufzählungszeichen und Telefonnummern am Zeilenanfang werden entfernt. Vorhandene Namen werden übersprungen.</p>${field('Namen',`<textarea name="names" rows="10" placeholder="Max Mustermann\nErik Beispiel"></textarea>`)}<p class="muted small" id="listCount"></p>`,'Anlegen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{const r=await post('players_bulk',{names:parseNames(f.get('names'))});await load();closeSheet();render();done(`${r.added} Spieler angelegt${r.skipped?`, ${r.skipped} schon vorhanden`:''}`)}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});$$('.account').forEach(b=>{const n=b.querySelector('.row-main b');if(n&&+b.dataset.id===pnBack)n.style.viewTransitionName='pn'+b.dataset.id;b.onclick=()=>{$$('.account .row-main b').forEach(x=>x.style.viewTransitionName='');if(n)n.style.viewTransitionName='pn'+b.dataset.id;nav(()=>{playerId=+b.dataset.id;render()},1)}});pnBack=null;
+ $('#addList').onclick=()=>{dialog(`<h2>Spieler per Liste anlegen</h2><p class="muted small">Einen Namen pro Zeile einfügen, z. B. aus Excel oder einer WhatsApp-Gruppe. Nummern, Aufzählungszeichen und Telefonnummern am Zeilenanfang werden entfernt. Vorhandene Namen werden übersprungen.</p>${field('Namen',`<textarea name="names" rows="10" placeholder="Max Mustermann\nErik Beispiel"></textarea>`)}<p class="muted small" id="listCount"></p>${state.players.length?`<label class="textbtn small listprof">${icon('upload')}Größen und Geburtstage aus Excel oder CSV<input type="file" id="listProfFile" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>`:''}`,'Anlegen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{const r=await post('players_bulk',{names:parseNames(f.get('names'))});await load();closeSheet();render();done(`${r.added} Spieler angelegt${r.skipped?`, ${r.skipped} schon vorhanden`:''}`)}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});if($('#listProfFile'))$('#listProfFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)Importer.open(f,'profile')}};$$('.account').forEach(b=>{const n=b.querySelector('.row-main b');if(n&&+b.dataset.id===pnBack)n.style.viewTransitionName='pn'+b.dataset.id;b.onclick=()=>{$$('.account .row-main b').forEach(x=>x.style.viewTransitionName='');if(n)n.style.viewTransitionName='pn'+b.dataset.id;nav(()=>{playerId=+b.dataset.id;render()},1)}});pnBack=null;
 }
 function playerView(p){
  const es=charges(p.id),entries=state.entries.filter(e=>e.player===p.id&&inSeason(e)),open=openAmount(es);
@@ -953,7 +953,7 @@ function tallyView(){
 // ---------- Mehr ----------
 // Optionale Seiten erscheinen nur, wenn sie gebraucht werden; unter Verwaltung › Seiten im Menü umschaltbar
 const OPT_PAGES=[['funds','Sonderkassen','Extra-Töpfe wie die Mannschaftsfahrt'],['stats','Saison-Statistik','Top-Strafen, Strafenkönig, Verlauf'],['tally','Getränke-Strichliste','PDF zum Aufhängen und Striche eintragen'],['kit','Kader & Größen','Nummern und Größen für Bestellungen']];
-const pageAuto=k=>k==='funds'?state.funds.length>0:k==='tally'?state.catalog.some(c=>c.active&&c.unit==='Getränke'):k==='kit'?state.players.some(p=>p.number||p.shirt||p.jacket||p.pants):true;
+const pageAuto=k=>k==='funds'?state.funds.length>0:k==='tally'?state.catalog.some(c=>c.active&&c.unit==='Getränke'):k==='kit'?state.players.some(p=>p.number||p.shirt||p.jacket||p.shorts):true;
 const pageOn=k=>{const m=state.meta.menu||{};return k in m?!!m[k]:pageAuto(k)};
 function moreView(){
  const item=(k,i,t,s)=>`<button class="row nav-row" data-go="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${s}</small></span>${icon('chevron','chev')}</button>`;
@@ -1045,6 +1045,7 @@ function kitView(){
  $('#content').innerHTML=head('Kader & Größen','Trikotnummern und Größen, z. B. für eine Bestellung.','','back')+
  `<div class="toolbar"><div class="segmented"><label><input type="radio" name="kitAll" value="0" ${kitAll?'':'checked'}><span>Aktive</span></label><label><input type="radio" name="kitAll" value="1" ${kitAll?'checked':''}><span>Alle</span></label></div></div>
  <div class="duo"><button class="btn primary" id="kitPdf">${icon('download')}PDF laden</button><button class="btn" id="kitOpen">${icon('printer')}Drucken</button></div>
+ <label class="btn ghost filebtn kitimport">${icon('upload')}Aus Excel oder CSV übernehmen<input type="file" id="kitFile" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
  <section class="panel"><div class="panel-head"><h2>Anzahl pro Größe</h2></div>${counts('Trikot','shirt')}${counts('Jacke/Pullover','jacket')}${counts('Hose','shorts')}</section>
  ${missing?`<div class="notice">${icon('alert')}<div>Bei ${missing} ${missing===1?'Spieler fehlt':'Spielern fehlen'} noch Nummer oder Größe. Tippe auf einen Namen, um es zu ergänzen.</div></div>`:''}
  <section class="panel"><div class="tablewrap"><table class="kit"><thead><tr><th class="num">Nr.</th><th>Spieler</th><th>Trikot</th><th>Jacke/Pulli</th><th>Hose</th></tr></thead><tbody>${rows.map(r=>{const p=state.players.find(x=>x.name===r.name);return `<tr class="kitrow" data-id="${p?.id}"><td class="num">${esc(r.number)||'–'}</td><td>${esc(r.name)}${r.active?'':' <small class="muted">inaktiv</small>'}</td><td>${esc(r.shirt)||'–'}</td><td>${esc(r.jacket)||'–'}</td><td>${esc(r.shorts)||'–'}</td></tr>`}).join('')||`<tr><td colspan="5">${empty('Noch keine Spieler.')}</td></tr>`}</tbody></table></div></section>`;
@@ -1052,6 +1053,7 @@ function kitView(){
  $$('input[name=kitAll]').forEach(i=>i.onchange=()=>{kitAll=i.value==='1';kitView()});
  $$('.kitrow').forEach(tr=>tr.onclick=()=>{const p=state.players.find(x=>x.id===+tr.dataset.id);if(p)playerDialog(p)});
  const pdf=async m=>{try{Store.kitPdf(m,{...Theme.pdfColors(),logo:await pdfPrep()},kitAll)}catch(err){toast(err.message,true)}};$('#kitPdf').onclick=()=>pdf('download');$('#kitOpen').onclick=()=>pdf('open');
+ $('#kitFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)Importer.open(f,'profile')};
 }
 
 // ---------- Verwaltung ----------

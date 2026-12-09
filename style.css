@@ -50,6 +50,10 @@ p{margin:0 0 12px}.muted{color:var(--muted)}.small{font-size:13px}
 .textbtn{border:0;background:none;color:var(--brand);font-weight:650;padding:8px 6px;min-height:40px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-align:left}.textbtn svg{width:16px;height:16px}
 .btnrow,.duo{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.duo>*{flex:1}
 .filebtn{width:100%;margin-top:4px}
+.kitimport{margin:0 0 12px}
+.listprof{padding-left:0}
+.formgrid>.span2{grid-column:1/-1}
+.imsub{font-size:13px;font-weight:600;color:var(--muted);margin:14px 0 8px}
 button:focus-visible,input:focus-visible,select:focus-visible,.chip:has(input:focus-visible),.segmented label:has(input:focus-visible){outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent);outline-offset:2px}
 
 /* Hero & Kennzahlen */
@@ -235,7 +239,7 @@ td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.num{t
 
 /* Kader & Größen */
 .sizecount{display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}.sizecount:first-of-type{border-top:0}
-.sizecount>b{padding-top:7px}.sizecount>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sizecount>b{min-height:34.85px;display:flex;align-items:center}.sizecount>div{min-height:34.85px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .sizecount .pchip em{font-style:normal;color:var(--brand);font-weight:750}
 table.kit tr.kitrow{cursor:pointer}table.kit td:first-child{font-weight:700}
 
