@@ -98,6 +98,8 @@ const Store=(()=>{
   // ---------- Änderungen (entspricht der bisherigen PC-App) ----------
   async function mutate(action,b){
     const before=clone(data),d=clone(data);if(!Array.isArray(d.funds))d.funds=[];
+    // Kürzel der Person, die eingetragen hat (nur mit Sync gesetzt)
+    const by=typeof b?.by==='string'?b.by.replace(/[^A-Za-zÄÖÜäöüß]/g,'').slice(0,3).toUpperCase():'',maxId=d.entries.reduce((m,e)=>Math.max(m,e.id),0);
     if(action==='charge'){
       const dt=validDate(b.date),ids=[...new Set((b.players||[]).map(Number))];
       if(!ids.length)throw Error('Bitte mindestens einen Spieler auswählen.');
@@ -150,7 +152,7 @@ const Store=(()=>{
       const reason=clean(b.reason);if(!reason)throw Error('Bitte einen Grund für die Stornierung eingeben.');
       const e=d.entries.find(x=>x.id===+b.id&&!x.cancelled);if(!e)throw Error('Diese Buchung ist nicht mehr aktiv.');
       if(e.kind==='charge'&&allocatedTo(d,e.id))throw Error('Diese Buchung wurde bereits ganz oder teilweise bezahlt. Bitte zuerst die zugehörige Zahlung stornieren.');
-      e.cancelled=1;b={id:e.id,reason};
+      e.cancelled=1;if(by)e.cancelledBy=by;b={id:e.id,reason};
     }else if(action==='delete'){
       const e=d.entries.find(x=>x.id===+b.id);if(!e)throw Error('Buchung nicht gefunden.');
       if(e.kind==='charge'&&!e.cancelled&&allocatedTo(d,e.id))throw Error('Diese Buchung wurde bereits ganz oder teilweise bezahlt. Bitte zuerst die zugehörige Zahlung löschen oder stornieren.');
@@ -325,7 +327,9 @@ const Store=(()=>{
       const f=d.funds.find(f=>f.id===+b.id);if(!f)throw Error('Sonderkasse nicht gefunden.');
       d.funds=d.funds.filter(x=>x.id!==f.id);b={id:f.id,name:f.name};
     }else throw Error('Unbekannte Aktion.');
+    if(by&&['charge','payment','cash','pay_open'].includes(action))for(const e of d.entries)if(e.id>maxId&&!e.by)e.by=by;
     if(b&&b.photo)b={...b,photo:'(Bild)'};
+    if(by&&b&&typeof b==='object')b={...b,by};
     audit(d,action,b);
     await commit(d,before);
     lastChange={before,after:data,action};
