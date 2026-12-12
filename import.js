@@ -65,8 +65,8 @@ const Importer=(()=>{
   date:/datum|^date|^tag$|wann/,label:/strafe|grund|bezeichnung|vergehen|^art$|beschreibung|^text|^was|vorfall|kategorie|getränk/,
   amount:/betrag|euro|^€|eur\b|preis|kosten|wert|^summe$|höhe/,qty:/anzahl|menge|stück|^stk|^x$/,paid:/bezahlt|beglichen|erledigt|^status|gezahlt|eingezahlt/,note:/notiz|bemerkung|kommentar|gegner|hinweis/};
  // Spielerdaten: Geburtstag, Trikotnummer, Größen. „Nr.“ allein nur im Größen-Modus (sonst oft nur eine laufende Nummer).
- const PROF={number:/trikot ?-?n(r|ummer)|r(ü|ue)cken ?-?n(r|ummer)/,birthday:/geburt|^geb\b|birthday/,jacket:/jacke|pulli|pullover|hoodie|sweat/,shorts:/hose|short/,shirt:/trikot|shirt|oberteil|^gr(ö|oe)(ß|ss)e$|^size$/};
- const PROF_LABELS=[['birthday','Geburtstag'],['number','Trikotnummer'],['shirt','Trikotgröße'],['jacket','Jacke/Pulli'],['shorts','Hose']];
+ const PROF={phone:/handy|telefon|mobil|^tel\b|phone|whats ?app/,number:/trikot ?-?n(r|ummer)|r(ü|ue)cken ?-?n(r|ummer)/,birthday:/geburt|^geb\b|birthday/,jacket:/jacke|pulli|pullover|hoodie|sweat/,shorts:/hose|short/,shirt:/trikot|shirt|oberteil|^gr(ö|oe)(ß|ss)e$|^size$/};
+ const PROF_LABELS=[['birthday','Geburtstag'],['number','Trikotnummer'],['shirt','Trikotgröße'],['jacket','Jacke/Pulli'],['shorts','Hose'],['phone','Handynummer']];
  const IGNORE=/summe|gesamt|total|offen|saldo|rest|übertrag|^nr\.?$|nummer|^#$|trikot|geburt|telefon|mail/;
  const toCents=v=>{if(typeof v==='number')return Math.round(v*100);const s=String(v??'').replace(/[^\d,.\-]/g,'');if(!s||!/\d/.test(s))return NaN;return ppMoney(s)};
  const toDate=v=>{if(typeof v==='number'&&v>20000&&v<80000)return serialDate(v);return ppDate(v)};
@@ -78,6 +78,9 @@ const Importer=(()=>{
   if(!s)return null;const dt=new Date(s+'T12:00:00');return isNaN(dt)||dt.toISOString().slice(0,10)!==s||+s.slice(0,4)<1900||dt>new Date()?null:s};
  const SIZE_ALIAS={XXXL:'3XL','2XL':'XXL',XXXXL:'4XL','2XS':'XS',XXS:'XS'};
  const toSize=v=>{const s=String(v??'').trim().replace(/^(gr\.?|gr(ö|oe)(ß|ss)e)\s*/i,'');if(!s||/^[-–]$/.test(s))return '';const u=s.toUpperCase().replace(/\s+/g,'');return (SIZE_ALIAS[u]||(/^(X{0,2}S|M|X{0,4}L|[2-4]XL)$/.test(u)?u:s)).slice(0,12)};
+ // Handynummer: Excel-Zahlen verlieren die führende 0, daher ergänzen. '' = leer, null = nicht lesbar
+ const toPhone=v=>{if(v===''||v==null)return '';let t=typeof v==='number'?String(Math.round(v)):String(v).trim();if(!t||/^[-–]$/.test(t))return '';
+  t=t.replace(/[\s\/().-]/g,'').replace(/^00/,'+');if(typeof v==='number')t=/^49\d{9,}/.test(t)?'+'+t:/^0/.test(t)?t:'0'+t;return /^\+?\d{6,16}$/.test(t)?t:null};
  const toNumber=v=>{const s=String(v??'').trim().replace(/^#/,'');return /^\d{1,3}$/.test(s)?String(+s):''};
  // Vorhandenen Spieler finden: gleicher Name, auch „Nachname, Vorname“ und ohne Umlaute
  const nameKey=n=>fold(n).sort().join(' ');
@@ -100,7 +103,7 @@ const Importer=(()=>{
   let hi=0,best=-1;rows.slice(0,10).forEach((r,i)=>{const t=r.filter(c=>typeof c==='string'&&c.trim()&&!/^[\d.,\s€-]+$/.test(c)).length;if(t>best){best=t;hi=i}});
   const head=rows[hi].map(x=>typeof x==='number'?x:String(x).trim()),body=rows.slice(hi+1),W=Math.max(...rows.map(r=>r.length));
   const taken=new Set(),find=re=>{for(let i=0;i<W;i++)if(!taken.has(i)&&typeof head[i]==='string'&&re.test(low(head[i])))return i;return -1};
-  const prof={};for(const k of ['number','birthday','jacket','shorts','shirt']){let i=find(PROF[k]);if(i<0&&k==='number'&&mode==='profile')i=find(/^(nr\.?|nummer|#)$/);prof[k]=i;if(i>=0)taken.add(i)}
+  const prof={};for(const k of ['phone','number','birthday','jacket','shorts','shirt']){let i=find(PROF[k]);if(i<0&&k==='number'&&mode==='profile')i=find(/^(nr\.?|nummer|#)$/);prof[k]=i;if(i>=0)taken.add(i)}
   // Nur eine Oberteil-Größe in der Tabelle: standardmäßig für Trikot und Jacke/Pulli
   if(prof.jacket<0)prof.jacket=prof.shirt;else if(prof.shirt<0)prof.shirt=prof.jacket;
   const map={name:find(ROLE.name),first:find(ROLE.first),last:find(ROLE.last),date:find(ROLE.date),label:find(ROLE.label),amount:find(ROLE.amount),qty:find(ROLE.qty),paid:find(ROLE.paid),note:find(ROLE.note)};
@@ -140,11 +143,11 @@ const Importer=(()=>{
    }
   }else for(const r of a.body){const p=nameOf(r,m);if(p)players.add(p)}
   // Spielerdaten je Spieler (leere Zellen überschreiben nichts)
-  const profiles={},PARSE={birthday:toBirthday,number:toNumber,shirt:toSize,jacket:toSize,shorts:toSize};let badBday=0;
+  const profiles={},PARSE={birthday:toBirthday,number:toNumber,shirt:toSize,jacket:toSize,shorts:toSize,phone:toPhone};const bad={birthday:0,phone:0};
   if(Object.values(a.prof||{}).some(i=>i>=0))for(const r of a.body){const p=nameOf(r,m);if(!p)continue;players.add(p);const o=profiles[p]||(profiles[p]={player:p});
-   for(const [k,i] of Object.entries(a.prof)){if(i<0)continue;const v=PARSE[k](r[i]);if(v===null){badBday++;continue}if(v)o[k]=v}}
+   for(const [k,i] of Object.entries(a.prof)){if(i<0)continue;const v=PARSE[k](r[i]);if(v===null){bad[k]=(bad[k]||0)+1;continue}if(v)o[k]=v}}
   const catalog=opt.catalog?Object.entries(cat).map(([name,prices])=>({name,amount:(+Object.entries(prices).sort((x,y)=>y[1]-x[1])[0][0]/100).toFixed(2),drink:/bier|getränk|wasser|cola|kiste|drink|schnaps|runde/i.test(name)})):[];
-  return {players:[...players],charges,payments,catalog,profiles:Object.values(profiles).filter(o=>Object.keys(o).length>1),unknown:[...unknown],badBday,noNew:!!opt.noNew};
+  return {players:[...players],charges,payments,catalog,profiles:Object.values(profiles).filter(o=>Object.keys(o).length>1),unknown:[...unknown],bad,noNew:!!opt.noNew};
  }
 
  // ---------- Dialog ----------
@@ -161,7 +164,7 @@ const Importer=(()=>{
   const LAYOUTS={list:'Liste: eine Zeile pro Strafe oder Buchung',matrix:'Tabelle: Spieler in Zeilen, Monate oder Strafen in Spalten',players:'Nur Spielerliste'};
   const nameSel=()=>{const both=a.map.name<0&&a.map.first>=0&&a.map.last>=0;return field('Spieler',`<select data-role="name">${colOpts(both?-9:a.map.name>=0?a.map.name:a.map.last,both)}</select>`)};
   const hasProf=()=>Object.values(a.prof).some(i=>i>=0);
-  const profFields=()=>PROF_LABELS.map(([k,l])=>field(l,`<select data-prof="${k}">${colOpts(a.prof[k])}</select>`,k==='birthday'?'span2':'')).join(''),profGrid=()=>`<div class="formgrid imgrid">${profFields()}</div>`;
+  const profFields=()=>PROF_LABELS.map(([k,l])=>field(l,`<select data-prof="${k}">${colOpts(a.prof[k])}</select>`,k==='birthday'||k==='phone'?'span2':'')).join(''),profGrid=()=>`<div class="formgrid imgrid">${profFields()}</div>`;
   const sheetSel=()=>sheets.length>1?field('Tabellenblatt',`<select id="imSheet">${sheets.map((s,i)=>`<option value="${i}" ${i===si?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`):'';
   function body(){
    if(!a)return `<p class="muted">In dieser Tabelle stehen zu wenige Daten.</p>`;
@@ -184,8 +187,9 @@ const Importer=(()=>{
    $$('#imBody [data-prof]').forEach(s=>a.prof[s.dataset.prof]=+s.value);
    return build(a,{date:$('#imDate')?.value||today(),season:seasonNow(),catalog:!!$('#imCatalog')?.checked,noNew:prof&&!$('#imNew')?.checked});
   }
-  const profText=r=>{const c=k=>r.profiles.filter(o=>o[k]).length,parts=[[c('birthday'),'Geburtstage','Geburtstag'],[c('number'),'Nummern','Nummer'],[c('shirt')+c('jacket')+c('shorts'),'Größen','Größe']].filter(x=>x[0]).map(([n,pl,sg])=>`${n} ${n===1?sg:pl}`);
-   return parts.join(' · ')+(r.badBday?`${parts.length?' · ':''}${r.badBday} Geburtstag${r.badBday===1?'':'e'} nicht lesbar`:'')};
+  const profText=r=>{const c=k=>r.profiles.filter(o=>o[k]).length,parts=[[c('birthday'),'Geburtstage','Geburtstag'],[c('number'),'Nummern','Nummer'],[c('shirt')+c('jacket')+c('shorts'),'Größen','Größe'],[c('phone'),'Handynummern','Handynummer']].filter(x=>x[0]).map(([n,pl,sg])=>`${n} ${n===1?sg:pl}`);
+   const b=[[r.bad.birthday,'Geburtstag','Geburtstage'],[r.bad.phone,'Handynummer','Handynummern']].filter(x=>x[0]).map(([n,sg,pl])=>`${n} ${n===1?sg:pl} nicht lesbar`);
+   return [...parts,...b].join(' · ')};
   function summary(){const r=readOpts();if(!r)return;
    if(prof){const known=new Set(state.players.map(p=>p.name.toLowerCase())),nw=r.players.filter(p=>!known.has(p.toLowerCase())).length,upd=r.profiles.filter(o=>known.has(o.player.toLowerCase())).length;
     $('#imSum').innerHTML=`<b>${upd} Spieler gefunden${nw?` · ${nw} neu`:''}</b><span>${profText(r)||'Keine Größen oder Geburtstage erkannt'}</span>${r.unknown.length?`<span>Nicht gefunden: ${esc(r.unknown.slice(0,8).join(', '))}${r.unknown.length>8?` und ${r.unknown.length-8} weitere`:''}</span>`:''}`;
@@ -215,5 +219,50 @@ const Importer=(()=>{
     done(`Übernommen: ${r.players.length} Spieler, ${r.charges.length} Buchungen`)}
    catch(err){$('#formError').textContent=err.message;btn.disabled=false}};
  }
- return {open,readFile,analyze,build};
+ // ---------- Handynummern aus den Kontakten ----------
+ // Android/Chrome: Kontaktauswahl des Handys. Sonst (z. B. iPhone): exportierte Kontakte als .vcf-Datei.
+ const canPick=()=>'contacts' in navigator&&'ContactsManager' in window;
+ function parseVcf(text){
+  const out=[];text=text.replace(/\r?\n[ \t]/g,'');let c=null;
+  for(const line of text.split(/\r?\n/)){const u=line.toUpperCase();
+   if(u.startsWith('BEGIN:VCARD'))c={name:[],tel:[]};
+   else if(u.startsWith('END:VCARD')){if(c)out.push(c);c=null}
+   else if(c){const i=line.indexOf(':');if(i<0)continue;const key=u.slice(0,i),val=line.slice(i+1).replace(/\\,/g,',').replace(/\\;/g,';').trim();
+    if(/^(ITEM\d+\.)?FN\b/.test(key))c.name.unshift(val);
+    else if(/^(ITEM\d+\.)?N\b/.test(key)){const [last,first]=val.split(';');const n=[first,last].filter(Boolean).join(' ').trim();if(n)c.name.push(n)}
+    else if(/^(ITEM\d+\.)?TEL\b/.test(key))c.tel.push({v:val.replace(/^tel:/i,''),cell:/CELL|IPHONE|MOBILE/.test(key)})}}
+  return out.map(c=>({name:c.name,tel:c.tel.sort((a,b)=>b.cell-a.cell).map(t=>t.v)}));
+ }
+ // Handynummer bevorzugen (deutsche Mobilnummern beginnen mit 015, 016, 017)
+ const bestTel=tels=>{const ok=tels.map(t=>toPhone(String(t))).filter(Boolean);return ok.find(t=>/^(\+49|0)1[5-7]/.test(t))||ok[0]||''};
+ function matchContacts(list){
+  const res=resolver(),players=state.players.map(p=>({p,toks:fold(p.name)})),found=new Map();let none=0;
+  for(const c of list){const tel=bestTel(c.tel||[]);if(!tel)continue;let hit=null;
+   for(const n of c.name||[]){const r=res(String(n));if(r){hit=state.players.find(p=>p.name===r);break}}
+   if(!hit){const ct=new Set((c.name||[]).flatMap(n=>fold(n)));const cand=players.filter(x=>x.toks.length>1&&x.toks.every(t=>ct.has(t)));if(cand.length===1)hit=cand[0].p}
+   if(hit){if(!found.has(hit.id))found.set(hit.id,{p:hit,tel})}else none++}
+  return {rows:[...found.values()].sort((a,b)=>a.p.name.localeCompare(b.p.name,'de')),none};
+ }
+ function contactsDialog({rows,none}){
+  const nr=t=>esc(t.replace(/^\+49/,'0'));
+  const isNew=r=>(r.p.phone||'')!==r.tel;
+  dialog(`<h2>Handynummern aus Kontakten</h2><p class="muted small">Die Kontakte werden nur auf diesem Gerät gelesen. Gespeichert werden nur die Nummern der Spieler mit Haken.</p>
+   <div class="summary-box"><b>${rows.length} Spieler gefunden</b>${none?`<span>${none} ${none===1?'Kontakt gehört':'Kontakte gehören'} zu keinem Spieler</span>`:''}</div>
+   ${rows.length?`<div class="contactlist">${rows.map((r,i)=>`<label class="checkline"><input type="checkbox" data-ci="${i}" ${isNew(r)?'checked':''}><span><b>${esc(r.p.name)}</b><br><small class="muted">${nr(r.tel)}${!isNew(r)?' · schon eingetragen':r.p.phone?' · ersetzt '+nr(r.p.phone):''}</small></span></label>`).join('')}</div>`:'<p class="muted">Kein Kontakt passt zu einem Spielernamen. Die Namen im Telefonbuch müssen Vor- und Nachname des Spielers enthalten.</p>'}`,'Übernehmen',()=>null);
+  const upd=()=>$('#modalSubmit').disabled=!$$('#modalForm [data-ci]:checked').length;$$('#modalForm [data-ci]').forEach(x=>x.onchange=upd);upd();
+  $('#modalForm').onsubmit=async e=>{e.preventDefault();const btn=$('#modalSubmit');btn.disabled=true;
+   const profiles=$$('#modalForm [data-ci]:checked').map(x=>rows[+x.dataset.ci]).map(r=>({player:r.p.name,phone:r.tel}));
+   try{const res=await post('import_table',{players:[],profiles,noNew:true,file:'Kontakte'});await load();closeSheet();render();done(`${res.profiles} Handynummern eingetragen`)}
+   catch(err){$('#formError').textContent=err.message;btn.disabled=false}};
+ }
+ async function contacts(file){
+  if(!state.players.length)return toast('Lege zuerst die Spieler an.',true);
+  let list;
+  try{if(file){if(file.size>20000000)throw Error('Die Datei ist zu groß.');list=parseVcf(await file.text());if(!list.length)throw Error('In der Datei wurden keine Kontakte gefunden.')}
+   else list=await navigator.contacts.select(['name','tel'],{multiple:true})}
+  catch(e){if(file)toast(e.message,true);return}
+  if(!list||!list.length)return;
+  contactsDialog(matchContacts(list));
+ }
+ return {open,readFile,analyze,build,contacts,canPick,parseVcf};
 })();
