@@ -52,6 +52,8 @@ p{margin:0 0 12px}.muted{color:var(--muted)}.small{font-size:13px}
 .filebtn{width:100%;margin-top:4px}
 .kitimport{margin:0 0 12px}
 .listprof{padding-left:0}
+.listlinks{display:flex;flex-direction:column;align-items:flex-start}.vcfhint{margin:0 0 4px}
+.contactlist{display:grid;gap:4px;margin-bottom:8px}
 .formgrid>.span2{grid-column:1/-1}
 .imsub{font-size:13px;font-weight:600;color:var(--muted);margin:14px 0 8px}
 button:focus-visible,input:focus-visible,select:focus-visible,.chip:has(input:focus-visible),.segmented label:has(input:focus-visible){outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent);outline-offset:2px}

@@ -258,6 +258,7 @@ const Store=(()=>{
         if(m&&!isNaN(dt)&&dt.toISOString().slice(0,10)===bd&&+m[1]>=1900&&dt<=new Date()&&p.birthday!==bd){p.birthday=bd;changed=true}
         const nr=String(r.number??'').trim();if(/^\d{1,3}$/.test(nr)&&p.number!==nr){p.number=nr;changed=true}
         for(const k of ['shirt','jacket','shorts']){const v=clean(r[k],12);if(v&&p[k]!==v){p[k]=v;changed=true}}
+        const ph=String(r.phone||'').replace(/[\s\/()-]/g,'');if(/^\+?\d{6,16}$/.test(ph)&&p.phone!==ph){p.phone=ph;changed=true}
         if(changed)npro++}
       for(const c of (Array.isArray(b.catalog)?b.catalog:[]).slice(0,300)){const name=clean(c.name,180);if(!name||d.catalog.some(x=>x.name.toLowerCase()===name.toLowerCase()))continue;const cents=money(c.amount);if(cents<=0)continue;d.catalog.push({id:nextId(d,'catalog'),name,cents,unit:c.drink?'Getränke':'fix',context:'',note:'',active:1});ncat++}
       for(const r of rows){const pid=pidOf[clean(r.player,100).toLowerCase()];if(!pid)continue;const dt=validDate(r.date),cents=money(r.amount);if(cents<=0)continue;
