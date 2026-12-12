@@ -101,6 +101,8 @@ const Importer=(()=>{
   const head=rows[hi].map(x=>typeof x==='number'?x:String(x).trim()),body=rows.slice(hi+1),W=Math.max(...rows.map(r=>r.length));
   const taken=new Set(),find=re=>{for(let i=0;i<W;i++)if(!taken.has(i)&&typeof head[i]==='string'&&re.test(low(head[i])))return i;return -1};
   const prof={};for(const k of ['number','birthday','jacket','shorts','shirt']){let i=find(PROF[k]);if(i<0&&k==='number'&&mode==='profile')i=find(/^(nr\.?|nummer|#)$/);prof[k]=i;if(i>=0)taken.add(i)}
+  // Nur eine Oberteil-Größe in der Tabelle: standardmäßig für Trikot und Jacke/Pulli
+  if(prof.jacket<0)prof.jacket=prof.shirt;else if(prof.shirt<0)prof.shirt=prof.jacket;
   const map={name:find(ROLE.name),first:find(ROLE.first),last:find(ROLE.last),date:find(ROLE.date),label:find(ROLE.label),amount:find(ROLE.amount),qty:find(ROLE.qty),paid:find(ROLE.paid),note:find(ROLE.note)};
   if(map.name<0&&map.first<0&&map.last<0){ // Namensspalte raten: meiste Texte, keine Zahlen
    let bi=-1,bs=0;for(let i=0;i<W;i++){if(taken.has(i))continue;const vs=body.map(r=>r[i]).filter(v=>v!==''&&v!=null);const t=vs.filter(v=>typeof v==='string'&&/[a-zäöüß]{2}/i.test(v)&&!toDate(v)).length;if(t>bs&&t>=vs.length*.8){bs=t;bi=i}}map.name=bi}
