@@ -413,7 +413,11 @@ const rememberDate=d=>{try{localStorage.setItem('mk-last-date',JSON.stringify({d
 let lastCharge=null;
 const ctxFor=d=>{const w=new Date(d+'T12:00').getDay();return w===0||w===6?'Spiel':'Training'};
 function chargeView(){
- const cats=usageSorted(state.catalog.filter(c=>c.active)),players=state.players.filter(p=>p.active),qtys={};
+ const cats=usageSorted(state.catalog.filter(c=>c.active)),qtys={};
+ // Spieler nach Häufigkeit (Buchungen der letzten 120 Tage) oder A–Z
+ const pfrom=(()=>{const d=new Date();d.setDate(d.getDate()-120);return d.toISOString().slice(0,10)})(),pn={};for(const e of state.entries)if(e.kind==='charge'&&!e.cancelled&&e.date>=pfrom)pn[e.player]=(pn[e.player]||0)+1;
+ const byName=(a,b)=>a.name.localeCompare(b.name,'de'),players=state.players.filter(p=>p.active).sort(byName),rankA=new Map(players.map((p,i)=>[p.id,i])),rankF=new Map([...players].sort((a,b)=>(pn[b.id]||0)-(pn[a.id]||0)||byName(a,b)).map((p,i)=>[p.id,i]));
+ let psort=(()=>{try{return localStorage.getItem('mk-player-sort')==='az'?'az':'freq'}catch{return 'freq'}})();
  const keep=lastCharge&&cats.some(c=>c.id===+lastCharge.cat)?lastCharge:null,ctx0=keep?.ctx||ctxFor(lastDate());
  const quick=[];for(const e of [...state.entries].sort((a,b)=>b.id-a.id)){if(e.kind!=='charge'||e.cancelled||e.source)continue;const c=cats.find(c=>c.name===e.label);if(c&&!quick.includes(c))quick.push(c);if(quick.length>=3)break}
  const top=cats.slice(0,6);if(keep&&!top.some(c=>c.id===+keep.cat)){const k=cats.find(c=>c.id===+keep.cat);if(k)top.splice(Math.min(5,top.length),1,k)}
@@ -436,8 +440,8 @@ function chargeView(){
   <div id="noteWrap" ${keep?.note?'':'hidden'}>${field('Gegner oder Notiz (optional)',`<input name="note" id="chargeNote" maxlength="300" placeholder="z. B. Heisinger SV" value="${esc(keep?.note||'')}">`)}${(()=>{const n=recentNotes();return n.length?`<div class="notesugs">${n.map(x=>`<button type="button" class="pchip notesug">${esc(x)}</button>`).join('')}</div>`:''})()}</div></section>
  <section class="panel"><div class="panel-head"><h2><span class="stepno">2</span>Wer?</h2><span class="pill" id="count">0 ausgewählt</span></div>
   <p class="muted small taphint">Mehrmals tippen zählt hoch, − zählt runter.</p><div class="searchbox">${icon('search')}<input id="playerSearch" type="search" placeholder="Spieler suchen" aria-label="Spieler suchen"></div>
-  <div class="chips-actions"><button type="button" class="textbtn" id="selectAll">Alle sichtbaren</button><button type="button" class="textbtn" id="selectNone">Leeren</button></div>
-  <div class="chips">${players.map(p=>`<label class="chip" data-name="${esc(p.name.toLowerCase())}"><input type="checkbox" name="players" value="${p.id}"><span>${esc(p.name)}</span><em class="qtybadge" data-id="${p.id}"></em><b class="chipminus" role="button" aria-label="Weniger für ${esc(p.name)}">−</b></label>`).join('')||empty('Noch keine aktiven Spieler. <button type="button" class="textbtn" id="toPlayers">Spieler anlegen</button>')}</div>
+  <div class="chips-actions"><button type="button" class="textbtn" id="selectAll">Alle sichtbaren</button><button type="button" class="textbtn" id="selectNone">Leeren</button><div class="segmented mini psort" role="radiogroup" aria-label="Sortierung">${[['freq','Häufig'],['az','A–Z']].map(([v,l])=>`<label><input type="radio" name="psort" value="${v}" ${psort===v?'checked':''}><span>${l}</span></label>`).join('')}</div></div>
+  <div class="chips">${players.map(p=>`<label class="chip" data-name="${esc(p.name.toLowerCase())}" style="order:${(psort==='az'?rankA:rankF).get(p.id)}"><input type="checkbox" name="players" value="${p.id}"><span>${esc(p.name)}</span><em class="qtybadge" data-id="${p.id}"></em><b class="chipminus" role="button" aria-label="Weniger für ${esc(p.name)}">−</b></label>`).join('')||empty('Noch keine aktiven Spieler. <button type="button" class="textbtn" id="toPlayers">Spieler anlegen</button>')}</div>
   <div id="chargeError" class="error-text" role="alert"></div></section>
  <div class="savebar"><div><small id="selectionInfo">0 Spieler</small><b id="total">0,00 €</b></div><button class="btn primary" id="submitCharge">${icon('check')}Buchen</button></div></form>`;
  $('#toCatalog')&&($('#toCatalog').onclick=()=>{showSec('catalog')});$('#toPlayers')&&($('#toPlayers').onclick=()=>{playerId=null;show('players')});
@@ -473,6 +477,14 @@ function chargeView(){
   if(e.target.closest('.chipminus')){if(!i.checked)return;const n=(qtys[id]??q)-1;if(n<1){i.checked=false;delete qtys[id]}else qtys[id]=n===q?undefined:n;if(qtys[id]===undefined)delete qtys[id]}
   else if(!i.checked)i.checked=true;else{const n=Math.min(10000,(qtys[id]??q)+1);qtys[id]=n}
   navigator.vibrate?.(8);update()});
+ // Reihenfolge: Gewählte oben, Rest nach Sortierung. Kurz warten, damit mehrfaches Tippen nicht danebengeht; sanft gleiten.
+ let orderT=0;const applyOrder=()=>{clearTimeout(orderT);const cs=$$('.chips .chip'),vis=cs.filter(c=>!c.hidden),before=new Map(vis.map(c=>[c,c.getBoundingClientRect()])),R=psort==='az'?rankA:rankF;
+  cs.forEach(c=>{const i=c.querySelector('input'),r=R.get(+i.value);c.style.order=i.checked?r-100000:r});
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;vis.forEach(c=>{const a=before.get(c),b=c.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;if(dx||dy)c.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:320,easing:'cubic-bezier(.3,.8,.3,1)'})})};
+ const orderSoon=()=>{clearTimeout(orderT);orderT=setTimeout(applyOrder,900)};
+ $('.chips').addEventListener('click',e=>{if(e.target.closest('.chip'))orderSoon()});
+ $('#selectAll').addEventListener('click',applyOrder);$('#selectNone').addEventListener('click',applyOrder);
+ $$('input[name=psort]').forEach(i=>i.addEventListener('change',()=>{psort=i.value;try{localStorage.setItem('mk-player-sort',psort)}catch{}applyOrder()}));
  $('#chargeForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),ids=selected(),btn=$('#submitCharge');btn.disabled=true;$('#chargeError').textContent='';
   try{const xs=extras();await post('charge',{date:f.get('date'),context:f.get('context'),catalog:f.get('catalog'),quantity:f.get('quantity'),note:f.get('note'),players:ids,quantities:Object.fromEntries(ids.filter(id=>qtys[id]!=null).map(id=>[id,qtys[id]])),extra:xs});rememberDate(f.get('date'));lastCharge={cat:f.get('catalog'),ctx:f.get('context'),note:f.get('note')||''};await load();render();UI.ok('#submitCharge');done(`Gebucht für ${ids.length} Spieler${xs.length?` (${xs.length+1} Posten)`:''}`)}catch(err){$('#chargeError').textContent=err.message;toast(err.message,true);btn.disabled=false}};
  update();

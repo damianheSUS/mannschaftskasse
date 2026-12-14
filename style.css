@@ -581,7 +581,7 @@ body.landing .app{padding-bottom:24px}
 #dateHint{margin:6px 0 0}
 #noteWrap{margin-top:12px}#extras:not(:empty){margin-top:12px}
 .charge .chips-actions{gap:0 2px;margin-left:-6px}.charge .chips-actions .textbtn{font-size:14px;padding:8px 6px}
-.charge .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;max-height:none;overflow:visible}
+.charge .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px 12px;max-height:none;overflow:visible}
 .charge .chip{justify-content:center;min-height:44px;padding:6px 4px;border-radius:12px;font-size:13px;font-weight:600;line-height:1.15;text-align:center}
 .charge .chip .qtybadge{margin-left:-2px}
 .charge .chips>:not(.chip){grid-column:1/-1}
@@ -604,3 +604,8 @@ body.landing .app{padding-bottom:24px}
 .charge .tiles.scrolled:not(.more){-webkit-mask-image:linear-gradient(to bottom,transparent,#000 22px);mask-image:linear-gradient(to bottom,transparent,#000 22px)}
 .charge .tiles+#catNote,.charge .tiles~.catnote{margin-top:10px}
 @media (min-width:900px){.charge .tiles{max-height:330px}}
+/* Spieler-Sortierung Häufig | A–Z, klein rechts neben den Aktionen */
+.charge .chips-actions{align-items:center}
+.segmented.mini.psort{margin-left:auto;padding:3px;gap:2px;border-radius:11px;flex:none}
+.segmented.mini.psort span{padding:5px 10px;font-size:12.5px;border-radius:8px}
+.segmented.mini.psort .segthumb{border-radius:8px}
