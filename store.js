@@ -201,18 +201,21 @@ const Store=(()=>{
       const list=Array.isArray(d.meta.recurring)?d.meta.recurring:(d.meta.recurring=[]);
       if(b.remove){d.meta.recurring=list.filter(r=>r.id!==+b.remove);b={removed:+b.remove}}
       else{const label=clean(b.label,100),amount=money(b.amount),start=validMonth(b.start);if(!label||amount<=0)throw Error('Bitte Bezeichnung und einen positiven Betrag eingeben.');
-        if(b.id){const r=list.find(r=>r.id===+b.id);if(!r)throw Error('Beitrag nicht gefunden.');Object.assign(r,{label,cents:amount,start,active:b.active===false?0:1});if(r.last&&r.last<start)r.last=prevMonth(start)}
-        else list.push({id:(list.reduce((m,r)=>Math.max(m,r.id),0)+1),label,cents:amount,start,active:1,last:prevMonth(start)});
-        b={label,cents:amount,start,active:b.active!==false}}
+        const every=+b.every===12?12:1;
+        if(b.id){const r=list.find(r=>r.id===+b.id);if(!r)throw Error('Beitrag nicht gefunden.');Object.assign(r,{label,cents:amount,start,every,active:b.active===false?0:1});if(r.last&&r.last<start)r.last=prevMonth(start)}
+        else list.push({id:(list.reduce((m,r)=>Math.max(m,r.id),0)+1),label,cents:amount,start,every,active:1,last:prevMonth(start)});
+        b={label,cents:amount,start,every,active:b.active!==false}}
     }else if(action==='recurring_run'){
       // Fehlende Monate bis einschließlich b.month buchen. Mehrfaches Ausführen bucht nichts doppelt.
       const until=validMonth(b.month),made=[];
       for(const r of (d.meta.recurring||[]).filter(r=>r.active)){
-        let m=r.last&&r.last>=prevMonth(r.start)?nextMonth(r.last):r.start,guard=0;
+        // every: 1 = monatlich, 12 = einmal pro Saison (immer im Startmonat)
+        const ev=r.every===12?12:1,step=m=>{for(let i=0;i<ev;i++)m=nextMonth(m);return m};
+        let m=r.last&&r.last>=r.start?step(r.last):r.start,guard=0;
         while(m<=until&&guard++<24){
           const ps=d.players.filter(p=>p.active);
           for(const p of ps)addEntry(d,'charge',m+'-01',p.id,'Beitrag',r.label,r.cents,1,'Automatisch (wiederkehrend)');
-          made.push({label:r.label,month:m,players:ps.length});r.last=m;m=nextMonth(m);
+          made.push({label:r.label,month:m,players:ps.length});r.last=m;m=step(m);
         }
       }
       if(!made.length)return {ok:true,made};
