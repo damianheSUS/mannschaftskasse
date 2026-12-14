@@ -597,3 +597,10 @@ body.landing .app{padding-bottom:24px}
 .charge .chips{padding:8px 0 2px}
 /* Buchen-Knopf, solange nichts gewählt ist: dezent in die dunkle Leiste eingelassen statt grau */
 .savebar .btn.primary:disabled,:root[data-dark] .savebar .btn.primary:disabled{opacity:1;background:color-mix(in srgb,var(--savebar-ink,#fff) 9%,transparent);border-color:color-mix(in srgb,var(--savebar-ink,#fff) 16%,transparent);color:color-mix(in srgb,var(--savebar-ink,#fff) 50%,transparent);box-shadow:none}
+/* Strafen: alle Kacheln in einem kleinen Scrollfeld (ca. 3 Reihen sichtbar, die 4. lugt hervor) */
+.charge .tiles{max-height:262px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:1px;margin:-1px;align-content:start}
+.charge .tiles.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 36px),transparent)}
+.charge .tiles.more.scrolled{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 22px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to bottom,transparent,#000 22px,#000 calc(100% - 36px),transparent)}
+.charge .tiles.scrolled:not(.more){-webkit-mask-image:linear-gradient(to bottom,transparent,#000 22px);mask-image:linear-gradient(to bottom,transparent,#000 22px)}
+.charge .tiles+#catNote,.charge .tiles~.catnote{margin-top:10px}
+@media (min-width:900px){.charge .tiles{max-height:330px}}
