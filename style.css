@@ -586,3 +586,4 @@ body.landing .app{padding-bottom:24px}
 .charge .chip .qtybadge{margin-left:-2px}
 .charge .chips>:not(.chip){grid-column:1/-1}
 @media (max-width:360px){.tile{padding:10px 12px}.tile .badge-ico{display:none}}
+.catsearch{margin-bottom:10px}.tile[hidden],.allcats[hidden]{display:none}#catNone{margin:4px 0 0}

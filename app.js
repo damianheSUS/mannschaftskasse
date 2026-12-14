@@ -417,10 +417,12 @@ function chargeView(){
  const keep=lastCharge&&cats.some(c=>c.id===+lastCharge.cat)?lastCharge:null,ctx0=keep?.ctx||ctxFor(lastDate());
  const quick=[];for(const e of [...state.entries].sort((a,b)=>b.id-a.id)){if(e.kind!=='charge'||e.cancelled||e.source)continue;const c=cats.find(c=>c.name===e.label);if(c&&!quick.includes(c))quick.push(c);if(quick.length>=3)break}
  const top=cats.slice(0,6);if(keep&&!top.some(c=>c.id===+keep.cat)){const k=cats.find(c=>c.id===+keep.cat);if(k)top.splice(Math.min(5,top.length),1,k)}
- const tile=c=>`<button type="button" class="tile" data-cat="${c.id}" title="${esc(c.name)}"><span class="${catBadge(c)}">${fi(catIcon(c))}</span><span class="tile-main"><b>${esc(c.name)}</b><small>${eur(c.cents)}</small></span></button>`;
+ const topIds=new Set(top.map(c=>c.id)),rest=cats.filter(c=>!topIds.has(c.id));
+ const tile=c=>`<button type="button" class="tile" data-cat="${c.id}" data-name="${esc(c.name.toLowerCase())}" ${topIds.has(c.id)?'data-top':'hidden'} title="${esc(c.name)}"><span class="${catBadge(c)}">${fi(catIcon(c))}</span><span class="tile-main"><b>${esc(c.name)}</b><small>${eur(c.cents)}</small></span></button>`;
  $('#content').innerHTML=head('Erfassen','Erst antippen, was passiert ist, dann wer.')+
  `<form id="chargeForm" class="charge"><section class="panel"><div class="panel-head"><h2><span class="stepno">1</span>Was ist passiert?</h2></div>
-  ${cats.length?`<div class="tiles">${top.map(tile).join('')}</div>
+  ${cats.length?`<div class="searchbox catsearch">${icon('search')}<input id="catSearch" type="search" placeholder="Strafe suchen" aria-label="Strafe oder Getränk suchen" enterkeyhint="done" autocomplete="off"></div>
+  <div class="tiles">${[...top,...rest].map(tile).join('')}</div><p class="muted small" id="catNone" hidden>Nichts gefunden.</p>
   <label class="allcats" id="allCats"><span id="allCatsText">Alle ${cats.length} Strafen & Getränke</span>${icon('chevron','chev')}<select name="catalog" id="catalog" required aria-label="Strafe oder Getränk">${catOptions(cats)}</select></label>
   <div id="catNote" class="muted small catnote"></div>`:`<select name="catalog" id="catalog" hidden></select><p class="muted small" id="noCatalog">Noch keine Strafen oder Getränke im Katalog. <button type="button" class="textbtn" id="toCatalog">Katalog anlegen</button></p>`}
   <div class="metarow">
@@ -449,7 +451,7 @@ function chargeView(){
  $$('.notesug').forEach(b=>b.onclick=()=>{$('#chargeNote').value=b.textContent;$$('.notesug').forEach(x=>x.classList.toggle('on',x===b))});
  const selected=()=>$$('input[name="players"]:checked').map(i=>+i.value);
  const extras=()=>$$('.extrarow').map(r=>({catalog:r.querySelector('select').value,quantity:r.querySelector('input').value})).filter(x=>x.catalog);
- function markCat(){const v=$('#catalog').value,c=cats.find(x=>x.id===+v);let inTiles=false;$$('.tile').forEach(x=>{const on=x.dataset.cat===v;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on);if(on)inTiles=true});
+ function markCat(){const v=$('#catalog').value,c=cats.find(x=>x.id===+v);let inTiles=false;$$('.tile').forEach(x=>{const on=x.dataset.cat===v;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on);if(on&&!x.hidden)inTiles=true});
   if($('#allCats')){$('#allCats').classList.toggle('on',!!c&&!inTiles);$('#allCatsText').textContent=c&&!inTiles?`${c.name} · ${eur(c.cents)}`:`Alle ${cats.length} Strafen & Getränke`}}
  const update=()=>{const c=cats.find(x=>x.id===+$('#catalog').value),ids=selected(),q=+$('#quantity').value||0,units=ids.reduce((s,id)=>s+(qtys[id]??q),0);
   const xs=extras(),xsum=xs.reduce((s,x)=>s+(cats.find(c=>c.id===+x.catalog)?.cents||0)*(Math.max(0,parseInt(x.quantity,10)||0)),0);
@@ -458,6 +460,8 @@ function chargeView(){
   $$('.qtybadge').forEach(b=>{const id=+b.dataset.id;b.textContent=qtys[id]!=null&&ids.includes(id)?qtys[id]+'×':''});$('#submitCharge').disabled=!ids.length||!c};
  $('#chargeForm').oninput=update;$('#chargeForm').onchange=update;
  $$('.tile').forEach(b=>b.onclick=()=>{$('#catalog').value=b.dataset.cat;update()});
+ const catFilter=()=>{const q=$('#catSearch').value.trim().toLowerCase();let n=0;$$('.tile').forEach(t=>{t.hidden=q?!t.dataset.name.includes(q):!t.hasAttribute('data-top');if(!t.hidden)n++});$('#catNone').hidden=n>0;$('#allCats').hidden=!!q;markCat()};
+ if($('#catSearch')){$('#catSearch').oninput=catFilter;$('#catSearch').onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const v=$$('.tile').filter(t=>!t.hidden);if(v.length)v[0].click();e.target.blur()}}
  $('#addExtra').onclick=()=>{const d=document.createElement('div');d.className='extrarow';d.innerHTML=`<select aria-label="Weitere Strafe oder Getränk">${catOptions(cats)}</select><input type="number" min="1" max="10000" step="1" value="1" inputmode="numeric" aria-label="Anzahl"><button type="button" class="iconbtn" aria-label="Zeile entfernen">${icon('x')}</button>`;d.querySelector('button').onclick=()=>{d.remove();update()};$('#extras').append(d);d.querySelector('select').focus();update()};
  $('#playerSearch').oninput=()=>{const q=$('#playerSearch').value.toLowerCase();$$('.chip').forEach(l=>l.hidden=!l.dataset.name.includes(q))};
  $('#selectAll').onclick=()=>{$$('.chip').filter(l=>!l.hidden).forEach(l=>l.querySelector('input').checked=true);update()};
