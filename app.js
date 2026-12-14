@@ -435,9 +435,9 @@ function chargeView(){
   <div id="extras"></div>
   <div id="noteWrap" ${keep?.note?'':'hidden'}>${field('Gegner oder Notiz (optional)',`<input name="note" id="chargeNote" maxlength="300" placeholder="z. B. Heisinger SV" value="${esc(keep?.note||'')}">`)}${(()=>{const n=recentNotes();return n.length?`<div class="notesugs">${n.map(x=>`<button type="button" class="pchip notesug">${esc(x)}</button>`).join('')}</div>`:''})()}</div></section>
  <section class="panel"><div class="panel-head"><h2><span class="stepno">2</span>Wer?</h2><span class="pill" id="count">0 ausgewählt</span></div>
-  <div class="searchbox">${icon('search')}<input id="playerSearch" type="search" placeholder="Spieler suchen" aria-label="Spieler suchen"></div>
-  <div class="chips-actions"><button type="button" class="textbtn" id="selectAll">Alle sichtbaren</button><button type="button" class="textbtn" id="selectNone">Leeren</button><button type="button" class="textbtn" id="individual">Anzahl je Spieler</button></div>
-  <div class="chips">${players.map(p=>`<label class="chip" data-name="${esc(p.name.toLowerCase())}"><input type="checkbox" name="players" value="${p.id}"><span>${esc(p.name)}</span><em class="qtybadge" data-id="${p.id}"></em></label>`).join('')||empty('Noch keine aktiven Spieler. <button type="button" class="textbtn" id="toPlayers">Spieler anlegen</button>')}</div>
+  <p class="muted small taphint">Mehrmals tippen zählt hoch, − zählt runter.</p><div class="searchbox">${icon('search')}<input id="playerSearch" type="search" placeholder="Spieler suchen" aria-label="Spieler suchen"></div>
+  <div class="chips-actions"><button type="button" class="textbtn" id="selectAll">Alle sichtbaren</button><button type="button" class="textbtn" id="selectNone">Leeren</button></div>
+  <div class="chips">${players.map(p=>`<label class="chip" data-name="${esc(p.name.toLowerCase())}"><input type="checkbox" name="players" value="${p.id}"><span>${esc(p.name)}</span><em class="qtybadge" data-id="${p.id}"></em><b class="chipminus" role="button" aria-label="Weniger für ${esc(p.name)}">−</b></label>`).join('')||empty('Noch keine aktiven Spieler. <button type="button" class="textbtn" id="toPlayers">Spieler anlegen</button>')}</div>
   <div id="chargeError" class="error-text" role="alert"></div></section>
  <div class="savebar"><div><small id="selectionInfo">0 Spieler</small><b id="total">0,00 €</b></div><button class="btn primary" id="submitCharge">${icon('check')}Buchen</button></div></form>`;
  $('#toCatalog')&&($('#toCatalog').onclick=()=>{showSec('catalog')});$('#toPlayers')&&($('#toPlayers').onclick=()=>{playerId=null;show('players')});
@@ -457,7 +457,7 @@ function chargeView(){
   const xs=extras(),xsum=xs.reduce((s,x)=>s+(cats.find(c=>c.id===+x.catalog)?.cents||0)*(Math.max(0,parseInt(x.quantity,10)||0)),0);
   $('#count').textContent=ids.length+' ausgewählt';$('#selectionInfo').textContent=`${ids.length} Spieler · ${units}× ${c?eur(c.cents):''}${xs.length?` + ${xs.length} weitere`:''}`;$('#total').textContent=eur(units*(c?.cents||0)+ids.length*xsum);$('#addExtra').hidden=xs.length>=9;
   $('#quantity').style.width=(String($('#quantity').value).length||1)+.3+'ch';markCat();$('#catNote')&&($('#catNote').textContent=c?[c.context,c.note,c.unit==='fix'?'Anzahl 1 = eine Strafe':''].filter(Boolean).join(' · '):'');
-  $$('.qtybadge').forEach(b=>{const id=+b.dataset.id;b.textContent=qtys[id]!=null&&ids.includes(id)?qtys[id]+'×':''});$('#submitCharge').disabled=!ids.length||!c};
+  $$('.qtybadge').forEach(b=>{const id=+b.dataset.id,n=qtys[id]??q;b.textContent=ids.includes(id)&&n>1?n+'×':''});$('#submitCharge').disabled=!ids.length||!c};
  $('#chargeForm').oninput=update;$('#chargeForm').onchange=update;
  $$('.tile').forEach(b=>b.onclick=()=>{$('#catalog').value=b.dataset.cat;update()});
  const catFilter=()=>{const q=$('#catSearch').value.trim().toLowerCase();let n=0;$$('.tile').forEach(t=>{t.hidden=q?!t.dataset.name.includes(q):!t.hasAttribute('data-top');if(!t.hidden)n++});$('#catNone').hidden=n>0;$('#allCats').hidden=!!q;markCat()};
@@ -466,9 +466,11 @@ function chargeView(){
  $('#playerSearch').oninput=()=>{const q=$('#playerSearch').value.toLowerCase();$$('.chip').forEach(l=>l.hidden=!l.dataset.name.includes(q))};
  $('#selectAll').onclick=()=>{$$('.chip').filter(l=>!l.hidden).forEach(l=>l.querySelector('input').checked=true);update()};
  $('#selectNone').onclick=()=>{$$('input[name="players"]').forEach(i=>i.checked=false);Object.keys(qtys).forEach(k=>delete qtys[k]);update()};
- $('#individual').onclick=()=>{const ids=selected();if(!ids.length)return toast('Bitte zuerst Spieler auswählen.',true);const q=$('#quantity').value;
-  dialog(`<h2>Anzahl je Spieler</h2><p class="muted">Zum Beispiel einmal für alle, zweimal für einen Spieler. Leere Felder nutzen die Standardanzahl (${esc(q)}).</p><div class="qtylist">${ids.map(id=>`<label class="qtyrow">${avatar(name(id))}<span>${esc(name(id))}</span><input type="number" min="1" max="10000" step="1" name="q${id}" value="${qtys[id]??''}" placeholder="${esc(q)}" inputmode="numeric" aria-label="Anzahl für ${esc(name(id))}"></label>`).join('')}</div>`,'Übernehmen',()=>({}));
-  $('#modalForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const next={};for(const id of ids){const v=String(f.get('q'+id)||'').trim();if(!v)continue;const n=parseInt(v,10);if(String(n)!==v||n<1||n>10000){$('#formError').textContent='Jede Anzahl muss eine ganze Zahl zwischen 1 und 10.000 sein.';return}next[id]=n}ids.forEach(id=>delete qtys[id]);Object.assign(qtys,next);closeSheet();update()}};
+ // Mehrmals auf einen Namen tippen = Anzahl für diesen Spieler erhöhen, Minus senkt sie (bei 1 abwählen)
+ $('.chips').addEventListener('click',e=>{const l=e.target.closest('.chip');if(!l)return;e.preventDefault();const i=l.querySelector('input'),id=+i.value,q=Math.max(1,+$('#quantity').value||1);
+  if(e.target.closest('.chipminus')){if(!i.checked)return;const n=(qtys[id]??q)-1;if(n<1){i.checked=false;delete qtys[id]}else qtys[id]=n===q?undefined:n;if(qtys[id]===undefined)delete qtys[id]}
+  else if(!i.checked)i.checked=true;else{const n=Math.min(10000,(qtys[id]??q)+1);qtys[id]=n}
+  navigator.vibrate?.(8);update()});
  $('#chargeForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),ids=selected(),btn=$('#submitCharge');btn.disabled=true;$('#chargeError').textContent='';
   try{const xs=extras();await post('charge',{date:f.get('date'),context:f.get('context'),catalog:f.get('catalog'),quantity:f.get('quantity'),note:f.get('note'),players:ids,quantities:Object.fromEntries(ids.filter(id=>qtys[id]!=null).map(id=>[id,qtys[id]])),extra:xs});rememberDate(f.get('date'));lastCharge={cat:f.get('catalog'),ctx:f.get('context'),note:f.get('note')||''};await load();render();UI.ok('#submitCharge');done(`Gebucht für ${ids.length} Spieler${xs.length?` (${xs.length+1} Posten)`:''}`)}catch(err){$('#chargeError').textContent=err.message;toast(err.message,true);btn.disabled=false}};
  update();
