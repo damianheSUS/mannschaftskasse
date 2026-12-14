@@ -416,36 +416,48 @@ function chargeView(){
  const cats=usageSorted(state.catalog.filter(c=>c.active)),players=state.players.filter(p=>p.active),qtys={};
  const keep=lastCharge&&cats.some(c=>c.id===+lastCharge.cat)?lastCharge:null,ctx0=keep?.ctx||ctxFor(lastDate());
  const quick=[];for(const e of [...state.entries].sort((a,b)=>b.id-a.id)){if(e.kind!=='charge'||e.cancelled||e.source)continue;const c=cats.find(c=>c.name===e.label);if(c&&!quick.includes(c))quick.push(c);if(quick.length>=3)break}
- $('#content').innerHTML=head('Erfassen','Strafe oder Getränk für einen oder mehrere Spieler buchen.')+
- `<form id="chargeForm" class="charge"><section class="panel"><div class="panel-head"><h2><span class="stepno">1</span>Spieler</h2><span class="pill" id="count">0 ausgewählt</span></div>
+ const top=cats.slice(0,6);if(keep&&!top.some(c=>c.id===+keep.cat)){const k=cats.find(c=>c.id===+keep.cat);if(k)top.splice(Math.min(5,top.length),1,k)}
+ const tile=c=>`<button type="button" class="tile" data-cat="${c.id}" title="${esc(c.name)}"><span class="${catBadge(c)}">${fi(catIcon(c))}</span><span class="tile-main"><b>${esc(c.name)}</b><small>${eur(c.cents)}</small></span></button>`;
+ $('#content').innerHTML=head('Erfassen','Erst antippen, was passiert ist, dann wer.')+
+ `<form id="chargeForm" class="charge"><section class="panel"><div class="panel-head"><h2><span class="stepno">1</span>Was ist passiert?</h2></div>
+  ${cats.length?`<div class="tiles">${top.map(tile).join('')}</div>
+  <label class="allcats" id="allCats"><span id="allCatsText">Alle ${cats.length} Strafen & Getränke</span>${icon('chevron','chev')}<select name="catalog" id="catalog" required aria-label="Strafe oder Getränk">${catOptions(cats)}</select></label>
+  <div id="catNote" class="muted small catnote"></div>`:`<select name="catalog" id="catalog" hidden></select><p class="muted small" id="noCatalog">Noch keine Strafen oder Getränke im Katalog. <button type="button" class="textbtn" id="toCatalog">Katalog anlegen</button></p>`}
+  <div class="metarow">
+   <label class="metapill" id="datePill"><span id="dateText"></span><input type="date" name="date" id="chargeDate" value="${lastDate()}" required aria-label="Datum"></label>
+   <label class="metapill"><span id="ctxText">${ctx0}</span>${icon('chevron','chev down')}<select name="context" id="ctxSel" aria-label="Kontext">${['Training','Spiel','Sonstiges'].map(c=>`<option ${c===ctx0?'selected':''}>${c}</option>`).join('')}</select></label>
+   <div class="metapill ministep"><button type="button" class="step" data-step="-1" data-for="quantity" aria-label="Weniger">−</button><input type="number" name="quantity" id="quantity" min="1" max="10000" step="1" value="1" required inputmode="numeric" aria-label="Anzahl"><span class="x">×</span><button type="button" class="step" data-step="1" data-for="quantity" aria-label="Mehr">+</button></div>
+   <button type="button" class="metapill" id="addNote" ${keep?.note?'hidden':''}>${icon('plus')}Notiz</button>
+   <button type="button" class="metapill" id="addExtra">${icon('plus')}Weitere</button>
+  </div>${lastDate()!==today()?'<p class="muted small" id="dateHint">Datum von deiner letzten Buchung übernommen.</p>':''}
+  <div id="extras"></div>
+  <div id="noteWrap" ${keep?.note?'':'hidden'}>${field('Gegner oder Notiz (optional)',`<input name="note" id="chargeNote" maxlength="300" placeholder="z. B. Heisinger SV" value="${esc(keep?.note||'')}">`)}${(()=>{const n=recentNotes();return n.length?`<div class="notesugs">${n.map(x=>`<button type="button" class="pchip notesug">${esc(x)}</button>`).join('')}</div>`:''})()}</div></section>
+ <section class="panel"><div class="panel-head"><h2><span class="stepno">2</span>Wer?</h2><span class="pill" id="count">0 ausgewählt</span></div>
   <div class="searchbox">${icon('search')}<input id="playerSearch" type="search" placeholder="Spieler suchen" aria-label="Spieler suchen"></div>
   <div class="chips-actions"><button type="button" class="textbtn" id="selectAll">Alle sichtbaren</button><button type="button" class="textbtn" id="selectNone">Leeren</button><button type="button" class="textbtn" id="individual">Anzahl je Spieler</button></div>
-  <div class="chips">${players.map(p=>`<label class="chip" data-name="${esc(p.name.toLowerCase())}"><input type="checkbox" name="players" value="${p.id}"><span>${esc(p.name)}</span><em class="qtybadge" data-id="${p.id}"></em></label>`).join('')||empty('Noch keine aktiven Spieler. <button type="button" class="textbtn" id="toPlayers">Spieler anlegen</button>')}</div></section>
- <section class="panel"><div class="panel-head"><h2><span class="stepno">2</span>Was ist passiert?</h2></div>
-  ${quick.length?`<div class="quickcats">${quick.map(c=>`<button type="button" class="pchip quickcat" data-cat="${c.id}">${esc(c.name)}</button>`).join('')}</div>`:''}${field('Strafe oder Getränk',`<select name="catalog" id="catalog" required>${catOptions(cats)}</select>`)}${cats.length?'':`<p class="muted small" id="noCatalog">Noch keine Strafen oder Getränke im Katalog. <button type="button" class="textbtn" id="toCatalog">Katalog anlegen</button></p>`}<div class="catpick"><span class="badge-ico" id="catIcon"></span><div id="catNote" class="muted small"></div></div>
-  <div class="formgrid">${field('Anzahl',stepper('quantity',1,'quantity'))}${field('Datum','<input type="date" name="date" id="chargeDate" value="'+lastDate()+'" required>')}</div>${lastDate()!==today()?'<p class="muted small" id="dateHint">Datum von deiner letzten Buchung übernommen.</p>':''}
-  <div id="extras"></div><button type="button" class="textbtn" id="addExtra">${icon('plus')}Weitere Strafe oder Getränk</button>
-  ${field('Kontext','<div class="segmented">'+['Training','Spiel','Sonstiges'].map(c=>`<label><input type="radio" name="context" value="${c}" ${c===ctx0?'checked':''}><span>${c}</span></label>`).join('')+'</div>')}
-  <button type="button" class="textbtn" id="addNote" ${keep?.note?'hidden':''}>${icon('plus')}Notiz hinzufügen</button><div id="noteWrap" ${keep?.note?'':'hidden'}>${field('Gegner oder Notiz (optional)',`<input name="note" id="chargeNote" maxlength="300" placeholder="z. B. Heisinger SV" value="${esc(keep?.note||'')}">`)}${(()=>{const n=recentNotes();return n.length?`<div class="notesugs">${n.map(x=>`<button type="button" class="pchip notesug">${esc(x)}</button>`).join('')}</div>`:''})()}</div>
+  <div class="chips">${players.map(p=>`<label class="chip" data-name="${esc(p.name.toLowerCase())}"><input type="checkbox" name="players" value="${p.id}"><span>${esc(p.name)}</span><em class="qtybadge" data-id="${p.id}"></em></label>`).join('')||empty('Noch keine aktiven Spieler. <button type="button" class="textbtn" id="toPlayers">Spieler anlegen</button>')}</div>
   <div id="chargeError" class="error-text" role="alert"></div></section>
  <div class="savebar"><div><small id="selectionInfo">0 Spieler</small><b id="total">0,00 €</b></div><button class="btn primary" id="submitCharge">${icon('check')}Buchen</button></div></form>`;
  $('#toCatalog')&&($('#toCatalog').onclick=()=>{showSec('catalog')});$('#toPlayers')&&($('#toPlayers').onclick=()=>{playerId=null;show('players')});
  bindSteppers();
  if(keep)$('#catalog').value=keep.cat;
  $('#addNote').onclick=()=>{$('#addNote').hidden=true;$('#noteWrap').hidden=false;$('#chargeNote').focus()};
- let ctxTouched=!!keep;$$('input[name=context]').forEach(i=>i.addEventListener('change',()=>ctxTouched=true));
- $('#chargeDate').addEventListener('change',e=>{if(ctxTouched||!e.target.value)return;const c=ctxFor(e.target.value);$$('input[name=context]').forEach(i=>i.checked=i.value===c)});
+ const dateLabel=d=>{if(!d)return 'Datum';const t=new Date(today()+'T12:00'),x=new Date(d+'T12:00'),n=Math.round((t-x)/864e5);return n===0?'Heute':n===1?'Gestern':x.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})};
+ const showMeta=()=>{$('#dateText').textContent=dateLabel($('#chargeDate').value);$('#ctxText').textContent=$('#ctxSel').value};
+ let ctxTouched=!!keep;$('#ctxSel').addEventListener('change',()=>{ctxTouched=true;showMeta()});
+ $('#chargeDate').addEventListener('change',e=>{if(!ctxTouched&&e.target.value)$('#ctxSel').value=ctxFor(e.target.value);showMeta()});showMeta();
  $$('.notesug').forEach(b=>b.onclick=()=>{$('#chargeNote').value=b.textContent;$$('.notesug').forEach(x=>x.classList.toggle('on',x===b))});
  const selected=()=>$$('input[name="players"]:checked').map(i=>+i.value);
  const extras=()=>$$('.extrarow').map(r=>({catalog:r.querySelector('select').value,quantity:r.querySelector('input').value})).filter(x=>x.catalog);
+ function markCat(){const v=$('#catalog').value,c=cats.find(x=>x.id===+v);let inTiles=false;$$('.tile').forEach(x=>{const on=x.dataset.cat===v;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on);if(on)inTiles=true});
+  if($('#allCats')){$('#allCats').classList.toggle('on',!!c&&!inTiles);$('#allCatsText').textContent=c&&!inTiles?`${c.name} · ${eur(c.cents)}`:`Alle ${cats.length} Strafen & Getränke`}}
  const update=()=>{const c=cats.find(x=>x.id===+$('#catalog').value),ids=selected(),q=+$('#quantity').value||0,units=ids.reduce((s,id)=>s+(qtys[id]??q),0);
   const xs=extras(),xsum=xs.reduce((s,x)=>s+(cats.find(c=>c.id===+x.catalog)?.cents||0)*(Math.max(0,parseInt(x.quantity,10)||0)),0);
   $('#count').textContent=ids.length+' ausgewählt';$('#selectionInfo').textContent=`${ids.length} Spieler · ${units}× ${c?eur(c.cents):''}${xs.length?` + ${xs.length} weitere`:''}`;$('#total').textContent=eur(units*(c?.cents||0)+ids.length*xsum);$('#addExtra').hidden=xs.length>=9;
-  $('#catIcon').innerHTML=c?fi(catIcon(c)):'';$('#catIcon').outerHTML=`<span id="catIcon" class="${catBadge(c)}">${c?fi(catIcon(c)):''}</span>`;$('#catNote').textContent=c?[c.context,c.note,c.unit==='fix'?'Anzahl 1 = eine Strafe':''].filter(Boolean).join(' · '):'';
+  $('#quantity').style.width=(String($('#quantity').value).length||1)+.3+'ch';markCat();$('#catNote')&&($('#catNote').textContent=c?[c.context,c.note,c.unit==='fix'?'Anzahl 1 = eine Strafe':''].filter(Boolean).join(' · '):'');
   $$('.qtybadge').forEach(b=>{const id=+b.dataset.id;b.textContent=qtys[id]!=null&&ids.includes(id)?qtys[id]+'×':''});$('#submitCharge').disabled=!ids.length||!c};
  $('#chargeForm').oninput=update;$('#chargeForm').onchange=update;
- const markQuick=()=>$$('.quickcat').forEach(x=>x.classList.toggle('on',x.dataset.cat===$('#catalog').value));
- $$('.quickcat').forEach(b=>b.onclick=()=>{$('#catalog').value=b.dataset.cat;update();markQuick()});$('#catalog').addEventListener('change',markQuick);markQuick();
+ $$('.tile').forEach(b=>b.onclick=()=>{$('#catalog').value=b.dataset.cat;update()});
  $('#addExtra').onclick=()=>{const d=document.createElement('div');d.className='extrarow';d.innerHTML=`<select aria-label="Weitere Strafe oder Getränk">${catOptions(cats)}</select><input type="number" min="1" max="10000" step="1" value="1" inputmode="numeric" aria-label="Anzahl"><button type="button" class="iconbtn" aria-label="Zeile entfernen">${icon('x')}</button>`;d.querySelector('button').onclick=()=>{d.remove();update()};$('#extras').append(d);d.querySelector('select').focus();update()};
  $('#playerSearch').oninput=()=>{const q=$('#playerSearch').value.toLowerCase();$$('.chip').forEach(l=>l.hidden=!l.dataset.name.includes(q))};
  $('#selectAll').onclick=()=>{$$('.chip').filter(l=>!l.hidden).forEach(l=>l.querySelector('input').checked=true);update()};
