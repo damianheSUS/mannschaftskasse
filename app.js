@@ -130,7 +130,7 @@ function render(){sideToggle();
  Motion.counters(view+(view==='players'?playerId||'':'')+season);
  if(state.meta.demo)$('#content').insertAdjacentHTML('afterbegin',`<div class="demobar"><span><b>Demo</b> mit erfundenen Beispieldaten</span><button class="textbtn" id="endDemo">Demo beenden</button></div>`),$('#endDemo').onclick=endDemo;
 }
-const head=(title,sub='',action='',back='')=>`<div class="pagehead">${back?`<button class="iconbtn back" id="backBtn" aria-label="Zurück">${icon('back')}</button>`:''}<div class="ph-text"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action?`<div class="ph-actions">${action}</div>`:''}</div>`;
+const head=(title,sub='',action='',back='')=>`<div class="pagehead">${back?`<button class="iconbtn back${back==='sub'?' sub':''}" id="backBtn" aria-label="Zurück">${icon('back')}</button>`:''}<div class="ph-text"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action?`<div class="ph-actions">${action}</div>`:''}</div>`;
 const empty=(text)=>`<div class="empty">${text}</div>`;
 const notice=(text,kind='')=>`<div class="notice ${kind}">${icon(kind==='warn'?'alert':'shield')}<div>${text}</div></div>`;
 
@@ -535,7 +535,7 @@ function playersView(){
 }
 function playerView(p){
  const es=charges(p.id),entries=state.entries.filter(e=>e.player===p.id&&inSeason(e)),open=openAmount(es);
- $('#content').innerHTML=head(esc(p.name),p.active?'Spielerkonto · ausgewählte Saison':'Inaktiv · Buchungen bleiben erhalten',`<button class="iconbtn" id="editPlayer" aria-label="Spieler bearbeiten">${icon('edit')}</button>`,'back')+
+ $('#content').innerHTML=head(esc(p.name),p.active?'Spielerkonto · ausgewählte Saison':'Inaktiv · Buchungen bleiben erhalten',`<button class="iconbtn" id="editPlayer" aria-label="Spieler bearbeiten">${icon('edit')}</button>`,'sub')+
  (p.photo?`<div class="player-top"><img class="player-photo" src="${esc(p.photo)}" alt="">${profileChips(p)}</div>`:profileChips(p))+`<section class="hero small"><div class="hero-label">Noch offen</div><div class="hero-value">${eur(open)}</div><div class="hero-stats ${es.some(e=>!['Strafen','Getränke'].includes(e.category))?'three':''}"><div><span>Strafen</span><b>${eur(sum(es.filter(e=>e.category==='Strafen')))}</b></div><div><span>Getränke</span><b>${eur(sum(es.filter(e=>e.category==='Getränke')))}</b></div>${es.some(e=>!['Strafen','Getränke'].includes(e.category))?`<div><span>Beiträge & Übertrag</span><b>${eur(sum(es.filter(e=>!['Strafen','Getränke'].includes(e.category))))}</b></div>`:''}</div>
   <div class="acts${open>0?'':' one'}"><button class="btn light" id="pay">${icon('wallet')}<span>${open>0?'Zahlung':'Zahlung erfassen'}</span></button>${open>0?`<button class="btn light" id="remind">${icon('send')}<span>Erinnern</span></button><button class="btn light" id="payAll">${icon('check')}<span>Alles bezahlt</span></button>`:''}</div></section>
  <section class="panel"><div class="panel-head"><h2>Buchungen</h2><button class="textbtn small" id="playerCard">${icon('share')} Kontoauszug</button></div><div class="list">${entries.map(e=>entryRow(e,{account:true})).join('')||empty('Keine Buchungen in dieser Saison.')}</div></section>`;
@@ -1013,7 +1013,7 @@ function fundsView(){
 }
 function fundView(f){
  const st=fundStats(f),ps=f.players.map(pid=>state.players.find(p=>p.id===pid)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'de'));
- $('#content').innerHTML=head(esc(f.name),`${eur(f.cents)} pro Kopf${f.due?' · fällig bis '+dateLabel(f.due):''}`,`<button class="iconbtn" id="editFund" aria-label="Bearbeiten">${icon('edit')}</button>`,'back')+
+ $('#content').innerHTML=head(esc(f.name),`${eur(f.cents)} pro Kopf${f.due?' · fällig bis '+dateLabel(f.due):''}`,`<button class="iconbtn" id="editFund" aria-label="Bearbeiten">${icon('edit')}</button>`,'sub')+
  `<section class="hero small"><div class="hero-label">Stand der Sonderkasse</div><div class="hero-value">${eur(st.balance)}</div><div class="hero-stats"><div><span>Eingesammelt</span><b>${eur(st.inn)} von ${eur(st.target)}</b></div><div><span>Ausgaben</span><b>${eur(st.out)}</b></div></div>
   ${st.open?`<div class="duo"><button class="btn light" id="fundRemind">${icon('send')}Erinnern (${st.open})</button></div>`:''}</section>
   ${f.note?`<p class="muted small">${esc(f.note)}</p>`:''}
@@ -1098,12 +1098,11 @@ const SUPPORT_URL='https://www.paypal.me/HeineDamian';
 const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal-Link, Saisonabschluss',['Mannschaft & Saison','Saisonabschluss','Weitere Mannschaften']],
  ['catalog','whistle','Strafen & Getränke','Katalog, Preise, Symbole und Farben',['Strafen & Getränke','Übernahme aus Excel']],
  ['look','settings','Darstellung','Farben, hell oder dunkel, Logo',['Darstellung']],
- ['backup','shield','Sicherungen','Sicherung herunterladen oder einspielen',['Sicherungen']],
+ ['backup','shield','Daten & Sicherheit','Sicherung, Cloud-Sync, PIN-Sperre, Änderungsverlauf',['Sicherungen','Cloud-Synchronisation','PIN-Sperre','Änderungsverlauf']],
  ['fees','wallet','Zahlungsarten & Beiträge','Bar, Überweisung, Monats- oder Saisonbeiträge',['Zahlungsarten','Wiederkehrende Beiträge'],1],
  ['remind','send','Zahlungserinnerung','Eigene WhatsApp-Vorlage',['Zahlungserinnerung'],1],
- ['pages','file','Seiten im Menü','Was unter „Mehr“ angezeigt wird',['Seiten im Menü'],1],
- ['safety','lock','Cloud-Sync & PIN','Geräte abgleichen, PIN-Sperre, Änderungsverlauf',['Cloud-Synchronisation','PIN-Sperre','Änderungsverlauf'],1]];
-let lastSec=null;
+ ['pages','file','Seiten im Menü','Was unter „Mehr“ angezeigt wird',['Seiten im Menü'],1]];
+
 function settingsSections(){
  const sec=SETTINGS_SECS.find(x=>x[0]===settingsSec);
  if(sec){$('.pagehead h1').textContent=sec[2];const p=$('.pagehead p');if(p)p.textContent='Verwaltung'}
@@ -1112,9 +1111,9 @@ function settingsSections(){
  $$('#content .cols section.panel').forEach(el=>{const t=(el.querySelector('h2,summary')?.textContent||'').trim();const g=SETTINGS_SECS.find(x=>x[4].some(h=>t.startsWith(h)));el.hidden=!sec||!g||g!==sec});
  const cr=$('#content .credits');if(cr)cr.hidden=!sec||sec[0]!=='catalog';
  if(!sec){const due=backupDue(),row=([k,i,t,sub])=>`<button class="row nav-row" data-sec="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${sub}</small></span>${k==='backup'&&due?'<span class="pill warn">Sicherung fällig</span>':''}${icon('chevron','chev')}</button>`;
-  cols.insertAdjacentHTML('beforebegin',`<section class="panel"><div class="list">${SETTINGS_SECS.filter(x=>!x[5]).map(row).join('')}</div></section><section class="panel"><details class="moresettings"${SETTINGS_SECS.some(x=>x[5]&&x[0]===lastSec)?' open':''}><summary><span>Weitere Einstellungen</span>${icon('chevron','chev')}</summary><div class="list">${SETTINGS_SECS.filter(x=>x[5]).map(row).join('')}</div></details></section><section class="panel support"><h2>teamtaler unterstützen</h2><p class="muted">teamtaler ist und bleibt kostenlos, ohne Werbung und ohne eingeschränkte Funktionen. Ich entwickle die App in meiner Freizeit, weil es mir Spaß macht und ich sie gerne zur Verfügung stelle. Wenn sie eurer Mannschaft hilft, freue ich mich über eine kleine Unterstützung.</p>${SUPPORT_URL?`<a class="btn" href="${SUPPORT_URL}" target="_blank" rel="noopener">${icon('heart')}Unterstützen</a>`:''}</section>`);
-  $$('[data-sec]').forEach(b=>b.onclick=()=>nav(()=>{settingsSec=lastSec=b.dataset.sec;settingsView()},2));cols.hidden=true}
- else{cols.classList.toggle('single',true);$('#backBtn').onclick=()=>nav(()=>{settingsSec=null;settingsView()},1)}
+  cols.insertAdjacentHTML('beforebegin',`<section class="panel"><div class="list">${SETTINGS_SECS.map(row).join('')}</div></section><section class="panel support"><h2>teamtaler unterstützen</h2><p class="muted">teamtaler ist und bleibt kostenlos, ohne Werbung und ohne eingeschränkte Funktionen. Ich entwickle die App in meiner Freizeit, weil es mir Spaß macht und ich sie gerne zur Verfügung stelle. Wenn sie eurer Mannschaft hilft, freue ich mich über eine kleine Unterstützung.</p>${SUPPORT_URL?`<a class="btn" href="${SUPPORT_URL}" target="_blank" rel="noopener">${icon('heart')}Unterstützen</a>`:''}</section>`);
+  $$('[data-sec]').forEach(b=>b.onclick=()=>nav(()=>{settingsSec=b.dataset.sec;settingsView()},2));cols.hidden=true}
+ else{cols.classList.toggle('single',true);if(sec[4].length>1){const c1=cols.firstElementChild;sec[4].forEach(h=>$$('#content .cols section.panel').forEach(el=>{if(!el.hidden&&(el.querySelector('h2,summary')?.textContent||'').trim().startsWith(h))c1.appendChild(el)}))}$('#backBtn').classList.add('sub');$('#backBtn').onclick=()=>nav(()=>{settingsSec=null;settingsView()},1)}
 }
 function settingsView(){
  const imported=state.entries.filter(e=>e.source).length;

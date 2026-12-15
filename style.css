@@ -656,3 +656,5 @@ body.landing .app{padding-bottom:24px}
 .cashtools{margin-top:0}
 /* PC: Mannschaftsname nicht doppelt (steht in der Seitenleiste) */
 @media (min-width:900px){.topbar #topTeam{visibility:hidden}}
+/* Desktop: Zurück-Knopf auf Unterseiten (Spielerkonto, Sonderkasse, Verwaltungsbereich), Verwaltungsbereiche in voller Breite */
+@media (min-width:900px){.pagehead>.back.sub{display:grid}.pagehead:has(.back.sub)+.profile-chips,.pagehead:has(.back.sub)+.profile-empty{margin-left:54px}.cols.single{max-width:none}}
