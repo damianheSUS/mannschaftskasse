@@ -181,9 +181,10 @@ td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.num{t
  .chips{max-height:none}
  dialog{display:none}dialog[open]{display:grid;place-items:center}
  #dialogContent{position:relative;width:min(520px,calc(100vw - 48px));border-radius:24px;padding:22px 26px;max-height:88vh;animation:pop .16s ease-out}
- .sheet-grip{display:none}
+ .sheet-grip{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
  @keyframes pop{from{transform:scale(.97);opacity:.5}to{transform:none;opacity:1}}
  .duo{max-width:520px}
+ .cashacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.cashacts>.duo{max-width:none;margin:0}
  body[data-view="more"] .app{max-width:720px}
 }
 @media print{
@@ -632,9 +633,9 @@ body.landing .app{padding-bottom:24px}
 /* Erfassen: längere Strafnamen in den Kacheln */
 .tile b{-webkit-line-clamp:3}
 /* Erfassen: Buchen-Leiste gleitet erst rein, wenn jemand ausgewählt ist */
-#chargeForm .savebar{transition:transform .38s cubic-bezier(.22,.8,.24,1),opacity .24s ease}
-#chargeForm .savebar.away{transform:translateY(calc(100% + 40px));opacity:0;pointer-events:none;visibility:hidden;transition:transform .3s cubic-bezier(.4,0,.6,1),opacity .2s ease,visibility 0s .3s}
-@media (prefers-reduced-motion:reduce){#chargeForm .savebar{transition:opacity .15s}#chargeForm .savebar.away{transform:none}}
+#chargeForm .savebar,#tallyForm .savebar{transition:transform .38s cubic-bezier(.22,.8,.24,1),opacity .24s ease}
+#chargeForm .savebar.away,#tallyForm .savebar.away{transform:translateY(calc(100% + 40px));opacity:0;pointer-events:none;visibility:hidden;transition:transform .3s cubic-bezier(.4,0,.6,1),opacity .2s ease,visibility 0s .3s}
+@media (prefers-reduced-motion:reduce){#chargeForm .savebar,#tallyForm .savebar{transition:opacity .15s}#chargeForm .savebar.away,#tallyForm .savebar.away{transform:none}}
 /* Verwaltung: "Weitere Einstellungen" wie die anderen Zeilen */
 .moresettings{margin-top:0}
 .moresettings>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0;color:var(--ink);font-weight:650}
@@ -669,3 +670,16 @@ body.landing .app{padding-bottom:24px}
 @keyframes syncspin{to{transform:rotate(360deg)}}
 #syncState{display:block;font-size:13px;transition:color .2s}#syncState.warn{color:var(--warn)}
 @media (prefers-reduced-motion:reduce){.syncbtn.busy .ico,.syncbtn.synced .ico path{animation:none;stroke-dashoffset:0}}
+
+/* QA-Runde Dezember */
+@media (max-width:360px){#tallyForm .formgrid{grid-template-columns:1fr}}
+.tablewrap{background:linear-gradient(to right,var(--surface) 30%,transparent) left/40px 100% no-repeat local,linear-gradient(to left,var(--surface) 30%,transparent) right/40px 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--ink) 22%,transparent),transparent) left/12px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--ink) 22%,transparent),transparent) right/12px 100% no-repeat scroll}
+.pagehead{flex-wrap:wrap}.pagehead>.ph-text{flex:1 1 0;min-width:min-content}
+.panel-head{flex-wrap:wrap}
+@media (max-width:360px){h1{font-size:24px}}
+.palette{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
+@media (min-width:900px){.palettes{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}}
+.sheet-title{align-items:flex-start}.sheet-title>span{flex:1;min-width:0}
+.sheet-x{width:36px;height:36px;border-radius:11px;color:var(--muted);margin:calc((1.45em - 36px)/2) -4px 0 0}.sheet-x .ico{width:18px;height:18px}
+input[type=date],input[type=month]{height:48px}
+@media (max-width:420px){.formgrid:not(.three):has(input[type=month]),.formgrid:not(.three):has(select){grid-template-columns:1fr}}

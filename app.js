@@ -84,7 +84,7 @@ const icon=(n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden=
 
 // ---------- Grundgerüst ----------
 const NAV=[['overview','home','Übersicht'],['players','users','Spieler'],['charge','plus','Erfassen'],['cash','wallet','Kasse'],['more','more','Mehr']];
-const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['funds','bus','Sonderkassen'],['report','file','Monatsbericht'],['stats','chart','Saison-Statistik'],['tally','beer','Strichliste'],['kit','kit','Kader & Größen'],['settings','settings','Verwaltung']];
+const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['funds','bus','Sonderkassen'],['report','file','Monatsbericht'],['stats','chart','Saison-Statistik'],['tally','beer','Strichliste'],['kit','kit','Kader & Größen'],['settings','settings','Verwaltung'],['help','help','Hilfe & Anleitungen']];
 function shell(){
  $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${logoSrc()}" alt=""><div><b id="sideBrand">teamtaler</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span id="sideNote">Daten nur auf diesem Gerät</span></div>`;
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
@@ -93,6 +93,8 @@ function shell(){
  $('.top-team').insertAdjacentHTML('beforeend',icon('down','team-chev'));$('#topTeam').insertAdjacentHTML('afterend','<span id="topTitle" aria-hidden="true"></span>');$('#tabbar').insertAdjacentHTML('afterbegin','<span id="tabInk" aria-hidden="true"></span>');
  $('.top-team').onclick=()=>{if(teamList.length>1)teamSheet()};$('#side .brand').onclick=()=>{if(teamList.length>1)teamSheet()};
 }
+// Datumsfelder: Klick irgendwo ins Feld öffnet den Kalender (Chrome/Edge am PC öffnen ihn sonst nur über das kleine Symbol)
+document.addEventListener('click',e=>{const i=e.target.closest?.('input[type=date],input[type=month]');if(!i||i.disabled||i.readOnly)return;try{i.showPicker()}catch{}});
 function toast(text,error=false,undo=false){let t=$('#toast');if(t.showPopover){try{t.hidePopover()}catch{}try{t.showPopover()}catch{}}t.innerHTML=icon(error?'alert':'check')+`<span>${esc(text)}</span>`+(undo?`<button type="button" id="undoBtn">${icon('undo')}Rückgängig</button>`:'');t.className='show'+(error?' error':'')+(undo?' undo':'');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.className='',error?8000:undo?7000:3000);
  if(undo)$('#undoBtn').onclick=async()=>{t.className='';try{await Store.undo();syncFull();await load();render();toast('Rückgängig gemacht')}catch(e){toast(e.message,true)}}}
 const pdfPrep=async()=>{await Store.pdfLib();return Theme.pdfLogo()};
@@ -202,6 +204,8 @@ const UI=(()=>{const memo={};const mob=()=>!matchMedia('(min-width:900px)').matc
  document.addEventListener('touchend',end);document.addEventListener('touchcancel',end);
 })();
 function closeSheet(){const d=$('#dialog');if(!d.open)return;if(Motion.calm()){d.close();return}d.classList.add('closing');clearTimeout(sheetT);sheetT=setTimeout(()=>{d.classList.remove('closing');d.close()},150)}
+// Klick neben das Fenster schließt es (nur wenn auch der Druck dort begann, damit Markieren im Feld nichts schließt)
+(()=>{const d=document.getElementById('dialog');let downOut=false;d.addEventListener('pointerdown',e=>{downOut=e.target===d});d.addEventListener('click',e=>{if(downOut&&e.target===d)closeSheet();downOut=false})})();
 new MutationObserver(()=>{const d=$('#dialog');if(d&&d.classList.contains('closing')){clearTimeout(sheetT);d.classList.remove('closing')}}).observe(document.getElementById('dialogContent'),{childList:true});
 $('#dialog')?.addEventListener('click',e=>{if(e.target.id==='dialog')closeSheet()});
 
@@ -375,9 +379,9 @@ function entryRow(e,{account=false}={}){
 function bindEntries(){$$('[data-entry]').forEach(b=>b.onclick=()=>entrySheet(state.entries.find(e=>e.id===+b.dataset.entry)))}
 function entrySheet(e){
  const rows=[['Art',e.cancelled?'Storniert':kindLabel(e.kind)],['Datum',dateLabel(e.date)],e.player?['Spieler',name(e.player)]:null,['Buchung',labelOf(e)],e.kind==='charge'?['Anzahl',e.quantity]:null,['Betrag',eur(e.cents)],e.kind==='charge'&&!e.cancelled?['Davon bezahlt',eur(paid(e.id))]:null,e.method?['Bezahlt per',METHOD_LABELS[e.method]||e.method]:null,e.note?['Notiz',e.note]:null,e.by?['Eingetragen von',e.by]:null,e.cancelledBy?['Storniert von',e.cancelledBy]:null,['Nr.','#'+e.id+(e.source?' · aus Excel übernommen':'')]].filter(Boolean);
- $('#dialogContent').innerHTML=`<div class="sheet-grip" tabindex="-1" autofocus></div><h2>${esc(labelOf(e))}</h2><dl class="details">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${e.receipt?`<img class="receipt" src="${e.receipt}" alt="Beleg">`:''}${e.kind==='expense'&&!e.cancelled?`<label class="receiptpick textbtn"><input type="file" accept="image/*" id="sheetReceipt" hidden>${icon('upload')}${e.receipt?'Beleg ersetzen':'Beleg-Foto anhängen'}</label>`:''}<div class="sheet-actions">${e.cancelled?'<button class="btn ghost" id="closeDialog">Schließen</button>':`<button class="btn ghost danger" id="sheetCancel">Stornieren</button><button class="btn primary" id="sheetEdit">${icon('edit')}Bearbeiten</button>`}</div><button class="textbtn danger-text" id="sheetDelete">Endgültig löschen</button>`;
+ $('#dialogContent').innerHTML=`<div class="sheet-grip" tabindex="-1" autofocus></div><h2 class="sheet-title"><span>${esc(labelOf(e))}</span><button type="button" class="iconbtn sheet-x" id="sheetX" aria-label="Schließen">${icon('x')}</button></h2><dl class="details">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${e.receipt?`<img class="receipt" src="${e.receipt}" alt="Beleg">`:''}${e.kind==='expense'&&!e.cancelled?`<label class="receiptpick textbtn"><input type="file" accept="image/*" id="sheetReceipt" hidden>${icon('upload')}${e.receipt?'Beleg ersetzen':'Beleg-Foto anhängen'}</label>`:''}<div class="sheet-actions">${e.cancelled?'<button class="btn ghost" id="closeDialog">Schließen</button>':`<button class="btn ghost danger" id="sheetCancel">Stornieren</button><button class="btn primary" id="sheetEdit">${icon('edit')}Bearbeiten</button>`}</div><button class="textbtn danger-text" id="sheetDelete">Endgültig löschen</button>`;
  if($('#sheetReceipt'))$('#sheetReceipt').onchange=async ev=>{try{const r=await readReceipt(ev.target.files[0]);if(!r)return;await post('receipt',{id:e.id,receipt:r});await load();render();entrySheet(state.entries.find(x=>x.id===e.id));done('Beleg gespeichert')}catch(err){toast(err.message,true)}};
- if(e.cancelled)$('#closeDialog').onclick=closeSheet;else{$('#sheetEdit').onclick=()=>editDialog(e);$('#sheetCancel').onclick=()=>cancelDialog(e)}$('#sheetDelete').onclick=()=>deleteDialog(e);
+ $('#sheetX').onclick=closeSheet;if(e.cancelled)$('#closeDialog').onclick=closeSheet;else{$('#sheetEdit').onclick=()=>editDialog(e);$('#sheetCancel').onclick=()=>cancelDialog(e)}$('#sheetDelete').onclick=()=>deleteDialog(e);
  if(!$('#dialog').open)$('#dialog').showModal();
 }
 function deleteDialog(e){dialog(`<h2>Buchung endgültig löschen?</h2><div class="summary-box"><b>${esc(labelOf(e))}</b><span>${eur(e.cents)} · ${dateLabel(e.date)}${e.player?' · '+esc(name(e.player)):''}</span></div><p class="muted">Der Eintrag verschwindet komplett, auch aus Berichten und dem Verlauf der Buchungen. ${e.kind==='payment'?'Die damit bezahlten Beträge sind danach wieder offen. ':''}Wenn du nachvollziehbar bleiben willst, nimm lieber „Stornieren“. Eine automatische Sicherung des vorherigen Stands wird angelegt.</p>`,'Endgültig löschen',()=>({action:'delete',data:{id:e.id}}),{danger:true})}
@@ -452,7 +456,7 @@ function chargeView(){
  const dateLabel=d=>{if(!d)return 'Datum';const t=new Date(today()+'T12:00'),x=new Date(d+'T12:00'),n=Math.round((t-x)/864e5);return n===0?'Heute':n===1?'Gestern':x.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})};
  const showMeta=()=>{$('#dateText').textContent=dateLabel($('#chargeDate').value);$('#ctxText').textContent=$('#ctxSel').value};
  let ctxTouched=!!keep;$('#ctxSel').addEventListener('change',()=>{ctxTouched=true;showMeta()});
- $('#chargeDate').addEventListener('click',e=>{try{e.target.showPicker()}catch{}});$('#chargeDate').addEventListener('change',e=>{if(!ctxTouched&&e.target.value)$('#ctxSel').value=ctxFor(e.target.value);showMeta()});showMeta();
+ $('#chargeDate').addEventListener('change',e=>{if(!ctxTouched&&e.target.value)$('#ctxSel').value=ctxFor(e.target.value);showMeta()});showMeta();
  $$('.notesug').forEach(b=>b.onclick=()=>{$('#chargeNote').value=b.textContent;$$('.notesug').forEach(x=>x.classList.toggle('on',x===b))});
  const selected=()=>$$('input[name="players"]:checked').map(i=>+i.value);
  const extras=()=>$$('.extrarow').map(r=>({catalog:r.querySelector('select').value,quantity:r.querySelector('input').value})).filter(x=>x.catalog);
@@ -603,7 +607,7 @@ function reminderTemplates(){return state.meta.reminderTpl?[['Eigene',state.meta
 // ---------- Hilfe & Anleitungen (kurze Videos aus der echten App, dazu die Schritte zum Nachlesen) ----------
 const HELP=[
  ['sync','Zweiten Kassenwart verbinden','Beide Handys zeigen dieselbe Kasse',[
-  'Auf deinem Handy: Verwaltung öffnen, „Weitere Einstellungen“ und dann „Cloud-Sync & PIN“.',
+  'Auf deinem Handy: Verwaltung öffnen und „Daten & Sicherheit“ tippen.',
   'Einmalig „Einschalten“ tippen. Deine Daten werden verschlüsselt gespeichert.',
   '„Gerät hinzufügen“ und dann „Einladung per WhatsApp senden“ tippen und den zweiten Kassenwart auswählen.',
   'Der zweite Kassenwart tippt in WhatsApp auf den Link. teamtaler öffnet sich und der Code ist schon eingefügt.',
@@ -615,13 +619,13 @@ const HELP=[
   '„Los geht’s“ tippen und danach die Spieler eintragen, am schnellsten mit „Liste“.']],
  ['charge','Strafe oder Getränk erfassen','In wenigen Sekunden gebucht',[
   'Unten auf das große Plus „Erfassen“ tippen.',
-  'Einen oder mehrere Spieler antippen.',
-  'Strafe oder Getränk auswählen. Bei Bedarf die Anzahl ändern.',
+  'Zuerst die Strafe oder das Getränk antippen.',
+  'Dann einen oder mehrere Spieler antippen. Mehrmals tippen zählt hoch.',
   'Unten auf „Buchen“ tippen. Vertippt? Einfach „Rückgängig“ tippen.']],
  ['pay','Zahlung eintragen','Wenn ein Spieler bezahlt hat',[
   'Unten „Spieler“ öffnen und den Spieler antippen.',
   '„Alles bezahlt“ tippen, wenn er alles bezahlt hat.',
-  'Hat er nur einen Teil bezahlt, „Zahlung erfassen“ tippen und den Betrag eingeben.']],
+  'Hat er nur einen Teil bezahlt, „Zahlung“ tippen und den Betrag eingeben.']],
  ['remind','Per WhatsApp erinnern','Freundlich an offene Beträge erinnern',[
   'Unten „Spieler“ öffnen und den Spieler antippen.',
   '„Erinnern“ tippen und eine Vorlage wählen, zum Beispiel „Ausführlich“ mit allen offenen Posten.',
@@ -632,7 +636,7 @@ const HELP=[
   'Oben den Monat auswählen.',
   '„Teilen“ tippen und die WhatsApp-Gruppe wählen. Oder „Drucken“ für die Kabine.']],
  ['backup','Sicherung','Damit nichts verloren geht',[
-  'Verwaltung öffnen und „Sicherungen“ tippen.',
+  'Verwaltung öffnen und „Daten & Sicherheit“ tippen.',
   '„Sicherung herunterladen“ tippen. Die Datei am besten in der Cloud oder per Mail an dich selbst ablegen.',
   'Neues Handy? Dort teamtaler.org öffnen, „Bestehende Daten übernehmen“ tippen und die Sicherungsdatei auswählen.']],
  ['install','App auf den Startbildschirm','Wie eine richtige App öffnen',[
@@ -782,7 +786,7 @@ function bulkRemind(){
  const tpls=reminderTemplates();if(bulkTpl>=tpls.length)bulkTpl=0;
  const sent=getSent(),skip=getSkip(),isDone=x=>!x.open||sent.includes(x.p.id)||skip.includes(x.p.id),next=list.find(x=>!isDone(x)),ndone=list.filter(isDone).length;
  const msg=next?fillTemplate(tpls[bulkTpl][1],reminderData(next.p,next.es)):'';
- dialog(`<h2>Monatsabrechnung</h2><div class="bulkprog"><div style="width:${list.length?Math.round(ndone/list.length*100):0}%"></div></div><p class="muted small">${ndone} von ${list.length} erledigt${state.meta.paypal?'':' · Tipp: PayPal-Link in der Verwaltung hinterlegen'}</p>
+ dialog(`<h2>Alle erinnern</h2><div class="bulkprog"><div style="width:${list.length?Math.round(ndone/list.length*100):0}%"></div></div><p class="muted small">${ndone} von ${list.length} erledigt${state.meta.paypal?'':' · Tipp: PayPal-Link in der Verwaltung hinterlegen'}</p>
  <div class="chips tplchips">${tpls.map(([n],i)=>`<button type="button" class="chip ${i===bulkTpl?'checked':''}" data-btpl="${i}">${esc(n)}</button>`).join('')}</div>
  ${next?`<div class="bulknext">${avatar(next.p.name,next.p.photo)}<div><b>${esc(next.p.name)}</b><small>${eur(next.open)} offen</small></div><span class="bulkbtns"><button type="button" class="textbtn" id="bulkPaid">Hat bezahlt</button><button type="button" class="textbtn" id="bulkSkip">Überspringen</button></span></div>${field('Nachricht',`<textarea name="msg" rows="7">${esc(msg)}</textarea>`)}`:`<div class="summary-box"><b>Alle erledigt</b><span>Für diesen Monat ist niemand mehr übrig.</span></div>`}
  <div class="bulklist">${list.map(x=>`<div><span>${esc(x.p.name)}</span>${x.open?`<button type="button" class="textbtn paidbtn" data-paid="${x.p.id}">Hat bezahlt</button>`:''}<span class="amount ${!x.open||sent.includes(x.p.id)?'ok':skip.includes(x.p.id)?'':'warn'}">${!x.open?'bezahlt':sent.includes(x.p.id)?'erinnert · '+eur(x.open):skip.includes(x.p.id)?'übersprungen':eur(x.open)}</span></div>`).join('')}</div>
@@ -811,7 +815,7 @@ function profileChips(p){
 // Alles Offene eines Spielers in einem Schritt als bezahlt buchen
 function payOpenDialog(p,es,back){
  const open=openAmount(es),ms=[...new Set(es.filter(e=>e.cents-paid(e.id)>0).map(e=>e.date.slice(0,7)))].sort();
- dialog(`<h2>${esc(p.name)} hat bezahlt</h2><div class="summary-box"><b>${eur(open)}</b><span>${ms.map(monthLabel).join(', ')}</span></div>${field('Datum',`<input type="date" name="date" value="${today()}" required>`)}${methodField()}<p class="muted small">Alle offenen Beträge werden als bezahlt gebucht, je Monat eine Zahlung. Teilzahlungen gehen weiter über „Zahlung erfassen“.</p>`,'Als bezahlt buchen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;
+ dialog(`<h2>${esc(p.name)} hat bezahlt</h2><div class="summary-box"><b>${eur(open)}</b><span>${ms.map(monthLabel).join(', ')}</span></div>${field('Datum',`<input type="date" name="date" value="${today()}" required>`)}${methodField()}<p class="muted small">Alle offenen Beträge werden als bezahlt gebucht, je Monat eine Zahlung. Teilzahlungen gehen weiter über „Zahlung“.</p>`,'Als bezahlt buchen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;
   try{await post('pay_open',{player:p.id,months:ms,date:f.get('date'),method:f.get('method')});await load();
    if(back){await markAdd('paid-'+monthKey(),p.id);render();back()}else{closeSheet();render()}done(`${p.name.split(' ')[0]}: ${eur(open)} bezahlt`)}
   catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
@@ -868,8 +872,8 @@ function cashView(){
  const es=state.entries.filter(e=>e.kind!=='charge'&&!e.transfer&&inSeason(e)),all=activeEntries().filter(e=>e.kind!=='charge'&&!e.transfer);const balance=all.reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0),opening=all.some(e=>e.kind==='opening');
  $('#content').innerHTML=head('Kasse','Echte Geldbewegungen, getrennt von offenen Beträgen.')+
  `<section class="hero"><div class="hero-label">${opening?'Kassenbestand':'Erfasste Geldbewegungen'}</div><div class="hero-value">${eur(balance)}</div><div class="hero-sub">Über alle Saisons</div><div class="hero-stats"><div><span>Einnahmen Saison</span><b>${eur(sum(es.filter(e=>!e.cancelled&&['income','payment'].includes(e.kind))))}</b></div><div><span>Ausgaben Saison</span><b>${eur(sum(es.filter(e=>!e.cancelled&&e.kind==='expense')))}</b></div></div></section>
- <div class="duo"><button class="btn tile" id="income">${icon('arrowDown')}Einnahme</button><button class="btn tile" id="expense">${icon('arrowUp')}Ausgabe</button></div>
- <div class="duo cashtools"><button type="button" class="btn tile" id="ppStart">${icon('upload')}PayPal-Abgleich</button><button type="button" class="btn tile" id="cashbook">${icon('book')}Kassenbuch</button></div><input type="file" id="ppFile" accept=".csv,text/csv,text/plain" hidden>
+ <div class="cashacts"><div class="duo"><button class="btn tile" id="income">${icon('arrowDown')}Einnahme</button><button class="btn tile" id="expense">${icon('arrowUp')}Ausgabe</button></div>
+ <div class="duo cashtools"><button type="button" class="btn tile" id="ppStart">${icon('upload')}PayPal-Abgleich</button><button type="button" class="btn tile" id="cashbook">${icon('book')}Kassenbuch</button></div></div><input type="file" id="ppFile" accept=".csv,text/csv,text/plain" hidden>
  ${!opening?notice('Der Anfangsbestand fehlt. Trage den Bestand vor den hier erfassten Geldbewegungen ein. <button class="textbtn" id="opening">Anfangsbestand erfassen</button>'):''}
  <section class="panel"><div class="panel-head"><h2>Geldbewegungen</h2><button type="button" class="textbtn small" id="csvCash">${icon('download')} Als CSV</button></div>${monthGroups(es,cashSum)||empty('Noch keine Geldbewegungen in dieser Saison.')}</section>`;
  $('#ppStart').onclick=ppHelp;
@@ -972,7 +976,7 @@ function tallyView(){
  <form id="tallyForm"><section class="panel"><div class="panel-head"><h2>Striche eintragen</h2></div>
  <div class="formgrid">${drinks.length>1?field('Getränk',`<select id="tallyDrink">${options(drinks,c=>c.id,c=>`${c.name} · ${eur(c.cents)}`,tallyCat)}</select>`):field('Getränk',`<input value="${esc(cat.name)} · ${eur(cat.cents)}" disabled>`)}${field('Datum',`<input type="date" id="tallyDate" value="${today()}" required>`)}</div>
  <div class="list tallylist">${players.map(p=>`<div class="row tallyrow">${avatar(p.name,p.photo)}<span class="row-main"><b>${esc(p.name)}</b></span><div class="tstep"><button type="button" class="iconbtn" data-t="-1" data-id="${p.id}" aria-label="Weniger">−</button><input inputmode="numeric" class="tcount" data-id="${p.id}" value="0" aria-label="Striche ${esc(p.name)}"><button type="button" class="iconbtn" data-t="1" data-id="${p.id}" aria-label="Mehr">+</button></div></div>`).join('')||empty('Noch keine aktiven Spieler.')}</div></section>
- <div class="savebar"><div><small id="tallyInfo">0 Striche</small><b id="tallyTotal">0,00 €</b></div><button class="btn primary" id="tallySave">${icon('check')}Buchen</button></div></form>`);
+ <div class="savebar away"><div><small id="tallyInfo">0 Striche</small><b id="tallyTotal">0,00 €</b></div><button class="btn primary" id="tallySave">${icon('check')}Buchen</button></div></form>`);
  bindBack('more');
  if($('#tallyCatalog'))$('#tallyCatalog').onclick=()=>{showSec('catalog')};
  if(!drinks.length)return;
@@ -980,7 +984,7 @@ function tallyView(){
  $('#tallyPdf').onclick=()=>pdf('download');$('#tallyPrint').onclick=()=>pdf('open');
  if($('#tallyDrink'))$('#tallyDrink').onchange=e=>{tallyCat=+e.target.value;upd()};
  const counts=()=>$$('.tcount').map(i=>[+i.dataset.id,Math.max(0,parseInt(i.value,10)||0)]).filter(([,n])=>n>0);
- const upd=()=>{const c=drinks.find(x=>x.id===tallyCat),n=counts().reduce((s,[,q])=>s+q,0);$('#tallyInfo').textContent=`${n} Strich${n===1?'':'e'} · ${counts().length} Spieler`;$('#tallyTotal').textContent=eur(n*(c?.cents||0));$('#tallySave').disabled=!n};
+ const upd=()=>{const c=drinks.find(x=>x.id===tallyCat),n=counts().reduce((s,[,q])=>s+q,0);$('#tallyInfo').textContent=`${n} Strich${n===1?'':'e'} · ${counts().length} Spieler`;$('#tallyTotal').textContent=eur(n*(c?.cents||0));$('#tallySave').disabled=!n;$('#tallyForm .savebar').classList.toggle('away',!n)};
  $$('.tstep [data-t]').forEach(b=>b.onclick=()=>{const i=$(`.tcount[data-id="${b.dataset.id}"]`);i.value=Math.max(0,(parseInt(i.value,10)||0)+(+b.dataset.t));upd()});
  $$('.tcount').forEach(i=>{i.oninput=upd;i.onfocus=()=>i.select()});upd();
  $('#tallyForm').onsubmit=async e=>{e.preventDefault();const cs=counts();if(!cs.length)return;const btn=$('#tallySave');btn.disabled=true;
@@ -1106,7 +1110,7 @@ const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal
 
 function settingsSections(){
  const sec=SETTINGS_SECS.find(x=>x[0]===settingsSec);
- if(sec){$('.pagehead h1').textContent=sec[2];const p=$('.pagehead p');if(p)p.textContent='Verwaltung'}
+ if(sec){$('.pagehead h1').textContent=sec[2];const p=$('.pagehead p');if(p)p.textContent='Verwaltung';$$('#content .cols section.panel>.panel-head>h2').forEach(h=>{const ph=h.parentElement;if(h.textContent.trim()===sec[2]&&ph.children.length===1)ph.hidden=true})}
  else{$('.pagehead h1').textContent='Verwaltung';const p=$('.pagehead p');if(p)p.textContent='Wähle einen Bereich.'}
  const cols=$('#content > .cols');
  $$('#content .cols section.panel').forEach(el=>{const t=(el.querySelector('h2,summary')?.textContent||'').trim();const g=SETTINGS_SECS.find(x=>x[4].some(h=>t.startsWith(h)));el.hidden=!sec||!g||g!==sec});
@@ -1134,8 +1138,8 @@ ${teamsPanel()}${syncPanel()}
   ${field('Hell oder dunkel','<div class="segmented">'+[['system','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([k,l])=>`<label><input type="radio" name="mode" value="${k}" ${Theme.get().mode===k?'checked':''}><span>${l}</span></label>`).join('')+'</div>')}
   <div class="field"><label>Logo</label><div class="logo-edit"><img class="clublogo" src="${logoSrc()}" alt="Aktuelles Logo"><div class="muted small">Erscheint in der Kopfzeile, auf dem Sperrbildschirm, im PDF-Bericht und als App-Symbol, wenn du die Seite auf dem iPhone zum Home-Bildschirm hinzufügst. Ist die App schon auf dem Home-Bildschirm, sie dort einmal entfernen und neu hinzufügen.</div></div>
   <div class="btnrow"><label class="btn">${icon('upload')}Eigenes Logo hochladen<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>${Theme.get().logo?'<button class="btn ghost" id="logoReset">Standardlogo</button>':''}</div></div></section>
- <section class="panel"><div class="panel-head"><h2>${icon('lock')}PIN-Sperre</h2></div><p class="muted" id="pinState">…</p><div class="btnrow" id="pinActions"></div></section>
- <section class="panel"><div class="panel-head"><h2>${icon('shield')}Sicherungen</h2></div>${cloudSafe()?`<div class="notice">${icon('shield')}<div>Die Cloud-Synchronisation ist aktiv. Deine Daten liegen damit zusätzlich verschlüsselt in der Cloud. Eine Sicherungsdatei ist trotzdem gut, z. B. einmal pro Saison.</div></div>`:'<p class="muted">Die Daten liegen nur in diesem Browser. Wenn Website-Daten gelöscht werden oder du das Gerät wechselst, brauchst du eine Sicherungsdatei.</p>'}
+ <section class="panel"><div class="panel-head"><h2>${icon('lock')}PIN-Sperre</h2></div><p class="muted small" id="pinState">…</p><div class="btnrow" id="pinActions"></div></section>
+ <section class="panel"><div class="panel-head"><h2>${icon('shield')}Sicherungen</h2></div>${cloudSafe()?`<div class="notice">${icon('shield')}<div>Die Cloud-Synchronisation ist aktiv. Deine Daten liegen damit zusätzlich verschlüsselt in der Cloud. Eine Sicherungsdatei ist trotzdem gut, z. B. einmal pro Saison.</div></div>`:'<p class="muted small">Die Daten liegen nur in diesem Browser. Wenn Website-Daten gelöscht werden oder du das Gerät wechselst, brauchst du eine Sicherungsdatei.</p>'}
   <div class="summary-box"><span>Letzte heruntergeladene Sicherung</span><b>${state.lastExport?esc(state.lastExport.replace('T',', ').slice(0,17))+' Uhr':'noch keine'}</b></div>
   <div class="btnrow"><button class="btn primary" id="downloadBackup">${icon('download')}Sicherung herunterladen</button><button class="btn" id="csvExport">CSV exportieren</button></div>
   <label class="btn ghost filebtn">${icon('upload')}Sicherung oder Tabelle übernehmen<input type="file" id="restoreFile" accept=".json,.xlsx,.csv,.sqlite,application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
@@ -1234,12 +1238,12 @@ async function startSync(){
 function syncPanel(){
  if(typeof Sync==='undefined')return '';
  const st=Sync.status(),def=Sync.defaultServer();
- if(!st)return `<section class="panel" id="syncPanel"><div class="panel-head"><h2>Cloud-Synchronisation</h2>${soGehts('sync')}</div>
+ if(!st)return `<section class="panel" id="syncPanel"><div class="panel-head"><h2>${icon('sync')}Cloud-Synchronisation</h2>${soGehts('sync')}</div>
   <p class="muted small">Standardmäßig liegen alle Daten nur auf diesem Gerät. Mit der Cloud-Synchronisation nutzt ihr die Kasse auf mehreren Handys, z. B. mit einem Co-Kassenwart. Die Daten werden vorher auf dem Gerät verschlüsselt. Ohne den Sync-Code kann niemand sie lesen.</p>
   <details ${def.url?'':'open'} class="syncserver"><summary>${def.url?'Eigenen Server verwenden (optional)':'Server'}</summary>${field('Supabase Project URL',`<input id="syncUrl" inputmode="url" autocomplete="off" placeholder="https://xyz.supabase.co" value="${esc(def.url)}">`)}${field('Anon / publishable key',`<input id="syncKey" autocomplete="off" value="${esc(def.key)}">`)}<p class="muted small">${def.url?'Nur nötig, wenn ihr einen eigenen Supabase-Server nutzen wollt. Sonst einfach „Einschalten“ tippen.':'Einmalig ein kostenloses Supabase-Projekt anlegen und das Einrichtungs-Skript ausführen (siehe README).'}</p></details>
   <div class="btnrow"><button class="btn primary" id="syncCreate">${icon('upload')}Einschalten</button><button class="btn" id="syncJoin">Mit Sync-Code verbinden</button></div></section>`;
  const when=st.last?new Date(st.last).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'noch nie';
- return `<section class="panel" id="syncPanel"><div class="panel-head"><h2>Cloud-Synchronisation</h2><span class="ph-actions">${soGehts('sync')}<span class="pill ${st.error?'warn':'ok'}">${st.error?'Problem':'Aktiv'}</span></span></div>
+ return `<section class="panel" id="syncPanel"><div class="panel-head"><h2>${icon('sync')}Cloud-Synchronisation</h2><span class="ph-actions">${soGehts('sync')}<span class="pill ${st.error?'warn':'ok'}">${st.error?'Problem':'Aktiv'}</span></span></div>
   <p class="muted small">Zuletzt synchronisiert: ${when}${st.pending?` · ${st.pending} Änderung${st.pending===1?'':'en'} warten auf Übertragung`:''}</p>${st.error?`<p class="error-text">${esc(st.error)}</p>`:''}
   <div class="btnrow"><button class="btn primary" id="syncNowBtn">Jetzt synchronisieren</button><button class="btn" id="syncShare">Gerät hinzufügen</button></div>
   <p class="muted small inirow">Deine Initialen an Buchungen: <b>${esc(myInitials()||'noch keine')}</b> <button class="textbtn" id="syncIni">${myInitials()?'Ändern':'Festlegen'}</button></p>
