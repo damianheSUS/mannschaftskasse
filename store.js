@@ -193,6 +193,12 @@ const Store=(()=>{
         if(b.recategorize){const cat=unit==='Getränke'?'Getränke':'Strafen';let n=0;for(const e of d.entries)if(e.kind==='charge'&&(e.label===c.name||e.label===name)&&['Strafen','Getränke'].includes(e.category)&&e.category!==cat){e.category=cat;n++}v.recategorized=n}
         const {recategorized,...keep}=v;Object.assign(c,keep);b={...b,recategorized:recategorized||0}}
       else d.catalog.push({id:nextId(d,'catalog'),...v});
+    }else if(action==='catalog_link'){
+      // Schnell-Zuordnung: Kontext (Training/Spiel/Beides) und ob die Strafe im Strafe-melden-Link erscheint
+      const c=d.catalog.find(c=>c.id===+b.id);if(!c)throw Error('Katalogeintrag nicht gefunden.');
+      if('context' in b){if(!['Beides','Training','Spiel'].includes(b.context))throw Error('Ungültiger Kontext.');c.context=b.context}
+      if('link' in b){if(b.link)delete c.noLink;else c.noLink=1}
+      b={id:c.id,name:c.name,context:c.context,link:!c.noLink};
     }else if(action==='settings'){
       const team=clean(b.team,100),season=validMonth(b.season);if(!team)throw Error('Bitte den Mannschaftsnamen eingeben.');
       d.meta.team=team;d.meta.season=season;
