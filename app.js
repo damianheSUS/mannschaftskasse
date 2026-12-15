@@ -1086,7 +1086,7 @@ const rlLink=()=>typeof RL!=='undefined'&&state&&!state.empty?state.meta.reportL
 function rlRoster(){
  const ps=state.players.filter(p=>p.active).sort((a,b)=>a.name.localeCompare(b.name,'de')),sn=shortNames(ps),logo=Theme.get().logo;
  return {v:1,team:state.meta.team,palette:Theme.get().palette,logo:logo&&logo.length<250000?logo:null,players:ps.map(p=>({i:p.id,n:sn.get(p.id)})),
-  fines:usageSorted(state.catalog.filter(c=>c.active)).map(c=>{const k=CAT_COLORS.find(x=>x[0]===c.color);return {i:c.id,n:c.name,c:c.cents,ic:catIcon(c),b:k?[k[2],k[3]]:c.unit==='Getränke'?'drink':'fine'}})};
+  fines:usageSorted(state.catalog.filter(c=>c.active)).map(c=>{const k=CAT_COLORS.find(x=>x[0]===c.color);return {i:c.id,n:c.name,c:c.cents,ic:catIcon(c),x:['Training','Spiel'].includes(c.context)?c.context:'Beides',b:k?[k[2],k[3]]:c.unit==='Getränke'?'drink':'fine'}})};
 }
 // Liste für die Meldeseite aktuell halten (nur hochladen, wenn sich Namen, Strafen, Farben oder Logo geändert haben)
 function rlPublishSoon(){clearTimeout(rlPubT);rlPubT=setTimeout(async()=>{const l=rlLink();if(!l||!navigator.onLine)return;
@@ -1113,7 +1113,7 @@ function rlInboxPanel(){
  const chk=rlCheck(),n=[...chk.values()].reduce((s,x)=>s+[...x.info.values()].filter(i=>i.on).length,0);
  return `<section class="panel rl-inbox" id="rlInbox"><div class="panel-head"><h2>Neue Meldungen</h2><span class="pill">${inbox.length}</span></div>
  <p class="muted small">Aus der WhatsApp-Gruppe. Durchgestrichene Namen werden nicht gebucht, antippen schaltet um.</p>
- <div class="rl-items">${[...chk.values()].map(({r,cat,info})=>`<div class="rl-item" data-rid="${r.rid}"><div class="rl-top"><span class="${catBadge(cat||{})}">${fi(cat?catIcon(cat):'whistle')}</span><span class="row-main"><b>${esc(r.fn)}</b><small>${cat?eur(cat.cents)+' · ':''}von ${esc(r.byn||'?')} · ${rlWhen(r)}${r.d!==r.at.slice(0,10)&&r.d!==today()?' · für '+r.d.split('-').reverse().join('.'):''}</small></span><button type="button" class="textbtn small danger-text" data-strike="${r.rid}">Streichen</button></div>
+ <div class="rl-items">${[...chk.values()].map(({r,cat,info})=>`<div class="rl-item" data-rid="${r.rid}"><div class="rl-top"><span class="${catBadge(cat||{})}">${fi(cat?catIcon(cat):'whistle')}</span><span class="row-main"><b>${esc(r.fn)}</b><small>${r.ctx?esc(r.ctx)+' · ':''}${cat?eur(cat.cents)+' · ':''}von ${esc(r.byn||'?')} · ${rlWhen(r)}${r.d!==r.at.slice(0,10)&&r.d!==today()?' · für '+r.d.split('-').reverse().join('.'):''}</small></span><button type="button" class="textbtn small danger-text" data-strike="${r.rid}">Streichen</button></div>
   ${r.note?`<p class="small rl-note">„${esc(r.note)}“</p>`:''}${cat?'':'<p class="small error-text">Diese Strafe gibt es nicht mehr im Katalog. Bitte streichen oder selbst erfassen.</p>'}
   <div class="rl-ps">${[...info.values()].map(i=>`<button type="button" class="pchip rl-p${i.on?' on':''}" data-pid="${i.p.id}" aria-pressed="${i.on}" ${cat?'':'disabled'}>${esc(shortNames(state.players.filter(p=>p.active)).get(i.p.id)||i.p.name)}${i.dup?`<em>${i.dup}</em>`:''}</button>`).join('')||'<span class="muted small">Spieler nicht mehr aktiv.</span>'}</div></div>`).join('')}</div>
  <button type="button" class="btn primary wide" id="rlTake" ${rlBusy?'disabled':''}>${icon('check')}${n?`${n} ${n===1?'Strafe':'Strafen'} buchen`:'Alle streichen'}</button></section>`;
@@ -1136,7 +1136,7 @@ async function rlTake(){const l=rlLink();if(!l||rlBusy)return;rlBusy=true;$('#rl
   // Erst auf dem Server als erledigt markieren: Was ein zweiter Kassenwart schon übernommen hat, kommt nicht zurück und wird nicht doppelt gebucht.
   const got=book.length?new Set(await RL.done(l,book.map(x=>x.r.rid),'b')):new Set();
   for(const {r,cat,info} of book){if(!got.has(r.rid))continue;const ids=[...info.values()].filter(i=>i.on).map(i=>i.p.id);
-   try{await post('charge',{date:r.d,context:cat.context==='Spiel'||cat.context==='Training'?cat.context:ctxFor(r.d),catalog:cat.id,quantity:1,note:('Gemeldet von '+(r.byn||'?')+(r.note?' · '+r.note:'')).slice(0,300),players:ids});n+=ids.length}catch(e){err=e}}
+   try{await post('charge',{date:r.d,context:['Training','Spiel'].includes(r.ctx)?r.ctx:cat.context==='Spiel'||cat.context==='Training'?cat.context:ctxFor(r.d),catalog:cat.id,quantity:1,note:('Gemeldet von '+(r.byn||'?')+(r.note?' · '+r.note:'')).slice(0,300),players:ids});n+=ids.length}catch(e){err=e}}
   if(strike.length)await RL.done(l,strike.map(x=>x.r.rid),'x');
   const doneIds=new Set([...got,...strike.map(x=>x.r.rid)]);inbox=inbox.filter(x=>!doneIds.has(x.rid));for(const k of doneIds)rlPick.delete(k);
  }catch(e){err=e}

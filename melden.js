@@ -12,7 +12,7 @@ const icon=n=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]|
 const store={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 function toast(text,error=false){const t=$('#toast');try{t.hidePopover()}catch{}try{t.showPopover()}catch{}t.innerHTML=(error?icon('alert'):icon('check'))+`<span>${esc(text)}</span>`;t.className='show'+(error?' error':'');clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='',error?6000:2600)}
 const link=RL.parse(location.hash);
-let roster=null,reports=[],me=null,cat=null,picked=new Set(),note='',busy=false,meEdit=false;
+let roster=null,reports=[],me=null,cat=null,ctx=(()=>{const w=new Date().getDay();return w===0||w===6?'Spiel':'Training'})(),picked=new Set(),note='',busy=false,meEdit=false;
 const kMe=()=>'mk-rl-me-'+link.id,kMine=()=>'mk-rl-mine-'+link.id;
 function theme(){
   try{const dark=matchMedia('(prefers-color-scheme: dark)').matches,p=Theme.PALETTES.find(x=>x.key===roster?.palette)||Theme.PALETTES[0],t=Theme.tokens(p,dark),root=document.documentElement;
@@ -46,8 +46,9 @@ function render(soft){
   const y=soft?scrollY:0,q=soft&&$('#rlSearch')?$('#rlSearch').value:'';
   $('#content').innerHTML=head(`<p class="rl-me">Du bist <b>${esc(meName())}</b> · <button type="button" class="textbtn" id="rlMe">Ändern</button></p>`)+
   `<form id="rlForm" class="charge"><section class="panel"><div class="panel-head"><h2><span class="stepno">1</span>Was ist passiert?</h2></div>
+   <div class="segmented rl-ctx" role="radiogroup" aria-label="Training oder Spiel">${['Training','Spiel'].map(k=>`<label><input type="radio" name="rlctx" value="${k}" ${ctx===k?'checked':''}><span>${k}</span></label>`).join('')}</div>
    ${fines.length>8?`<div class="searchbox catsearch">${icon('search')}<input id="rlSearch" type="search" placeholder="Strafe suchen" aria-label="Strafe suchen" autocomplete="off" enterkeyhint="done" value="${esc(q)}"></div>`:''}
-   <div class="tiles">${fines.map(f=>`<button type="button" class="tile${f.i===cat?' on':''}" data-cat="${f.i}" data-name="${esc(f.n.toLowerCase())}" aria-pressed="${f.i===cat}"><span class="${badge(f)}">${fi(f.ic)}</span><span class="tile-main"><b>${esc(f.n)}</b><small>${eur(f.c)}</small></span></button>`).join('')}</div>
+   <div class="tiles">${fines.map(f=>`<button type="button" class="tile${f.i===cat?' on':''}" data-x="${esc(f.x||'Beides')}" data-cat="${f.i}" data-name="${esc(f.n.toLowerCase())}" aria-pressed="${f.i===cat}"><span class="${badge(f)}">${fi(f.ic)}</span><span class="tile-main"><b>${esc(f.n)}</b><small>${eur(f.c)}</small></span></button>`).join('')}</div>
    <p class="muted small" id="rlNone" hidden>Nichts gefunden.</p>
    <div class="metarow"><button type="button" class="metapill" id="rlAddNote" ${note?'hidden':''}>${icon('plus')}Notiz</button></div>
    <div id="rlNoteWrap" ${note?'':'hidden'}><div class="field"><label for="rlNote">Notiz (optional)</label><input id="rlNote" maxlength="200" placeholder="z. B. Gegner oder was passiert ist" value="${esc(note)}"></div></div></section>
@@ -64,7 +65,7 @@ function listPanel(){
   const st=r=>r.status==='b'?'<span class="pill ok">Gebucht</span>':r.status==='x'?'<span class="pill">Gestrichen</span>':mine[r.rid]?`<button type="button" class="textbtn small" data-undo="${r.rid}">Zurückziehen</button>`:'<span class="pill">Offen</span>';
   const time=r=>new Date(r.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
   return `<section class="panel"><div class="panel-head"><h2>Schon gemeldet</h2><span class="muted small">letzte 20 Stunden</span></div>
-  <div class="list">${rows.map(r=>{const f=roster.fines.find(x=>x.i===r.f)||{n:r.fn,ic:'whistle',b:'fine'};return `<div class="row rl-row${r.status==='x'?' struck':''}"><span class="${badge(f)}">${fi(f.ic)}</span><span class="row-main"><b>${esc(r.fn)}</b><small>${esc((r.pn||[]).join(', '))} · von ${esc(r.byn||'?')} · ${time(r)}${r.note?' · '+esc(r.note):''}</small></span>${st(r)}</div>`}).join('')||'<div class="empty">Heute wurde noch nichts gemeldet.</div>'}</div></section>
+  <div class="list">${rows.map(r=>{const f=roster.fines.find(x=>x.i===r.f)||{n:r.fn,ic:'whistle',b:'fine'};return `<div class="row rl-row${r.status==='x'?' struck':''}"><span class="${badge(f)}">${fi(f.ic)}</span><span class="row-main"><b>${esc(r.fn)}</b><small>${r.ctx?esc(r.ctx)+' · ':''}${esc((r.pn||[]).join(', '))} · von ${esc(r.byn||'?')} · ${time(r)}${r.note?' · '+esc(r.note):''}</small></span>${st(r)}</div>`}).join('')||'<div class="empty">Heute wurde noch nichts gemeldet.</div>'}</div></section>
   <p class="muted small rl-foot">Hier siehst du nur Vornamen und Strafen. Beträge und Kontostände sieht nur die Kasse. Gemeldete Strafen bucht der Kassenwart erst nach Prüfung.</p>`;
 }
 // Bereits heute gemeldet (nicht gestrichen): gleiche Strafe, gleicher Spieler
@@ -80,11 +81,13 @@ function update(){
   $('#rlSend').disabled=!f||!ids.length||busy;
   $('.savebar').classList.toggle('away',!ids.length);
 }
-function filter(){const s=$('#rlSearch');if(!s)return;const q=s.value.trim().toLowerCase();let n=0;$$('.tile').forEach(t=>{t.hidden=!!q&&!t.dataset.name.includes(q)&&+t.dataset.cat!==cat;if(!t.hidden)n++});$('#rlNone').hidden=n>0}
+const fits=f=>!f.x||f.x==='Beides'||f.x===ctx;
+function filter(){const q=($('#rlSearch')?.value||'').trim().toLowerCase();let n=0;$$('.tile').forEach(t=>{const x=t.dataset.x;t.hidden=(x!=='Beides'&&x!==ctx)||(!!q&&!t.dataset.name.includes(q)&&+t.dataset.cat!==cat);if(!t.hidden)n++});$('#rlNone').hidden=n>0;$('#rlNone').textContent=q?'Nichts gefunden.':'Keine Strafen für '+ctx+' im Katalog.'}
 function bind(){
   $('#rlMe').onclick=()=>{meEdit=true;whoView()};
   $$('.tile').forEach(t=>t.onclick=()=>{cat=+t.dataset.cat===cat?null:+t.dataset.cat;navigator.vibrate?.(8);update()});
   if($('#rlSearch'))$('#rlSearch').oninput=filter;
+  $$('input[name=rlctx]').forEach(i=>i.onchange=()=>{ctx=i.value;const f=roster.fines.find(x=>x.i===cat);if(f&&!fits(f))cat=null;navigator.vibrate?.(8);const tl=$('.tiles');if(tl)tl.scrollTop=0;filter();update()});
   $('#rlAddNote').onclick=()=>{$('#rlAddNote').hidden=true;$('#rlNoteWrap').hidden=false;$('#rlNote').focus()};
   $('#rlNote').oninput=e=>{note=e.target.value};
   $('.chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;e.preventDefault();const id=+c.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);navigator.vibrate?.(8);update()});
@@ -94,7 +97,7 @@ function bind(){
 async function send(e){
   e.preventDefault();const f=roster.fines.find(x=>x.i===cat),ids=[...picked].filter(player);if(!f||!ids.length||busy)return;
   busy=true;update();
-  const r={v:1,d:today(),f:f.i,fn:f.n,p:ids,pn:ids.map(id=>player(id).n),by:me.i||null,byn:meName(),note:note.trim().slice(0,200)};
+  const r={v:1,d:today(),ctx,f:f.i,fn:f.n,p:ids,pn:ids.map(id=>player(id).n),by:me.i||null,byn:meName(),note:note.trim().slice(0,200)};
   try{const {id,undo}=await RL.send(link,r);const mine=store.get(kMine())||{};mine[id]=undo;for(const k of Object.keys(mine).slice(0,-50))delete mine[k];store.set(kMine(),mine);
     reports.push({...r,rid:id,status:null,at:new Date().toISOString()});cat=null;picked.clear();note='';busy=false;render();scrollTo({top:0,behavior:'smooth'});navigator.vibrate?.([10,40,10]);toast(`${f.n} gemeldet. Danke!`)}
   catch(err){busy=false;update();toast(err.message==='offline'?'Keine Verbindung. Bitte gleich nochmal tippen.':err.message,true)}
