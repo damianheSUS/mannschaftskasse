@@ -546,6 +546,33 @@ const Store=(()=>{
     if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
   }
 
+  // Strafenkatalog als PDF (A4, mit Logo)
+  function catalogPdf(mode='download',opt={}){
+    const brand=opt.brand||'#2a166f',zebra=opt.zebra||'#f4f3fb',logo=opt.logo||null;
+    const act=data.catalog.filter(c=>c.active),{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});
+    const unit=c=>({'fix':'je Vorkommnis','Anzahl':'je Einheit','Getränke':'je Getränk'})[c.unit]||c.unit;
+    doc.setProperties({title:'Strafenkatalog',author:data.meta.team});
+    if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(brand);doc.text(data.meta.team,30,40);
+    doc.setFontSize(22);doc.setTextColor('#14122b');doc.text('Strafenkatalog',30,70);
+    const s=data.meta.season||'';doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text((s?'Saison '+s.slice(0,4)+'/'+String(+s.slice(0,4)+1).slice(2)+' · ':'')+'Stand '+new Date().toLocaleDateString('de-DE'),30,88);
+    const st={font:'helvetica',fontSize:10,cellPadding:{top:4,bottom:4,left:6,right:6},textColor:'#14122b',lineWidth:0};
+    let y=108;
+    for(const k of ['Strafen','Getränke']){
+      const xs=act.filter(c=>(c.unit==='Getränke'?'Getränke':'Strafen')===k).sort((a,b)=>a.name.localeCompare(b.name,'de'));if(!xs.length)continue;
+      doc.autoTable({startY:y,margin:{left:30,right:30,bottom:40},head:[[k,'Berechnung','Betrag']],body:xs.map(c=>[c.name+(c.note?'\n'+c.note:''),unit(c),euro(c.cents)]),styles:st,
+        headStyles:{fillColor:brand,textColor:'#ffffff',fontStyle:'bold'},alternateRowStyles:{fillColor:zebra},
+        columnStyles:{1:{cellWidth:110,textColor:'#6a6884'},2:{cellWidth:80,halign:'right',fontStyle:'bold'}},didParseCell:d=>{if(d.section==='head'&&d.column.index===2)d.cell.styles.halign='right'}});
+      y=doc.lastAutoTable.finalY+22;
+    }
+    if(data.meta.paypal){doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor('#6a6884');doc.text('Zahlen per PayPal: '+data.meta.paypal.replace(/^https?:\/\/(www\.)?/,''),30,Math.min(y+4,800))}
+    const pages=doc.getNumberOfPages();
+    for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor('#6a6884');doc.text('teamtaler · Strafenkatalog',30,822);doc.text('Seite '+i,565,822,{align:'right'})}
+    const name='Strafenkatalog_'+String(data.meta.team||'').replace(/\W+/g,'_')+'.pdf';
+    if(mode==='file')return new File([doc.output('blob')],name,{type:'application/pdf'});
+    if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
+  }
+
   // Getränke-Strichliste zum Ausdrucken (A4, mit Logo)
   // jsPDF erst laden, wenn ein PDF gebraucht wird (spart beim Start ~400 KB)
   let pdfP=null;
@@ -585,5 +612,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {pdfLib,tallyPdf,teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {pdfLib,tallyPdf,catalogPdf,teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();
