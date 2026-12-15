@@ -359,11 +359,11 @@ function overview(){
   <div class="hero-stats"><div><span>Eingezahlt</span><b>${eur(sum(payments))}</b></div><div><span>${hasOpening?'Kassenbestand':'Geldbewegungen'}</span><b>${eur(balance)}</b></div></div></section>`+
  installPanel()+startPanel()+(backupDue()&&!startPanel()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
  (!hasOpening?notice('Für den echten Kassenbestand fehlt noch der Anfangsbestand. <button class="textbtn" id="setOpening">Anfangsbestand eintragen</button>'):'')+
- birthdayPanel()+`<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer muss noch zahlen?</h2><button class="textbtn" id="allPlayers">Alle</button></div>${debtors.length?`<div class="bulkrow"><button class="btn primary" id="bulkRemind">${icon('send')}Alle erinnern (${debtors.length})</button><button class="btn" id="debtImg">${icon('share')}Als Bild</button></div>`:''}
+ birthdayPanel()+`<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer muss noch zahlen?</h2><button class="textbtn" id="allPlayers">Alle</button></div>${debtors.length?`<div class="bulkrow"><button class="btn primary" id="bulkRemind">${icon('send')}Alle erinnern (${debtors.length})</button><button class="btn" id="debtImg">${icon('share')}Als PDF</button></div>`:''}
   <div class="list">${debtors.slice(0,8).map(p=>`<button class="row account" data-id="${p.id}">${avatar(p.name,p.photo||photoOf(p.id))}<span class="row-main"><b>${esc(p.name)}</b></span><span class="amount warn">${eur(p.open)}</span>${icon('chevron','chev')}</button>`).join('')||empty('Alles ausgeglichen. Niemand hat etwas offen.')}</div></section>
  <section class="panel"><div class="panel-head"><h2>Zuletzt erfasst</h2><button class="textbtn" id="goRecent">Alle</button></div><div class="list">${recent.map(entryRow).join('')||empty('Noch keine Buchungen.')}</div></section></div>
  <button class="report-link" id="goClose">${icon('flag')}<span><b>Monatsabschluss</b><small>Prüfen, erinnern, Bericht teilen, sichern</small></span>${icon('chevron','chev')}</button>`;
- if($('#bulkRemind'))$('#bulkRemind').onclick=()=>bulkRemind();if($('#debtImg'))$('#debtImg').onclick=()=>debtorImage(debtors);$('#newCharge').onclick=()=>show('charge');if($('#syncBtn'))$('#syncBtn').onclick=syncTap;$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goClose').onclick=()=>closeMonthDialog();$('#goRecent').onclick=()=>show('recent');
+ if($('#bulkRemind'))$('#bulkRemind').onclick=()=>bulkRemind();if($('#debtImg'))$('#debtImg').onclick=()=>debtorPdf(debtors);$('#newCharge').onclick=()=>show('charge');if($('#syncBtn'))$('#syncBtn').onclick=syncTap;$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goClose').onclick=()=>closeMonthDialog();$('#goRecent').onclick=()=>show('recent');
  if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;bindStartPanel();bindInstall();
  $$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;show('players')});bindEntries();
 }
@@ -654,7 +654,7 @@ function helpSheet(k){
 }
 const soGehts=k=>`<button type="button" class="textbtn small sogehts" data-howto="${k}">${icon('play')}So geht's</button>`;
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-howto]');if(b){e.preventDefault();helpSheet(b.dataset.howto)}});
-// ---------- Offene Beträge als Bild für die WhatsApp-Gruppe ----------
+// ---------- Bildkarten (Kontoauszug, Saisonbilanz) für die WhatsApp-Gruppe ----------
 // Schlichte Bildkarte (wie der Monatsbericht) zum Teilen per WhatsApp
 async function shareCard({title,sub,hero,heroLabel,rows=[],total,foot,file}){
  try{
@@ -687,6 +687,11 @@ function playerCard(p){
  const rows=shown.map(e=>[labelOf(e)+(e.quantity>1?` (${e.quantity}×)`:''),eur(e.cents-paid(e.id)),shortDate(e.date)]);if(n>shown.length)rows.push([`und ${n-shown.length} weitere`,eur(open.slice(12).reduce((s,e)=>s+e.cents-paid(e.id),0))]);
  shareCard({title:p.name,sub:'Kontoauszug · Stand '+dateLabel(today())+' · Saison '+seasonLbl(season),rows,total:['Offen',eur(openAmount(open))],foot:n?(state.meta.paypal?'Bitte zahlen: '+state.meta.paypal.replace(/^https?:\/\/(www\.)?/,''):'Bitte bei der Mannschaftskasse begleichen.'):'Alles bezahlt. Danke!',file:'Kontoauszug_'+p.name.replace(/\W+/g,'_')+'.png'});
 }
+async function debtorPdf(list){
+ try{const opt={...Theme.pdfColors(),logo:await pdfPrep(),season:season.slice(0,4)+'/'+String(+season.slice(0,4)+1).slice(2)},f=Store.debtorsPdf(list,'file',opt);
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Offene Beträge'});return}catch(e){if(e.name==='AbortError')return}}
+  Store.debtorsPdf(list,'download',opt);toast('PDF gespeichert')}catch(e){toast(e.message||'Das PDF konnte nicht erstellt werden.',true)}
+}
 async function catalogCard(){
  try{const opt={...Theme.pdfColors(),logo:await pdfPrep()},f=Store.catalogPdf('file',opt);
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Strafenkatalog'});return}catch(e){if(e.name==='AbortError')return}}
@@ -701,22 +706,6 @@ function seasonCardData(cur){
  const bal=activeEntries().filter(e=>!e.transfer&&['opening','income','expense','payment'].includes(e.kind)).reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0);
  const rows=[['Strafen',eur(sum(pen))],['Getränke',eur(sum(drk))],['Eingezahlt',eur(sum(pays))],king?['Strafenkönig: '+name(king.k),eur(king.c)]:null,thirst?['Durstigster: '+name(thirst.k),eur(thirst.c)]:null,topFine?['Häufigste Strafe: '+topFine.k,topFine.q+'×']:null].filter(Boolean);
  return ({title:'Saisonbilanz '+seasonLbl(cur),sub:es.length+' Buchungen · '+new Set(es.map(e=>e.player)).size+' Spieler',hero:eur(sum(es)),heroLabel:'Gebucht in der Saison',rows,total:['Kassenstand',eur(bal)],file:'Saisonbilanz_'+cur.slice(0,4)+'.png'});
-}
-async function debtorImage(list){
- try{
-  const W=1080,P=64,RH=78,top=250,H=top+list.length*RH+190,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-  const col=Theme.pdfColors(),font=(w,s)=>`${w} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
-  x.fillStyle='#ffffff';x.fillRect(0,0,W,H);x.fillStyle=col.brand;x.fillRect(0,0,W,200);
-  try{const src=await Theme.pdfLogo();if(src){const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=src});const h=112,w=Math.min(160,img.width*h/img.height);x.fillStyle='#ffffff';x.beginPath();x.roundRect?x.roundRect(W-P-w-16,28,w+32,h+32,28):x.rect(W-P-w-16,28,w+32,h+32);x.fill();x.drawImage(img,W-P-w,44,w,h)}}catch{}
-  x.fillStyle='#ffffff';x.font=font(600,34);x.fillText(state.meta.team,P,78);x.font=font(800,60);x.fillText('Offene Beträge',P,148);
-  x.font=font(500,30);x.fillStyle='#6a6884';x.fillText('Stand '+dateLabel(today())+' · Saison '+season.slice(0,4)+'/'+String(+season.slice(0,4)+1).slice(2),P,top-14);
-  list.forEach((p,i)=>{const y=top+i*RH;if(i%2===0){x.fillStyle=col.zebra;x.fillRect(P-20,y,W-2*P+40,RH)}x.fillStyle='#14122b';x.font=font(600,36);x.fillText(p.name,P,y+50);x.textAlign='right';x.fillStyle='#b4441b';x.font=font(700,36);x.fillText(eur(p.open),W-P,y+50);x.textAlign='left'});
-  const y=top+list.length*RH+20;x.fillStyle=col.soft;x.fillRect(P-20,y,W-2*P+40,RH);x.fillStyle='#14122b';x.font=font(800,38);x.fillText('Gesamt',P,y+52);x.textAlign='right';x.fillText(eur(list.reduce((s,p)=>s+p.open,0)),W-P,y+52);x.textAlign='left';
-  x.font=font(500,28);x.fillStyle='#6a6884';x.fillText(state.meta.paypal?'Bitte zahlen: '+state.meta.paypal.replace(/^https?:\/\/(www\.)?/,''):'Bitte offene Beträge bei der Mannschaftskasse begleichen.',P,y+RH+60);
-  const blob=await new Promise(r=>c.toBlob(r,'image/png')),f=new File([blob],'Offene_Betraege_'+today()+'.png',{type:'image/png'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Offene Beträge'});return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Bild gespeichert');
- }catch(e){if(e.name!=='AbortError')toast(e.message||'Das Bild konnte nicht erstellt werden.',true)}
 }
 // ---------- Monatsabschluss: Schritt für Schritt ----------
 const getClose=m=>Object.fromEntries(markOf('close-'+m).map(k=>[k,1]));

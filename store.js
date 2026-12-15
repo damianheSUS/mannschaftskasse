@@ -546,6 +546,28 @@ const Store=(()=>{
     if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
   }
 
+  // Offene Beträge als PDF (A4, mit Logo) zum Aushängen oder Teilen
+  function debtorsPdf(list,mode='download',opt={}){
+    const brand=opt.brand||'#2a166f',zebra=opt.zebra||'#f4f3fb',logo=opt.logo||null,{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});
+    doc.setProperties({title:'Offene Beträge',author:data.meta.team});
+    if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(brand);doc.text(data.meta.team,30,40);
+    doc.setFontSize(22);doc.setTextColor('#14122b');doc.text('Offene Beträge',30,70);
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text((opt.season?'Saison '+opt.season+' · ':'')+'Stand '+new Date().toLocaleDateString('de-DE'),30,88);
+    const total=list.reduce((t,p)=>t+p.open,0);
+    doc.autoTable({startY:108,margin:{left:30,right:30,bottom:40},head:[['Spieler','Offen']],body:list.map(p=>[p.name,euro(p.open)]),foot:[['Gesamt',euro(total)]],showFoot:'lastPage',
+      styles:{font:'helvetica',fontSize:11,cellPadding:{top:6,bottom:6,left:8,right:8},textColor:'#14122b',lineWidth:0},
+      headStyles:{fillColor:brand,textColor:'#ffffff',fontStyle:'bold'},footStyles:{fillColor:zebra,textColor:'#14122b',fontStyle:'bold'},alternateRowStyles:{fillColor:zebra},
+      columnStyles:{1:{cellWidth:110,halign:'right',fontStyle:'bold',textColor:'#b4441b'}},didParseCell:d=>{if(d.column.index===1&&d.section!=='body')d.cell.styles.halign='right'}});
+    const y=doc.lastAutoTable.finalY+24;doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor('#6a6884');
+    doc.text(data.meta.paypal?'Bitte zahlen per PayPal: '+data.meta.paypal.replace(/^https?:\/\/(www\.)?/,''):'Bitte bei der Mannschaftskasse begleichen.',30,Math.min(y,800));
+    const pages=doc.getNumberOfPages();
+    for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor('#6a6884');doc.text('teamtaler · Offene Beträge',30,822);doc.text('Seite '+i,565,822,{align:'right'})}
+    const name='Offene_Betraege_'+new Date().toISOString().slice(0,10)+'.pdf';
+    if(mode==='file')return new File([doc.output('blob')],name,{type:'application/pdf'});
+    if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
+  }
+
   // Strafenkatalog als PDF (A4, mit Logo)
   function catalogPdf(mode='download',opt={}){
     const brand=opt.brand||'#2a166f',zebra=opt.zebra||'#f4f3fb',logo=opt.logo||null;
@@ -612,5 +634,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {pdfLib,tallyPdf,catalogPdf,teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {pdfLib,tallyPdf,catalogPdf,debtorsPdf,teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();
