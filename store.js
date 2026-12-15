@@ -546,6 +546,35 @@ const Store=(()=>{
     if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
   }
 
+  // Kontoauszug / Saisonbilanz als PDF (A4, mit Logo), gleicher Aufbau wie die anderen PDFs
+  function cardPdf(card,mode='download',opt={}){
+    const brand=opt.brand||'#2a166f',zebra=opt.zebra||'#f4f3fb',logo=opt.logo||null,{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});
+    doc.setProperties({title:card.title,author:data.meta.team});
+    if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(brand);doc.text(data.meta.team,30,40);
+    doc.setFontSize(22);doc.setTextColor('#14122b');doc.text(card.title,30,70);
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text(card.sub||'',30,88);
+    let y=108;
+    if(card.hero){doc.setFontSize(9);doc.setTextColor('#6a6884');doc.text(card.heroLabel||'',30,y+6);doc.setFont('helvetica','bold');doc.setFontSize(26);doc.setTextColor('#14122b');doc.text(card.hero,30,y+34);doc.setFont('helvetica','normal');y+=54}
+    const st={font:'helvetica',fontSize:11,cellPadding:{top:6,bottom:6,left:8,right:8},textColor:'#14122b',lineWidth:0};
+    // Zeilen in Abschnitte teilen: ein Text allein ist eine Zwischenüberschrift
+    const parts=[];let cur={head:card.head||null,rows:[]};for(const r of card.rows||[]){if(typeof r==='string'){if(cur.rows.length||cur.head)parts.push(cur);cur={head:r,rows:[]}}else cur.rows.push(r)}parts.push(cur);
+    const wide=(card.rows||[]).some(r=>Array.isArray(r)&&r[2]);
+    parts.forEach((p,i)=>{if(!p.rows.length&&!p.head)return;const last=i===parts.length-1;
+      doc.autoTable({startY:y,margin:{left:30,right:30,bottom:40},head:p.head?[Array.isArray(p.head)?p.head:[p.head,...(wide?['']:[]),'']]:undefined,body:p.rows.map(r=>wide?[r[0],r[2]||'',r[1]]:[r[0],r[1]]),
+        foot:last&&card.total?[[card.total[0],...(wide?['']:[]),card.total[1]]]:undefined,showHead:'firstPage',showFoot:'lastPage',styles:st,
+        headStyles:{fillColor:brand,textColor:'#ffffff',fontStyle:'bold'},footStyles:{fillColor:zebra,textColor:'#14122b',fontStyle:'bold'},alternateRowStyles:{fillColor:zebra},
+        columnStyles:wide?{1:{cellWidth:70,textColor:'#6a6884',fontSize:9,halign:'right'},2:{cellWidth:90,halign:'right',fontStyle:'bold'}}:{1:{cellWidth:110,halign:'right',fontStyle:'bold'}},
+        didParseCell:d=>{if(d.column.index>0&&d.section!=='body')d.cell.styles.halign='right'}});
+      y=doc.lastAutoTable.finalY+(last?24:16)});
+    if(card.foot){doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor('#6a6884');doc.text(doc.splitTextToSize(card.foot,535),30,Math.min(y,800))}
+    const pages=doc.getNumberOfPages();
+    for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor('#6a6884');doc.text('teamtaler · '+(card.docName||card.title),30,822);doc.text('Seite '+i,565,822,{align:'right'})}
+    const name=String(card.file||'teamtaler').replace(/\.png$/i,'')+'.pdf';
+    if(mode==='file')return new File([doc.output('blob')],name,{type:'application/pdf'});
+    doc.save(name);
+  }
+
   // Offene Beträge als PDF (A4, mit Logo) zum Aushängen oder Teilen
   function debtorsPdf(list,mode='download',opt={}){
     const brand=opt.brand||'#2a166f',zebra=opt.zebra||'#f4f3fb',logo=opt.logo||null,{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});
@@ -634,5 +663,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {pdfLib,tallyPdf,catalogPdf,debtorsPdf,teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {pdfLib,tallyPdf,catalogPdf,debtorsPdf,cardPdf,teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();
