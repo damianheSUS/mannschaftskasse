@@ -656,6 +656,8 @@ body.landing .app{padding-bottom:24px}
 .cashtools{margin-top:0}
 /* PC: Mannschaftsname nicht doppelt (steht in der Seitenleiste) */
 @media (min-width:900px){.topbar #topTeam{visibility:hidden}}
+/* Desktop: Zurück-Knopf auf Unterseiten (Spielerkonto, Sonderkasse, Verwaltungsbereich), Verwaltungsbereiche in voller Breite */
+@media (min-width:900px){.pagehead>.back.sub{display:grid}.pagehead:has(.back.sub)+.profile-chips,.pagehead:has(.back.sub)+.profile-empty{margin-left:54px}.cols.single{max-width:none}}
 /* ---------- Sync-Knopf auf der Übersicht ---------- */
 .syncbtn{min-height:42px;padding:0 14px 0 12px;gap:7px;white-space:nowrap}
 @media (min-width:900px){.syncbtn{min-height:46px}}
