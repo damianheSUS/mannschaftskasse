@@ -658,3 +658,14 @@ body.landing .app{padding-bottom:24px}
 @media (min-width:900px){.topbar #topTeam{visibility:hidden}}
 /* Desktop: Zurück-Knopf auf Unterseiten (Spielerkonto, Sonderkasse, Verwaltungsbereich), Verwaltungsbereiche in voller Breite */
 @media (min-width:900px){.pagehead>.back.sub{display:grid}.pagehead:has(.back.sub)+.profile-chips,.pagehead:has(.back.sub)+.profile-empty{margin-left:54px}.cols.single{max-width:none}}
+/* ---------- Sync-Knopf auf der Übersicht ---------- */
+.syncbtn{min-height:42px;padding:0 14px 0 12px;gap:7px;white-space:nowrap}
+@media (min-width:900px){.syncbtn{min-height:46px}}
+.syncbtn .ico{width:19px;height:19px;color:var(--brand);transition:transform .35s cubic-bezier(.3,.7,.4,1.3)}
+.syncbtn:active .ico{transform:rotate(-40deg)}
+.syncbtn.busy{pointer-events:none}.syncbtn.busy .ico{animation:syncspin .8s linear infinite}
+.syncbtn.synced .ico path{stroke-dasharray:24;stroke-dashoffset:24;animation:okdraw .32s cubic-bezier(.3,.7,.3,1) forwards}
+.syncbtn.synced .ico{stroke-width:2.4}
+@keyframes syncspin{to{transform:rotate(360deg)}}
+#syncState{display:block;font-size:13px;transition:color .2s}#syncState.warn{color:var(--warn)}
+@media (prefers-reduced-motion:reduce){.syncbtn.busy .ico,.syncbtn.synced .ico path{animation:none;stroke-dashoffset:0}}

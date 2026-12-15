@@ -58,6 +58,7 @@ const ICONS={
  edit:'<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/>',
  x:'<path d="M6 6l12 12M18 6 6 18"/>',
  check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+ sync:'<path d="M19.5 10A7.8 7.8 0 0 0 5.6 7.4L4 9.3"/><path d="M4 4.8v4.5h4.5"/><path d="M4.5 14a7.8 7.8 0 0 0 13.9 2.6l1.6-1.9"/><path d="M20 19.2v-4.5h-4.5"/>',
  arrowUp:'<path d="M12 19V5M6 11l6-6 6 6"/>',arrowDown:'<path d="M12 5v14M6 13l6 6 6-6"/>',
  beer:'<path d="M5 8h10v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M15 10h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2M5 8a3 3 0 0 1 3-4 3 3 0 0 1 4.5.5A2.5 2.5 0 0 1 15 8"/>',
  whistle:'<rect x="6.5" y="3.5" width="11" height="16" rx="2" transform="rotate(12 12 11.5)"/>',
@@ -348,7 +349,7 @@ function overview(){
  const cash=activeEntries().filter(e=>!e.transfer&&['opening','income','expense','payment'].includes(e.kind));const balance=cash.reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0),hasOpening=cash.some(e=>e.kind==='opening');
  const debtors=state.players.map(p=>({...p,open:openAmount(es.filter(e=>e.player===p.id))})).filter(p=>p.open>0).sort((a,b)=>b.open-a.open);
  const recent=state.entries.filter(inSeason).slice(0,6);
- $('#content').innerHTML=head('Übersicht','',`<button class="btn primary desk-only" id="newCharge">${icon('plus')}Erfassen</button>`)+
+ $('#content').innerHTML=head('Übersicht',hasSync()?`<span id="syncState">${syncStateText()}</span>`:'',`${hasSync()?`<button class="btn syncbtn" id="syncBtn" aria-label="Jetzt synchronisieren">${icon('sync')}<span>Sync</span></button>`:''}<button class="btn primary desk-only" id="newCharge">${icon('plus')}Erfassen</button>`)+
  `<section class="hero"><div class="hero-label">Noch offen in dieser Saison</div><div class="hero-value">${eur(remaining)}</div><div class="hero-sub">${debtors.length} ${debtors.length===1?'Spieler hat':'Spieler haben'} offene Beträge</div>
   <div class="hero-stats"><div><span>Eingezahlt</span><b>${eur(sum(payments))}</b></div><div><span>${hasOpening?'Kassenbestand':'Geldbewegungen'}</span><b>${eur(balance)}</b></div></div></section>`+
  installPanel()+startPanel()+(backupDue()&&!startPanel()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
@@ -357,7 +358,7 @@ function overview(){
   <div class="list">${debtors.slice(0,8).map(p=>`<button class="row account" data-id="${p.id}">${avatar(p.name,p.photo||photoOf(p.id))}<span class="row-main"><b>${esc(p.name)}</b></span><span class="amount warn">${eur(p.open)}</span>${icon('chevron','chev')}</button>`).join('')||empty('Alles ausgeglichen. Niemand hat etwas offen.')}</div></section>
  <section class="panel"><div class="panel-head"><h2>Zuletzt erfasst</h2><button class="textbtn" id="goRecent">Alle</button></div><div class="list">${recent.map(entryRow).join('')||empty('Noch keine Buchungen.')}</div></section></div>
  <button class="report-link" id="goClose">${icon('flag')}<span><b>Monatsabschluss</b><small>Prüfen, erinnern, Bericht teilen, sichern</small></span>${icon('chevron','chev')}</button>`;
- if($('#bulkRemind'))$('#bulkRemind').onclick=()=>bulkRemind();if($('#debtImg'))$('#debtImg').onclick=()=>debtorImage(debtors);$('#newCharge').onclick=()=>show('charge');$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goClose').onclick=()=>closeMonthDialog();$('#goRecent').onclick=()=>show('recent');
+ if($('#bulkRemind'))$('#bulkRemind').onclick=()=>bulkRemind();if($('#debtImg'))$('#debtImg').onclick=()=>debtorImage(debtors);$('#newCharge').onclick=()=>show('charge');if($('#syncBtn'))$('#syncBtn').onclick=syncTap;$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goClose').onclick=()=>closeMonthDialog();$('#goRecent').onclick=()=>show('recent');
  if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;bindStartPanel();bindInstall();
  $$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;show('players')});bindEntries();
 }
@@ -451,7 +452,7 @@ function chargeView(){
  const dateLabel=d=>{if(!d)return 'Datum';const t=new Date(today()+'T12:00'),x=new Date(d+'T12:00'),n=Math.round((t-x)/864e5);return n===0?'Heute':n===1?'Gestern':x.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})};
  const showMeta=()=>{$('#dateText').textContent=dateLabel($('#chargeDate').value);$('#ctxText').textContent=$('#ctxSel').value};
  let ctxTouched=!!keep;$('#ctxSel').addEventListener('change',()=>{ctxTouched=true;showMeta()});
- $('#chargeDate').addEventListener('change',e=>{if(!ctxTouched&&e.target.value)$('#ctxSel').value=ctxFor(e.target.value);showMeta()});showMeta();
+ $('#chargeDate').addEventListener('click',e=>{try{e.target.showPicker()}catch{}});$('#chargeDate').addEventListener('change',e=>{if(!ctxTouched&&e.target.value)$('#ctxSel').value=ctxFor(e.target.value);showMeta()});showMeta();
  $$('.notesug').forEach(b=>b.onclick=()=>{$('#chargeNote').value=b.textContent;$$('.notesug').forEach(x=>x.classList.toggle('on',x===b))});
  const selected=()=>$$('input[name="players"]:checked').map(i=>+i.value);
  const extras=()=>$$('.extrarow').map(r=>({catalog:r.querySelector('select').value,quantity:r.querySelector('input').value})).filter(x=>x.catalog);
@@ -1202,9 +1203,25 @@ async function syncNow(manual){
  catch(e){if(manual)toast(e.message==='offline'?'Keine Verbindung. Änderungen werden später übertragen.':e.message,true);if(view==='settings')settingsView()}
  finally{syncBusy=false}
 }
+// Sync-Knopf auf der Übersicht: sofort abgleichen, Stand unter der Überschrift
+function syncStateText(){const st=hasSync()&&Sync.status();if(!st)return '';
+ if(st.pending)return st.pending===1?'1 Änderung noch nicht übertragen':st.pending+' Änderungen noch nicht übertragen';
+ if(st.error)return 'Nicht synchronisiert';if(!st.last)return '';
+ const d=new Date(st.last),hm=d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+ return 'Synchronisiert '+(d.toDateString()===new Date().toDateString()?'um '+hm:'am '+d.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})+', '+hm)}
+function syncStateRefresh(){const el=$('#syncState');if(el){el.textContent=syncStateText();el.classList.toggle('warn',!!(Sync.status()||{}).error)}}
+document.addEventListener('mk-sync',syncStateRefresh);
+async function syncTap(){const b=$('#syncBtn');if(!b||b.classList.contains('busy'))return;Motion.tap();b.classList.add('busy');b.setAttribute('aria-busy','true');
+ const t0=Date.now();let ch=false,err=null;try{ch=await Sync.flush()}catch(e){err=e}
+ await new Promise(r=>setTimeout(r,Math.max(0,650-(Date.now()-t0))));
+ if(ch){await Theme.init();await load();render()}
+ const nb=$('#syncBtn');if(nb){nb.classList.remove('busy');nb.removeAttribute('aria-busy');if(!err){Motion.tap(true);const ic=nb.querySelector('.ico');if(ic){ic.innerHTML=ICONS.check;nb.classList.add('synced');setTimeout(()=>{ic.innerHTML=ICONS.sync;nb.classList.remove('synced')},1500)}}}
+ syncStateRefresh();
+ if(err)toast(err.message==='offline'?'Keine Verbindung. Änderungen werden später übertragen.':err.message,true);else toast(ch?'Synchronisiert, neue Daten übernommen':'Alles synchronisiert')}
 async function startSync(){
  if(typeof Sync==='undefined')return;
  try{await Sync.init()}catch{return}
+ if(Sync.enabled()&&view==='overview'&&!state.empty&&!$('#syncBtn'))render();
  Sync.setOnChange(async()=>{await Theme.init();await load();render()});
  syncNow();
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
