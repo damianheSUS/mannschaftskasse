@@ -727,3 +727,14 @@ body.melden .savebar>div{flex:1;min-width:0}body.melden .savebar>div>*{display:b
 @media (min-width:900px){body.melden .charge{display:block}}
 @media (min-width:900px){body.melden{display:block}body.melden .app{max-width:640px;margin:0 auto;padding:0 24px 48px}body.melden .savebar{bottom:20px}}
 .rl-ctx{margin-bottom:12px}
+/* Strafen im Link */
+.rl-cats{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.rl-cat{border:1px solid var(--line);border-radius:16px;padding:10px 12px;background:var(--surface-2);transition:opacity .2s}
+.rl-cat-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.rl-cat-top .badge-ico{width:32px;height:32px;border-radius:10px;flex:none}.rl-cat-top .badge-ico .fi{font-size:15px}
+.rl-cat-top b{flex:1;min-width:0;font-size:14px;font-weight:650;line-height:1.25;overflow-wrap:break-word;hyphens:auto}
+.rl-cat-sw{display:flex;align-items:center;gap:8px;flex:none;font-size:12px;font-weight:650;color:var(--muted);cursor:pointer}
+.rl-cat.off .rl-cat-top b,.rl-cat.off .rl-cat-top .badge-ico{opacity:.5}
+.rl-cat-ctx{width:100%}
+@media (min-width:900px){.rl-cats{display:grid;grid-template-columns:1fr 1fr}}
+.rl-cat-ctx{padding:3px;gap:2px;border-radius:11px}.rl-cat-ctx span{padding:6px 8px;font-size:13px;border-radius:8px}.rl-cat-ctx .segthumb{border-radius:8px}
