@@ -84,7 +84,7 @@ const Sync=(()=>{
   }
   async function disable(){conf=null;keys=null;await Store.setSync(null)}
   // Änderung merken und bald hochladen
-  function queue(op){if(!conf)return;conf.pending=[...(conf.pending||[]),op];save();clearTimeout(timer);timer=setTimeout(()=>flush().then(ch=>ch&&onChange&&onChange()).catch(()=>{}),400)}
+  function queue(op){if(!conf)return;conf.pending=[...(conf.pending||[]),op];save();try{document.dispatchEvent(new Event('mk-sync'))}catch{}clearTimeout(timer);timer=setTimeout(()=>flush().then(ch=>ch&&onChange&&onChange()).catch(()=>{}),400)}
   let onChange=null;const setOnChange=f=>{onChange=f};
   // Abgleich: neuere Cloud-Daten holen, eigene ausstehende Änderungen darauf anwenden, hochladen.
   async function flush(){
@@ -110,7 +110,7 @@ const Sync=(()=>{
         }
         return changed;
       }catch(e){if(conf){conf.error=e.message==='offline'?'Keine Verbindung, wird später übertragen.':e.message;await save()}throw e}
-      finally{running=null}
+      finally{running=null;try{document.dispatchEvent(new Event('mk-sync'))}catch{}}
     })();
     return running;
   }
