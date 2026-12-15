@@ -47,12 +47,10 @@ const Theme=(()=>{
     watermark(logoUrl());
     root.toggleAttribute('data-hero-light',!dark&&!p.bold);
     document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.setAttribute('content',t['--bg']));
-    const fav=document.querySelector('link[rel="icon"][type="image/png"]');if(fav)fav.href=current.logo||'icons/favicon.png';
+    
     document.querySelectorAll('img.clublogo').forEach(i=>{i.src=logoUrl()});
     touchIcon();
   }
-  // App-Symbol für „Zum Home-Bildschirm“ (iOS liest apple-touch-icon beim Hinzufügen aus)
-  let iconFor=null;
   let manifestUrl=null;
   // startHash: z. B. '#sync=…', damit iOS beim Hinzufügen zum Home-Bildschirm den Sync-Code mitnimmt
   let lastIcons=null,startHash='';
@@ -66,19 +64,10 @@ const Theme=(()=>{
       const m={...base,id:root,start_url:root+startHash,scope:root,icons:icons||base.icons.map(i=>({...i,src:new URL(i.src,root).href}))};
       manifestUrl=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));link.href=manifestUrl}catch{}
   }
-  async function touchIcon(){
-    const link=document.querySelector('link[rel="apple-touch-icon"]');if(!link)return;
-    if(!current.logo){if(iconFor!==null){link.href='icons/apple-touch-icon.png';setManifest(null);iconFor=null}return}
-    if(iconFor===current.logo)return;const src=current.logo;iconFor=src;
-    try{const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=src});
-      const S=180,pad=18,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
-      x.fillStyle='#ffffff';x.fillRect(0,0,S,S);
-      const k=Math.min((S-2*pad)/img.naturalWidth,(S-2*pad)/img.naturalHeight),w=img.naturalWidth*k,h=img.naturalHeight*k;
-      x.drawImage(img,(S-w)/2,(S-h)/2,w,h);if(iconFor===src)link.href=c.toDataURL('image/png');
-      // Chrome/Edge (Windows, Android) nehmen das Symbol aus dem Manifest: eigenes Manifest mit dem Logo
-      const draw=(S,padF)=>{const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,S,S);const pad=S*padF,k=Math.min((S-2*pad)/img.naturalWidth,(S-2*pad)/img.naturalHeight),w=img.naturalWidth*k,h=img.naturalHeight*k;x.drawImage(img,(S-w)/2,(S-h)/2,w,h);return c.toDataURL('image/png')};
-      if(iconFor===src)setManifest([{src:draw(192,.08),sizes:'192x192',type:'image/png'},{src:draw(512,.08),sizes:'512x512',type:'image/png'},{src:draw(512,.18),sizes:'512x512',type:'image/png',purpose:'maskable'}])}
-    catch{if(iconFor===src)iconFor=null}
+  // App-Symbol (Home-Bildschirm, installierte Desktop-App, Browser-Tab) ist immer das teamtaler-Logo, auch mit eigenem Vereinslogo
+  function touchIcon(){
+    const link=document.querySelector('link[rel="apple-touch-icon"]');if(link&&!/apple-touch-icon\.png$/.test(link.href))link.href='icons/apple-touch-icon.png';
+    if(lastIcons)setManifest(null);
   }
   // Standardlogo: im Dunkelmodus weiß ohne Hintergrund. PDF und Farbermittlung nutzen immer die helle Fassung.
   const baseLogo=()=>current.logo||DEFAULT_LOGO;
