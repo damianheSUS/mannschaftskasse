@@ -609,3 +609,50 @@ body.landing .app{padding-bottom:24px}
 .segmented.mini.psort{margin-left:auto;padding:3px;gap:2px;border-radius:11px;flex:none}
 .segmented.mini.psort span{padding:5px 10px;font-size:12.5px;border-radius:8px}
 .segmented.mini.psort .segthumb{border-radius:8px}
+/* Feinschliff 2026-12-15 */
+/* Kopfzeile: Zurück-Knopf und Aktionen sitzen auf Höhe der Überschrift, auch bei langem Untertitel */
+:root{--h1lh:34px}
+@media (min-width:900px){:root{--h1lh:40px}}
+.pagehead{align-items:flex-start}.pagehead h1{line-height:var(--h1lh)}
+.pagehead>.back{margin-top:calc((var(--h1lh) - 42px)/2)}
+.pagehead>.ph-actions{height:var(--h1lh);align-items:center}
+/* Übersicht: "Als Bild" neben "Alle erinnern", Überschrift bleibt einzeilig */
+.bulkrow{display:flex;gap:8px;margin:2px 0 12px}.bulkrow>#bulkRemind{flex:1;min-width:0}.bulkrow>.btn{white-space:nowrap}
+@media (max-width:360px){.bulkrow>.btn{padding-inline:12px;font-size:14px}}
+/* Spielerkonto: Profil-Chip bündig unter dem Namen */
+.profile-empty.pchip{display:inline-flex;margin:-8px 0 14px;color:var(--brand);cursor:pointer;font:inherit;font-size:13px;font-weight:600}
+.profile-empty.pchip .ico{margin:0;width:15px;height:15px;vertical-align:0}
+@media (max-width:899px){.pagehead:has(.back)+.profile-chips,.pagehead:has(.back)+.profile-empty{margin-left:54px}}
+/* Spielerkonto: drei beschriftete Knöpfe in einer Reihe */
+.hero .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.hero .acts.one{grid-template-columns:1fr}
+.hero .acts .btn{flex-direction:column;gap:5px;min-height:66px;margin:0;padding:10px 6px;font-size:13px;line-height:1.2;text-align:center;white-space:normal}
+.hero .acts.one .btn{flex-direction:row;min-height:48px;font-size:15px}
+.hero .acts .btn .ico{width:20px;height:20px;flex:none}
+/* Erfassen: längere Strafnamen in den Kacheln */
+.tile b{-webkit-line-clamp:3}
+/* Erfassen: Buchen-Leiste gleitet erst rein, wenn jemand ausgewählt ist */
+#chargeForm .savebar{transition:transform .38s cubic-bezier(.22,.8,.24,1),opacity .24s ease}
+#chargeForm .savebar.away{transform:translateY(calc(100% + 40px));opacity:0;pointer-events:none;visibility:hidden;transition:transform .3s cubic-bezier(.4,0,.6,1),opacity .2s ease,visibility 0s .3s}
+@media (prefers-reduced-motion:reduce){#chargeForm .savebar{transition:opacity .15s}#chargeForm .savebar.away{transform:none}}
+/* Verwaltung: "Weitere Einstellungen" wie die anderen Zeilen */
+.moresettings{margin-top:0}
+.moresettings>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0;color:var(--ink);font-weight:650}
+.moresettings>summary::-webkit-details-marker{display:none}
+.moresettings>summary .chev{transition:transform .25s cubic-bezier(.22,.8,.24,1)}
+.moresettings[open]>summary .chev{transform:rotate(90deg)}
+/* Statistik: Name über einem breiten Balken */
+.toplist{gap:12px}
+.toplist .statrow{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}
+.toplist .statrow .sl{flex-direction:row;align-items:baseline;gap:8px}
+.toplist .statrow .sl b{display:block!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
+.toplist .statrow .sl small{flex:none}
+.toplist .statrow .sbar{grid-column:1/-1;grid-row:2}
+.toplist .statrow .sv{grid-column:2;grid-row:1}
+/* Monatszeile: Summen sauber untereinander */
+.mhead{align-items:flex-start}.mhead .msum{display:flex;flex-direction:column;align-items:flex-end;gap:1px;line-height:1.35}
+.mhead b{line-height:1.35}
+/* Kasse */
+.cashtools{margin-top:0}
+/* PC: Mannschaftsname nicht doppelt (steht in der Seitenleiste) */
+@media (min-width:900px){.topbar #topTeam{visibility:hidden}}
