@@ -249,6 +249,12 @@ const Store=(()=>{
     }else if(action==='menu'){
       if(!['funds','stats','tally','kit'].includes(b.page))throw Error('Unbekannte Seite.');
       d.meta.menu={...(d.meta.menu||{}),[b.page]:!!b.on};delete d.meta.fbWidget;b={page:b.page,on:!!b.on};
+    }else if(action==='report_link'){
+      // Strafe-melden-Link: Schlüssel liegen in den Kassendaten, damit beide Kassenwarte die Meldungen sehen
+      const l=b&&b.link;
+      if(l==null)delete d.meta.reportLink;
+      else{if(!/^[0-9a-f]{32}$/.test(l.id)||!/^[0-9a-f]{64}$/.test(l.s)||!/^[0-9a-f]{64}$/.test(l.o))throw Error('Ungültiger Link.');d.meta.reportLink={id:l.id,s:l.s,o:l.o}}
+      b={on:l!=null};
     }else if(action==='import_table'){
       // Übernahme aus einer fremden Tabelle (Excel/CSV): Spieler, Belastungen, Zahlungen, optional Katalog
       const rows=(Array.isArray(b.charges)?b.charges:[]).slice(0,20000),pays=(Array.isArray(b.payments)?b.payments:[]).slice(0,20000);

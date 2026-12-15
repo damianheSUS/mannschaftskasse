@@ -635,9 +635,9 @@ body.landing .app{padding-bottom:24px}
 /* Erfassen: längere Strafnamen in den Kacheln */
 .tile b{-webkit-line-clamp:3}
 /* Erfassen: Buchen-Leiste gleitet erst rein, wenn jemand ausgewählt ist */
-#chargeForm .savebar,#tallyForm .savebar{transition:transform .38s cubic-bezier(.22,.8,.24,1),opacity .24s ease}
-#chargeForm .savebar.away,#tallyForm .savebar.away{transform:translateY(calc(100% + 40px));opacity:0;pointer-events:none;visibility:hidden;transition:transform .3s cubic-bezier(.4,0,.6,1),opacity .2s ease,visibility 0s .3s}
-@media (prefers-reduced-motion:reduce){#chargeForm .savebar,#tallyForm .savebar{transition:opacity .15s}#chargeForm .savebar.away,#tallyForm .savebar.away{transform:none}}
+#chargeForm .savebar,#tallyForm .savebar,#rlForm .savebar{transition:transform .38s cubic-bezier(.22,.8,.24,1),opacity .24s ease}
+#chargeForm .savebar.away,#tallyForm .savebar.away,#rlForm .savebar.away{transform:translateY(calc(100% + 40px));opacity:0;pointer-events:none;visibility:hidden;transition:transform .3s cubic-bezier(.4,0,.6,1),opacity .2s ease,visibility 0s .3s}
+@media (prefers-reduced-motion:reduce){#chargeForm .savebar,#tallyForm .savebar,#rlForm .savebar{transition:opacity .15s}#chargeForm .savebar.away,#tallyForm .savebar.away,#rlForm .savebar.away{transform:none}}
 /* Verwaltung: "Weitere Einstellungen" wie die anderen Zeilen */
 .moresettings{margin-top:0}
 .moresettings>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0;color:var(--ink);font-weight:650}
@@ -686,3 +686,44 @@ body.landing .app{padding-bottom:24px}
 input[type=date],input[type=month]{height:48px}
 @media (max-width:420px){.formgrid:not(.three):has(input[type=month]),.formgrid:not(.three):has(select){grid-template-columns:1fr}}
 @media (max-width:380px){.panel-head{flex-wrap:wrap}.panel-head .ph-actions>.textbtn:first-child{margin-left:-6px}}
+
+/* Strafe-melden-Link: Meldungen in der Übersicht */
+.rl-items{display:flex;flex-direction:column;gap:10px;margin:4px 0 12px}
+.rl-item{border:1px solid var(--line);border-radius:16px;padding:10px 12px 12px;background:var(--surface-2)}
+.rl-top{display:flex;align-items:center;gap:10px}.rl-top .badge-ico{width:36px;height:36px;border-radius:11px}
+.rl-top .row-main b,.rl-top .row-main small{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;display:block;-webkit-line-clamp:unset}
+.rl-top .textbtn{flex:none;min-height:36px}
+.rl-note{margin:6px 0 0 46px;color:var(--muted)}
+.rl-item .error-text{margin:6px 0 0 46px}
+.rl-ps{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0 46px}
+.rl-p{cursor:pointer;min-height:34px;color:var(--muted);text-decoration:line-through;text-decoration-thickness:1.5px;transition:background .18s,color .18s,border-color .18s}
+.rl-p.on{color:var(--brand);background:var(--brand-soft);border-color:color-mix(in srgb,var(--brand) 35%,transparent);text-decoration:none}
+.rl-p em{font-style:normal;font-size:11px;font-weight:700;color:var(--warn);background:var(--warn-soft);border-radius:99px;padding:1px 7px;text-decoration:none;display:inline-block}
+.rl-p:disabled{cursor:default;opacity:.6}
+.rl-inbox #rlTake{margin-top:0}
+@media (max-width:360px){.rl-ps,.rl-note,.rl-item .error-text{margin-left:0}}
+
+/* Meldeseite (melden.html) */
+body.melden .app{max-width:620px;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+body.melden .savebar{bottom:calc(14px + env(safe-area-inset-bottom))}
+.rl-head{display:flex;align-items:center;gap:14px;margin:calc(18px + env(safe-area-inset-top)) 0 18px}
+.rl-head .clublogo{width:52px;height:52px}
+.rl-head small{display:block;color:var(--muted);font-weight:650;font-size:13px}
+.rl-head h1{font-size:26px;line-height:1.15}
+.rl-me{margin:2px 0 0;font-size:14px;color:var(--muted)}.rl-me .textbtn{min-height:0;padding:0 4px;font-size:14px}
+.rl-loading{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:22vh 16px 0}.rl-loading .clublogo{width:64px;height:64px}
+body.melden .chip{cursor:pointer}
+body.melden button.chip.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+body.melden button.chip{font:inherit;color:inherit}
+body.melden .charge .chip{flex-direction:column;gap:2px}
+.rl-dup{font-style:normal;font-size:10.5px;font-weight:700;color:var(--warn);line-height:1}.chip:has(input:checked) .rl-dup{color:inherit;opacity:.85}
+body.melden .savebar>div{flex:1;min-width:0}body.melden .savebar>div>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body.melden .savebar>div>small.rl-warntext{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;margin-bottom:2px}body.melden .savebar b{font-size:17px}body.melden .savebar .btn{flex:none}
+.rl-warntext{color:#ffc27a;font-weight:650}
+.rl-row{cursor:default}.rl-row .badge-ico{width:36px;height:36px;border-radius:11px}.rl-row.struck .row-main b{text-decoration:line-through;color:var(--muted)}
+.rl-row .row-main small{white-space:normal}
+.rl-foot{text-align:center;margin:4px 12px 24px}
+.rl-other{margin-top:16px}.rl-other summary{cursor:pointer;color:var(--brand);font-weight:650;font-size:14px;padding:6px 0}
+.rl-otherrow{display:flex;gap:8px;margin-top:8px}.rl-otherrow input{flex:1;min-width:0}
+@media (min-width:900px){body.melden .charge{display:block}}
+@media (min-width:900px){body.melden{display:block}body.melden .app{max-width:640px;margin:0 auto;padding:0 24px 48px}body.melden .savebar{bottom:20px}}
+.rl-ctx{margin-bottom:12px}

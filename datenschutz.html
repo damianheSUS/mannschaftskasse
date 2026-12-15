@@ -13,7 +13,7 @@
 <h1>Datenschutzerklärung</h1>
 
 <h2>Kurz gesagt</h2>
-<p>teamtaler speichert deine Mannschaftsdaten (Spieler, Strafen, Zahlungen, Fotos) nur auf deinem Gerät. Es gibt kein Konto, keine Werbung, kein Tracking und keine Cookies. Nur wenn du die Cloud-Synchronisation selbst einschaltest, wird eine verschlüsselte Kopie übertragen, die niemand außer dir lesen kann.</p>
+<p>teamtaler speichert deine Mannschaftsdaten (Spieler, Strafen, Zahlungen, Fotos) nur auf deinem Gerät. Es gibt kein Konto, keine Werbung, kein Tracking und keine Cookies. Nur wenn du die Cloud-Synchronisation selbst einschaltest, wird eine verschlüsselte Kopie übertragen, die niemand außer dir lesen kann. Erstellst du einen Strafe-melden-Link, werden Vornamen und Strafen verschlüsselt übertragen, lesbar nur für alle, die den Link haben.</p>
 
 <h2>Verantwortlicher</h2>
 <p>Damian Heine, [STRASSE HAUSNUMMER], [PLZ ORT], E-Mail: [E-MAIL-ADRESSE]</p>
@@ -26,6 +26,9 @@
 
 <h2>Optionale Cloud-Synchronisation</h2>
 <p>Schaltest du unter Verwaltung die Cloud-Synchronisation ein, wird eine Kopie deiner Daten auf deinem Gerät mit AES-GCM verschlüsselt und erst dann an Supabase übertragen (Supabase Inc., Server in Frankfurt am Main). Der Schlüssel steckt nur im Sync-Code auf deinen Geräten. Weder der Betreiber noch Supabase können die Inhalte lesen. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du jederzeit widerrufen kannst, indem du die Synchronisation ausschaltest.</p>
+
+<h2>Optionaler Strafe-melden-Link</h2>
+<p>Erstellst du unter Verwaltung einen Strafe-melden-Link, werden die Vornamen der aktiven Spieler, die Strafen mit Preisen sowie Farbe und Logo der Mannschaft auf deinem Gerät mit AES-GCM verschlüsselt und an Supabase übertragen (Server in Frankfurt am Main). Meldungen über den Link (Strafe, Spieler, Name der meldenden Person, optionale Notiz) werden ebenfalls verschlüsselt gespeichert. Der Schlüssel steckt nur im Link hinter dem #-Zeichen, das Browser nie an den Server senden. Lesen kann die Inhalte also nur, wer den Link hat. Beträge, Zahlungen und Kontostände werden nicht übertragen. Meldungen werden nach spätestens 60 Tagen gelöscht, beim Ausschalten oder Erneuern des Links sofort. Die Meldeseite merkt sich auf dem Handy der meldenden Person nur, wer sie ist.</p>
 
 <h2>Externe Links</h2>
 <p>Erinnerungen per WhatsApp, PayPal-Links und der Link zur freiwilligen Unterstützung öffnen Angebote anderer Anbieter. Erst wenn du darauf tippst, gelten deren Datenschutzbestimmungen.</p>
