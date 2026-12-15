@@ -359,11 +359,11 @@ function overview(){
   <div class="hero-stats"><div><span>Eingezahlt</span><b>${eur(sum(payments))}</b></div><div><span>${hasOpening?'Kassenbestand':'Geldbewegungen'}</span><b>${eur(balance)}</b></div></div></section>`+
  installPanel()+startPanel()+(backupDue()&&!startPanel()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
  (!hasOpening?notice('Für den echten Kassenbestand fehlt noch der Anfangsbestand. <button class="textbtn" id="setOpening">Anfangsbestand eintragen</button>'):'')+
- birthdayPanel()+`<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer muss noch zahlen?</h2><button class="textbtn" id="allPlayers">Alle</button></div>${debtors.length?`<div class="bulkrow"><button class="btn primary" id="bulkRemind">${icon('send')}Alle erinnern (${debtors.length})</button><button class="btn" id="debtImg">${icon('share')}Als Bild</button></div>`:''}
+ birthdayPanel()+`<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer muss noch zahlen?</h2><button class="textbtn" id="allPlayers">Alle</button></div>${debtors.length?`<div class="bulkrow"><button class="btn primary" id="bulkRemind">${icon('send')}Alle erinnern (${debtors.length})</button><button class="btn" id="debtImg">${icon('share')}Als PDF</button></div>`:''}
   <div class="list">${debtors.slice(0,8).map(p=>`<button class="row account" data-id="${p.id}">${avatar(p.name,p.photo||photoOf(p.id))}<span class="row-main"><b>${esc(p.name)}</b></span><span class="amount warn">${eur(p.open)}</span>${icon('chevron','chev')}</button>`).join('')||empty('Alles ausgeglichen. Niemand hat etwas offen.')}</div></section>
  <section class="panel"><div class="panel-head"><h2>Zuletzt erfasst</h2><button class="textbtn" id="goRecent">Alle</button></div><div class="list">${recent.map(entryRow).join('')||empty('Noch keine Buchungen.')}</div></section></div>
  <button class="report-link" id="goClose">${icon('flag')}<span><b>Monatsabschluss</b><small>Prüfen, erinnern, Bericht teilen, sichern</small></span>${icon('chevron','chev')}</button>`;
- if($('#bulkRemind'))$('#bulkRemind').onclick=()=>bulkRemind();if($('#debtImg'))$('#debtImg').onclick=()=>debtorImage(debtors);$('#newCharge').onclick=()=>show('charge');if($('#syncBtn'))$('#syncBtn').onclick=syncTap;$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goClose').onclick=()=>closeMonthDialog();$('#goRecent').onclick=()=>show('recent');
+ if($('#bulkRemind'))$('#bulkRemind').onclick=()=>bulkRemind();if($('#debtImg'))$('#debtImg').onclick=()=>debtorPdf(debtors);$('#newCharge').onclick=()=>show('charge');if($('#syncBtn'))$('#syncBtn').onclick=syncTap;$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goClose').onclick=()=>closeMonthDialog();$('#goRecent').onclick=()=>show('recent');
  if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;bindStartPanel();bindInstall();
  $$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;show('players')});bindEntries();
 }
@@ -654,26 +654,12 @@ function helpSheet(k){
 }
 const soGehts=k=>`<button type="button" class="textbtn small sogehts" data-howto="${k}">${icon('play')}So geht's</button>`;
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-howto]');if(b){e.preventDefault();helpSheet(b.dataset.howto)}});
-// ---------- Offene Beträge als Bild für die WhatsApp-Gruppe ----------
+// ---------- Kontoauszug und Saisonbilanz als PDF für die WhatsApp-Gruppe oder die Kabine ----------
 // Schlichte Bildkarte (wie der Monatsbericht) zum Teilen per WhatsApp
-async function shareCard({title,sub,hero,heroLabel,rows=[],total,foot,file}){
- try{
-  const W=1080,P=64,RH=76,heroH=hero?150:0,top=250+heroH,H=top+rows.length*RH+(total?RH+20:0)+(foot?140:70),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-  const col=Theme.pdfColors(),font=(w,sz)=>`${w} ${sz}px Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
-  const fit=(t,max)=>{t=String(t);if(x.measureText(t).width<=max)return t;while(t.length>1&&x.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…'};
-  x.fillStyle='#ffffff';x.fillRect(0,0,W,H);x.fillStyle=col.brand;x.fillRect(0,0,W,200);
-  try{const src=await Theme.pdfLogo();if(src){const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=src});const h=112,w=Math.min(160,img.width*h/img.height);x.fillStyle='#ffffff';x.beginPath();x.roundRect?x.roundRect(W-P-w-16,28,w+32,h+32,28):x.rect(W-P-w-16,28,w+32,h+32);x.fill();x.drawImage(img,W-P-w,44,w,h)}}catch{}
-  x.fillStyle='#ffffff';x.font=font(600,34);x.fillText(fit(state.meta.team,W-2*P-220),P,78);x.font=font(800,58);x.fillText(fit(title,W-2*P-200),P,148);
-  x.font=font(500,30);x.fillStyle='#6a6884';x.fillText(sub,P,250-14);
-  if(hero){x.fillStyle='#6a6884';x.font=font(600,28);x.fillText(heroLabel,P,300);x.fillStyle='#14122b';x.font=font(800,84);x.fillText(hero,P,380)}
-  let zi=0;rows.forEach((r,i)=>{const y=top+i*RH;if(typeof r==='string'){zi=0;x.fillStyle=col.brand;x.font=font(800,30);x.fillText(r.toUpperCase(),P,y+54);return}const [l,v,sm]=r;if(zi++%2===0){x.fillStyle=col.zebra;x.fillRect(P-20,y,W-2*P+40,RH)}x.textAlign='right';x.fillStyle='#14122b';x.font=font(700,34);const vw=x.measureText(v).width;x.fillText(v,W-P,y+49);x.textAlign='left';
-   x.font=font(600,34);x.fillText(fit(l,W-2*P-vw-(sm?200:40)),P,y+49);if(sm){x.font=font(500,26);x.fillStyle='#6a6884';x.textAlign='right';x.fillText(sm,W-P-vw-28,y+48);x.textAlign='left'}});
-  let y=top+rows.length*RH;if(total){y+=20;x.fillStyle=col.soft;x.fillRect(P-20,y,W-2*P+40,RH);x.fillStyle='#14122b';x.font=font(800,36);x.fillText(total[0],P,y+50);x.textAlign='right';x.fillText(total[1],W-P,y+50);x.textAlign='left';y+=RH}
-  if(foot){x.font=font(500,28);x.fillStyle='#6a6884';x.fillText(fit(foot,W-2*P),P,y+70)}
-  const blob=await new Promise(r=>c.toBlob(r,'image/png')),f=new File([blob],file,{type:'image/png'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title});return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Bild gespeichert');
- }catch(e){if(e.name!=='AbortError')toast(e.message||'Das Bild konnte nicht erstellt werden.',true)}
+async function shareCard(card){
+ try{const opt={...Theme.pdfColors(),logo:await pdfPrep()},f=Store.cardPdf(card,'file',opt);
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:card.title});return}catch(e){if(e.name==='AbortError')return}}
+  Store.cardPdf(card,'download',opt);toast('PDF gespeichert')}catch(e){toast(e.message||'Das PDF konnte nicht erstellt werden.',true)}
 }
 // Kurznamen fürs Erfassen: nur Vorname, bei doppelten Vornamen mit Anfangsbuchstaben des Nachnamens
 function shortNames(ps){const parts=p=>String(p.name).trim().split(/\s+/),first=p=>parts(p)[0],last=p=>parts(p).length>1?parts(p).at(-1):'';
@@ -685,7 +671,12 @@ const seasonLbl=s=>s.slice(0,4)+'/'+String(+s.slice(0,4)+1).slice(2);
 function playerCard(p){
  const open=charges(p.id).filter(e=>e.cents-paid(e.id)>0).sort((a,b)=>a.date<b.date?-1:1),n=open.length,shown=open.slice(0,12);
  const rows=shown.map(e=>[labelOf(e)+(e.quantity>1?` (${e.quantity}×)`:''),eur(e.cents-paid(e.id)),shortDate(e.date)]);if(n>shown.length)rows.push([`und ${n-shown.length} weitere`,eur(open.slice(12).reduce((s,e)=>s+e.cents-paid(e.id),0))]);
- shareCard({title:p.name,sub:'Kontoauszug · Stand '+dateLabel(today())+' · Saison '+seasonLbl(season),rows,total:['Offen',eur(openAmount(open))],foot:n?(state.meta.paypal?'Bitte zahlen: '+state.meta.paypal.replace(/^https?:\/\/(www\.)?/,''):'Bitte bei der Mannschaftskasse begleichen.'):'Alles bezahlt. Danke!',file:'Kontoauszug_'+p.name.replace(/\W+/g,'_')+'.png'});
+ shareCard({docName:'Kontoauszug '+p.name,head:['Offene Posten','Datum','Offen'],title:p.name,sub:'Kontoauszug · Stand '+dateLabel(today())+' · Saison '+seasonLbl(season),rows,total:['Offen',eur(openAmount(open))],foot:n?(state.meta.paypal?'Bitte zahlen: '+state.meta.paypal.replace(/^https?:\/\/(www\.)?/,''):'Bitte bei der Mannschaftskasse begleichen.'):'Alles bezahlt. Danke!',file:'Kontoauszug_'+p.name.replace(/\W+/g,'_')+'.png'});
+}
+async function debtorPdf(list){
+ try{const opt={...Theme.pdfColors(),logo:await pdfPrep(),season:season.slice(0,4)+'/'+String(+season.slice(0,4)+1).slice(2)},f=Store.debtorsPdf(list,'file',opt);
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Offene Beträge'});return}catch(e){if(e.name==='AbortError')return}}
+  Store.debtorsPdf(list,'download',opt);toast('PDF gespeichert')}catch(e){toast(e.message||'Das PDF konnte nicht erstellt werden.',true)}
 }
 async function catalogCard(){
  try{const opt={...Theme.pdfColors(),logo:await pdfPrep()},f=Store.catalogPdf('file',opt);
@@ -700,23 +691,7 @@ function seasonCardData(cur){
  const king=topBy(pen,e=>e.player),thirst=topBy(drk,e=>e.player),topFine=(()=>{const m=new Map();for(const e of pen)m.set(e.label,(m.get(e.label)||0)+(e.quantity||1));const t=[...m].sort((a,b)=>b[1]-a[1])[0];return t&&{k:t[0],q:t[1]}})();
  const bal=activeEntries().filter(e=>!e.transfer&&['opening','income','expense','payment'].includes(e.kind)).reduce((s,e)=>s+(e.kind==='expense'?-e.cents:e.cents),0);
  const rows=[['Strafen',eur(sum(pen))],['Getränke',eur(sum(drk))],['Eingezahlt',eur(sum(pays))],king?['Strafenkönig: '+name(king.k),eur(king.c)]:null,thirst?['Durstigster: '+name(thirst.k),eur(thirst.c)]:null,topFine?['Häufigste Strafe: '+topFine.k,topFine.q+'×']:null].filter(Boolean);
- return ({title:'Saisonbilanz '+seasonLbl(cur),sub:es.length+' Buchungen · '+new Set(es.map(e=>e.player)).size+' Spieler',hero:eur(sum(es)),heroLabel:'Gebucht in der Saison',rows,total:['Kassenstand',eur(bal)],file:'Saisonbilanz_'+cur.slice(0,4)+'.png'});
-}
-async function debtorImage(list){
- try{
-  const W=1080,P=64,RH=78,top=250,H=top+list.length*RH+190,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-  const col=Theme.pdfColors(),font=(w,s)=>`${w} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
-  x.fillStyle='#ffffff';x.fillRect(0,0,W,H);x.fillStyle=col.brand;x.fillRect(0,0,W,200);
-  try{const src=await Theme.pdfLogo();if(src){const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=src});const h=112,w=Math.min(160,img.width*h/img.height);x.fillStyle='#ffffff';x.beginPath();x.roundRect?x.roundRect(W-P-w-16,28,w+32,h+32,28):x.rect(W-P-w-16,28,w+32,h+32);x.fill();x.drawImage(img,W-P-w,44,w,h)}}catch{}
-  x.fillStyle='#ffffff';x.font=font(600,34);x.fillText(state.meta.team,P,78);x.font=font(800,60);x.fillText('Offene Beträge',P,148);
-  x.font=font(500,30);x.fillStyle='#6a6884';x.fillText('Stand '+dateLabel(today())+' · Saison '+season.slice(0,4)+'/'+String(+season.slice(0,4)+1).slice(2),P,top-14);
-  list.forEach((p,i)=>{const y=top+i*RH;if(i%2===0){x.fillStyle=col.zebra;x.fillRect(P-20,y,W-2*P+40,RH)}x.fillStyle='#14122b';x.font=font(600,36);x.fillText(p.name,P,y+50);x.textAlign='right';x.fillStyle='#b4441b';x.font=font(700,36);x.fillText(eur(p.open),W-P,y+50);x.textAlign='left'});
-  const y=top+list.length*RH+20;x.fillStyle=col.soft;x.fillRect(P-20,y,W-2*P+40,RH);x.fillStyle='#14122b';x.font=font(800,38);x.fillText('Gesamt',P,y+52);x.textAlign='right';x.fillText(eur(list.reduce((s,p)=>s+p.open,0)),W-P,y+52);x.textAlign='left';
-  x.font=font(500,28);x.fillStyle='#6a6884';x.fillText(state.meta.paypal?'Bitte zahlen: '+state.meta.paypal.replace(/^https?:\/\/(www\.)?/,''):'Bitte offene Beträge bei der Mannschaftskasse begleichen.',P,y+RH+60);
-  const blob=await new Promise(r=>c.toBlob(r,'image/png')),f=new File([blob],'Offene_Betraege_'+today()+'.png',{type:'image/png'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Offene Beträge'});return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Bild gespeichert');
- }catch(e){if(e.name!=='AbortError')toast(e.message||'Das Bild konnte nicht erstellt werden.',true)}
+ return ({head:['Überblick','Betrag'],title:'Saisonbilanz '+seasonLbl(cur),sub:es.length+' Buchungen · '+new Set(es.map(e=>e.player)).size+' Spieler',hero:eur(sum(es)),heroLabel:'Gebucht in der Saison',rows,total:['Kassenstand',eur(bal)],file:'Saisonbilanz_'+cur.slice(0,4)+'.png'});
 }
 // ---------- Monatsabschluss: Schritt für Schritt ----------
 const getClose=m=>Object.fromEntries(markOf('close-'+m).map(k=>[k,1]));
@@ -752,7 +727,7 @@ function seasonCloseDialog(){
  'Saison abschließen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;
   try{if(f.get('pdf'))Store.seasonPdf(cur,'download',{...Theme.pdfColors(),logo:await pdfPrep()});
    const closed=cur,card=seasonCardData(cur);await post('season_close',{season:f.get('season'),carry:!!f.get('carry'),payout:!!f.get('payout'),payoutLabel:f.get('payoutLabel')});await load();season=state.meta.season;render();
-   dialog(`<h2>Saison ${lbl(closed)} abgeschlossen</h2><p class="muted">Die neue Saison ${lbl(season)} läuft. Magst du die Bilanz der alten Saison mit der Mannschaft teilen?</p><div class="summary-box"><b>Saisonbilanz ${lbl(closed)}</b><span>Gesamtsumme, Strafenkönig, durstigster Spieler, häufigste Strafe und Kassenstand als Bild</span></div>`,'Saisonbilanz teilen',()=>{shareCard(card);closeSheet();return null});$('#closeDialog').textContent='Später';}
+   dialog(`<h2>Saison ${lbl(closed)} abgeschlossen</h2><p class="muted">Die neue Saison ${lbl(season)} läuft. Magst du die Bilanz der alten Saison mit der Mannschaft teilen?</p><div class="summary-box"><b>Saisonbilanz ${lbl(closed)}</b><span>Gesamtsumme, Strafenkönig, durstigster Spieler, häufigste Strafe und Kassenstand als PDF</span></div>`,'Saisonbilanz teilen',()=>{shareCard(card);closeSheet();return null});$('#closeDialog').textContent='Später';}
   catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null});
  $('#payoutBox').onchange=e=>$('#payoutWrap').hidden=!e.target.checked;
 }
@@ -1141,7 +1116,7 @@ ${teamsPanel()}${syncPanel()}
  <section class="panel" id="pagesPanel"><div class="panel-head"><h2>Seiten im Menü</h2></div><p class="muted small">Ohne Haken erscheint die Seite nicht unter „Mehr“. Sonderkassen, Strichliste und Kader zeigt die App von selbst, sobald du sie nutzt.</p>${OPT_PAGES.map(([k,t,sub])=>`<label class="checkline"><input type="checkbox" class="pageToggle" data-page="${k}" ${pageOn(k)?'checked':''}><span><b>${t}</b><br><small class="muted">${sub}</small></span></label>`).join('')}</section><section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
   <div class="field"><label>Farbpalette</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
   ${field('Hell oder dunkel','<div class="segmented">'+[['system','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([k,l])=>`<label><input type="radio" name="mode" value="${k}" ${Theme.get().mode===k?'checked':''}><span>${l}</span></label>`).join('')+'</div>')}
-  <div class="field"><label>Logo</label><div class="logo-edit"><img class="clublogo" src="${logoSrc()}" alt="Aktuelles Logo"><div class="muted small">Erscheint in der Kopfzeile, auf dem Sperrbildschirm, im PDF-Bericht und als App-Symbol, wenn du die Seite auf dem iPhone zum Home-Bildschirm hinzufügst. Ist die App schon auf dem Home-Bildschirm, sie dort einmal entfernen und neu hinzufügen.</div></div>
+  <div class="field"><label>Logo</label><div class="logo-edit"><img class="clublogo" src="${logoSrc()}" alt="Aktuelles Logo"><div class="muted small">Erscheint in der Kopfzeile, auf dem Sperrbildschirm und in den PDFs. Das App-Symbol auf dem Home-Bildschirm bleibt das teamtaler-Logo.</div></div>
   <div class="btnrow"><label class="btn">${icon('upload')}Eigenes Logo hochladen<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>${Theme.get().logo?'<button class="btn ghost" id="logoReset">Standardlogo</button>':''}</div></div></section>
  <section class="panel"><div class="panel-head"><h2>${icon('lock')}PIN-Sperre</h2></div><p class="muted small" id="pinState">…</p><div class="btnrow" id="pinActions"></div></section>
  <section class="panel"><div class="panel-head"><h2>${icon('shield')}Sicherungen</h2></div>${cloudSafe()?`<div class="notice">${icon('shield')}<div>Die Cloud-Synchronisation ist aktiv. Deine Daten liegen damit zusätzlich verschlüsselt in der Cloud. Eine Sicherungsdatei ist trotzdem gut, z. B. einmal pro Saison.</div></div>`:'<p class="muted small">Die Daten liegen nur in diesem Browser. Wenn Website-Daten gelöscht werden oder du das Gerät wechselst, brauchst du eine Sicherungsdatei.</p>'}
