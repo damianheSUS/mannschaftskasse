@@ -549,8 +549,8 @@ function playerView(p){
 }
 // Vorlagen für die Zahlungserinnerung. Platzhalter: {vorname} {name} {betrag} {monate} {monat} {link} {mannschaft} {aufstellung}
 const REMINDER_TPLS=[
- ['Standard',`‼ AUFGEPASST, AUFGEPASST! ‼
-Ich wünsche dir einen wunderschönen Abend, {vorname}!
+ ['Standard',`‼ AUFGEPASST, AUFGEPASST ‼
+Mahlzeit {vorname}!
 
 Es ist mal wieder Zeit: Die Strafen wollen abgerechnet werden. Offen ist bei dir noch etwas aus {monate}. Sollte es Fragen zu einzelnen Strafen geben, melde dich!
 
@@ -558,9 +558,7 @@ Deine Strafen inkl. Getränke betragen: *{betrag}*
 
 Damit eine Mannschaft funktioniert, sollten solche Dinge einfach laufen. Damit es jetzt direkt gemacht werden kann, hier nochmal der Link. Einfach schnell überweisen:
 
-{link}
-
-Bis gleich! ‼`],
+{link}`],
  ['Kurz',`Hi {vorname} 👋
 Kurze Erinnerung von der Mannschaftskasse: Bei dir sind noch *{betrag}* offen ({monate}).
 
