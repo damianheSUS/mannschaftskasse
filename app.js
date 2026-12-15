@@ -443,7 +443,7 @@ function chargeView(){
  <section class="panel"><div class="panel-head"><h2><span class="stepno">2</span>Wer?</h2><span class="pill" id="count">0 ausgewählt</span></div>
   <p class="muted small taphint">Mehrmals tippen zählt hoch, − zählt runter.</p><div class="searchbox">${icon('search')}<input id="playerSearch" type="search" placeholder="Spieler suchen" aria-label="Spieler suchen"></div>
   <div class="chips-actions"><button type="button" class="textbtn" id="selectAll">Alle sichtbaren</button><button type="button" class="textbtn" id="selectNone">Leeren</button><div class="segmented mini psort" role="radiogroup" aria-label="Sortierung">${[['freq','Häufig'],['az','A–Z']].map(([v,l])=>`<label><input type="radio" name="psort" value="${v}" ${psort===v?'checked':''}><span>${l}</span></label>`).join('')}</div></div>
-  <div class="chips">${players.map(p=>`<label class="chip" data-name="${esc(p.name.toLowerCase())}" style="order:${(psort==='az'?rankA:rankF).get(p.id)}"><input type="checkbox" name="players" value="${p.id}"><span>${esc(p.name)}</span><em class="qtybadge" data-id="${p.id}"></em><b class="chipminus" role="button" aria-label="Weniger für ${esc(p.name)}">−</b></label>`).join('')||empty('Noch keine aktiven Spieler. <button type="button" class="textbtn" id="toPlayers">Spieler anlegen</button>')}</div>
+  <div class="chips">${(()=>{const sn=shortNames(players);return players.map(p=>`<label class="chip" title="${esc(p.name)}" data-name="${esc(p.name.toLowerCase())}" style="order:${(psort==='az'?rankA:rankF).get(p.id)}"><input type="checkbox" name="players" value="${p.id}"><span>${esc(sn.get(p.id))}</span><em class="qtybadge" data-id="${p.id}"></em><b class="chipminus" role="button" aria-label="Weniger für ${esc(p.name)}">−</b></label>`).join('')})()||empty('Noch keine aktiven Spieler. <button type="button" class="textbtn" id="toPlayers">Spieler anlegen</button>')}</div>
   <div id="chargeError" class="error-text" role="alert"></div></section>
  <div class="savebar"><div><small id="selectionInfo">0 Spieler</small><b id="total">0,00 €</b></div><button class="btn primary" id="submitCharge">${icon('check')}Buchen</button></div></form>`;
  $('#toCatalog')&&($('#toCatalog').onclick=()=>{showSec('catalog')});$('#toPlayers')&&($('#toPlayers').onclick=()=>{playerId=null;show('players')});
@@ -673,6 +673,12 @@ async function shareCard({title,sub,hero,heroLabel,rows=[],total,foot,file}){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Bild gespeichert');
  }catch(e){if(e.name!=='AbortError')toast(e.message||'Das Bild konnte nicht erstellt werden.',true)}
 }
+// Kurznamen fürs Erfassen: nur Vorname, bei doppelten Vornamen mit Anfangsbuchstaben des Nachnamens
+function shortNames(ps){const parts=p=>String(p.name).trim().split(/\s+/),first=p=>parts(p)[0],last=p=>parts(p).length>1?parts(p).at(-1):'';
+ const cnt=new Map();for(const p of ps){const k=first(p).toLowerCase();cnt.set(k,(cnt.get(k)||0)+1)}
+ const out=new Map(),ini=new Map();for(const p of ps){if(cnt.get(first(p).toLowerCase())>1&&last(p)){const k=(first(p)+' '+last(p)[0]).toLowerCase();ini.set(k,(ini.get(k)||0)+1)}}
+ for(const p of ps){const f=first(p),l=last(p);if(cnt.get(f.toLowerCase())<2||!l){out.set(p.id,f);continue}out.set(p.id,ini.get((f+' '+l[0]).toLowerCase())>1?f+' '+l:f+' '+l[0]+'.')}
+ return out}
 const seasonLbl=s=>s.slice(0,4)+'/'+String(+s.slice(0,4)+1).slice(2);
 function playerCard(p){
  const open=charges(p.id).filter(e=>e.cents-paid(e.id)>0).sort((a,b)=>a.date<b.date?-1:1),n=open.length,shown=open.slice(0,12);
