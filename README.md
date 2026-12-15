@@ -18,6 +18,14 @@ Symbole im Strafenkatalog: [Uicons by Flaticon](https://www.flaticon.com/uicons)
 
 Schrift: [Inter](https://rsms.me/inter/) (SIL Open Font License 1.1, siehe `vendor/LICENSE-inter.txt`), als Auswahl in `vendor/inter/`.
 
+## Optionaler Strafe-melden-Link
+
+Unter „Verwaltung › Strafe-melden-Link“ entsteht ein Link für die WhatsApp-Gruppe (`melden.html`). Mitspieler wählen einmal, wer sie sind, und melden dann Strafe und Spieler, ohne App und ohne Sync-Code. Die Meldungen erscheinen in der Übersicht unter „Neue Meldungen“, wo der Kassenwart Doppeltes streicht und den Rest bucht. Funktioniert auch ohne Cloud-Synchronisation.
+
+- Vornamen, Strafen und Meldungen werden mit AES-GCM verschlüsselt. Der Schlüssel steckt nur im Link hinter dem `#`. Beträge und Kontostände werden nie übertragen.
+- Lesen und Bestätigen der Meldungen geht nur mit dem Besitzer-Schlüssel, der in den Kassendaten liegt (`meta.reportLink`).
+- Server-Teil: Tabellen `mk_report_link`, `mk_report` und Funktionen `mk_rl_*` in `supabase-setup.sql`.
+
 ## Optionale Cloud-Synchronisation
 
 Standardmäßig bleiben alle Daten auf dem Gerät. Wer die Kasse auf mehreren Handys nutzen will, kann unter „Verwaltung › Cloud-Synchronisation“ die Synchronisation einschalten.

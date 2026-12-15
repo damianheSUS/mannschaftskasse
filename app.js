@@ -132,6 +132,7 @@ function render(){sideToggle();
  ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,tally:tallyView,kit:kitView,settings:settingsView,more:moreView,help:helpView}[view])();
  UI.after();
  Motion.counters(view+(view==='players'?playerId||'':'')+season);
+ rlPublishSoon();
  if(state.meta.demo)$('#content').insertAdjacentHTML('afterbegin',`<div class="demobar"><span><b>Demo</b> mit erfundenen Beispieldaten</span><button class="textbtn" id="endDemo">Demo beenden</button></div>`),$('#endDemo').onclick=endDemo;
 }
 const head=(title,sub='',action='',back='')=>`<div class="pagehead">${back?`<button class="iconbtn back${back==='sub'?' sub':''}" id="backBtn" aria-label="Zurück">${icon('back')}</button>`:''}<div class="ph-text"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action?`<div class="ph-actions">${action}</div>`:''}</div>`;
@@ -357,14 +358,14 @@ function overview(){
  $('#content').innerHTML=head('Übersicht',hasSync()?`<span id="syncState">${syncStateText()}</span>`:'',`${hasSync()?`<button class="btn syncbtn" id="syncBtn" aria-label="Jetzt synchronisieren">${icon('sync')}<span>Sync</span></button>`:''}<button class="btn primary desk-only" id="newCharge">${icon('plus')}Erfassen</button>`)+
  `<section class="hero"><div class="hero-label">Noch offen in dieser Saison</div><div class="hero-value">${eur(remaining)}</div><div class="hero-sub">${debtors.length} ${debtors.length===1?'Spieler hat':'Spieler haben'} offene Beträge</div>
   <div class="hero-stats"><div><span>Eingezahlt</span><b>${eur(sum(payments))}</b></div><div><span>${hasOpening?'Kassenbestand':'Geldbewegungen'}</span><b>${eur(balance)}</b></div></div></section>`+
- installPanel()+startPanel()+(backupDue()&&!startPanel()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
+ rlInboxPanel()+installPanel()+startPanel()+(backupDue()&&!startPanel()?notice(`${state.lastExport?'Deine letzte Sicherung ist über 30 Tage alt.':'Du hast noch keine Sicherung gespeichert.'} Die Daten liegen nur auf diesem Gerät. <button class="textbtn" id="quickBackup">Jetzt sichern</button>`,'warn'):'')+
  (!hasOpening?notice('Für den echten Kassenbestand fehlt noch der Anfangsbestand. <button class="textbtn" id="setOpening">Anfangsbestand eintragen</button>'):'')+
  birthdayPanel()+`<div class="cols"><section class="panel"><div class="panel-head"><h2>Wer muss noch zahlen?</h2><button class="textbtn" id="allPlayers">Alle</button></div>${debtors.length?`<div class="bulkrow"><button class="btn primary" id="bulkRemind">${icon('send')}Alle erinnern (${debtors.length})</button><button class="btn" id="debtImg">${icon('share')}Als PDF</button></div>`:''}
   <div class="list">${debtors.slice(0,8).map(p=>`<button class="row account" data-id="${p.id}">${avatar(p.name,p.photo||photoOf(p.id))}<span class="row-main"><b>${esc(p.name)}</b></span><span class="amount warn">${eur(p.open)}</span>${icon('chevron','chev')}</button>`).join('')||empty('Alles ausgeglichen. Niemand hat etwas offen.')}</div></section>
  <section class="panel"><div class="panel-head"><h2>Zuletzt erfasst</h2><button class="textbtn" id="goRecent">Alle</button></div><div class="list">${recent.map(entryRow).join('')||empty('Noch keine Buchungen.')}</div></section></div>
  <button class="report-link" id="goClose">${icon('flag')}<span><b>Monatsabschluss</b><small>Prüfen, erinnern, Bericht teilen, sichern</small></span>${icon('chevron','chev')}</button>`;
  if($('#bulkRemind'))$('#bulkRemind').onclick=()=>bulkRemind();if($('#debtImg'))$('#debtImg').onclick=()=>debtorPdf(debtors);$('#newCharge').onclick=()=>show('charge');if($('#syncBtn'))$('#syncBtn').onclick=syncTap;$('#allPlayers').onclick=()=>{playerId=null;show('players')};$('#goClose').onclick=()=>closeMonthDialog();$('#goRecent').onclick=()=>show('recent');
- if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;bindStartPanel();bindInstall();
+ if($('#setOpening'))$('#setOpening').onclick=()=>{show('cash');cashDialog('opening')};if($('#quickBackup'))$('#quickBackup').onclick=downloadBackup;bindStartPanel();bindInstall();rlBindInbox();
  $$('.account').forEach(b=>b.onclick=()=>{playerId=+b.dataset.id;show('players')});bindEntries();
 }
 
@@ -1079,11 +1080,99 @@ function kitView(){
  $('#kitFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)Importer.open(f,'profile')};
 }
 
+// ---------- Strafe-melden-Link (Meldungen aus der WhatsApp-Gruppe prüfen und buchen) ----------
+let inbox=[],rlPick=new Map(),rlBusy=false,rlPubT=0;
+const rlLink=()=>typeof RL!=='undefined'&&state&&!state.empty?state.meta.reportLink||null:null;
+function rlRoster(){
+ const ps=state.players.filter(p=>p.active).sort((a,b)=>a.name.localeCompare(b.name,'de')),sn=shortNames(ps),logo=Theme.get().logo;
+ return {v:1,team:state.meta.team,palette:Theme.get().palette,logo:logo&&logo.length<250000?logo:null,players:ps.map(p=>({i:p.id,n:sn.get(p.id)})),
+  fines:usageSorted(state.catalog.filter(c=>c.active)).map(c=>{const k=CAT_COLORS.find(x=>x[0]===c.color);return {i:c.id,n:c.name,c:c.cents,ic:catIcon(c),b:k?[k[2],k[3]]:c.unit==='Getränke'?'drink':'fine'}})};
+}
+// Liste für die Meldeseite aktuell halten (nur hochladen, wenn sich Namen, Strafen, Farben oder Logo geändert haben)
+function rlPublishSoon(){clearTimeout(rlPubT);rlPubT=setTimeout(async()=>{const l=rlLink();if(!l||!navigator.onLine)return;
+ const r=rlRoster(),j=JSON.stringify(r),k='mk-rl-pub-'+l.id;try{if(localStorage.getItem(k)===j)return}catch{}
+ try{await RL.publish(l,r);localStorage.setItem(k,j)}catch{}},1500)}
+async function rlFetch(){const l=rlLink();if(!l||rlBusy)return;
+ try{const xs=await RL.inbox(l),bad=xs.filter(x=>x.bad).map(x=>x.rid);if(bad.length)RL.done(l,bad,'x').catch(()=>{});
+  const next=xs.filter(x=>!x.bad),changed=next.map(x=>x.rid).join()!==inbox.map(x=>x.rid).join();inbox=next;
+  for(const k of [...rlPick.keys()])if(!inbox.some(x=>x.rid===k))rlPick.delete(k);
+  if(changed&&!$('#dialog').open&&(view==='overview'||view==='settings'&&settingsSec==='melden'))render()}catch{}}
+function rlStart(){rlFetch();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')rlFetch()});window.addEventListener('online',rlFetch);setInterval(()=>{if(document.visibilityState==='visible')rlFetch()},60000)}
+// Doppelt? Gleiche Strafe, gleicher Spieler, gleicher Tag: schon gebucht oder schon in einer früheren Meldung
+function rlCheck(){const out=new Map(),seen=new Map();
+ for(const r of inbox){const cat=state.catalog.find(c=>c.id===r.f&&c.active),info=new Map();
+  for(const pid of r.p||[]){const p=state.players.find(x=>x.id===pid&&x.active);if(!p)continue;const key=r.d+'|'+r.f+'|'+pid;let dup='';
+   if(cat&&state.entries.some(e=>e.kind==='charge'&&!e.cancelled&&e.player===pid&&e.date===r.d&&e.label===cat.name))dup='schon gebucht';
+   else if(seen.has(key))dup='doppelt';
+   seen.set(key,1);const pick=rlPick.get(r.rid);info.set(pid,{p,dup,on:cat?pick&&pick.has(pid)?pick.get(pid):!dup:false})}
+  out.set(r.rid,{r,cat,info})}
+ return out}
+const rlWhen=r=>{const d=new Date(r.at),t=d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});return (d.toDateString()===new Date().toDateString()?'heute':d.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'}))+', '+t};
+function rlInboxPanel(){
+ if(!rlLink()||!inbox.length||state.meta.demo)return '';
+ const chk=rlCheck(),n=[...chk.values()].reduce((s,x)=>s+[...x.info.values()].filter(i=>i.on).length,0);
+ return `<section class="panel rl-inbox" id="rlInbox"><div class="panel-head"><h2>Neue Meldungen</h2><span class="pill">${inbox.length}</span></div>
+ <p class="muted small">Aus der WhatsApp-Gruppe. Durchgestrichene Namen werden nicht gebucht, antippen schaltet um.</p>
+ <div class="rl-items">${[...chk.values()].map(({r,cat,info})=>`<div class="rl-item" data-rid="${r.rid}"><div class="rl-top"><span class="${catBadge(cat||{})}">${fi(cat?catIcon(cat):'whistle')}</span><span class="row-main"><b>${esc(r.fn)}</b><small>${cat?eur(cat.cents)+' · ':''}von ${esc(r.byn||'?')} · ${rlWhen(r)}${r.d!==r.at.slice(0,10)&&r.d!==today()?' · für '+r.d.split('-').reverse().join('.'):''}</small></span><button type="button" class="textbtn small danger-text" data-strike="${r.rid}">Streichen</button></div>
+  ${r.note?`<p class="small rl-note">„${esc(r.note)}“</p>`:''}${cat?'':'<p class="small error-text">Diese Strafe gibt es nicht mehr im Katalog. Bitte streichen oder selbst erfassen.</p>'}
+  <div class="rl-ps">${[...info.values()].map(i=>`<button type="button" class="pchip rl-p${i.on?' on':''}" data-pid="${i.p.id}" aria-pressed="${i.on}" ${cat?'':'disabled'}>${esc(shortNames(state.players.filter(p=>p.active)).get(i.p.id)||i.p.name)}${i.dup?`<em>${i.dup}</em>`:''}</button>`).join('')||'<span class="muted small">Spieler nicht mehr aktiv.</span>'}</div></div>`).join('')}</div>
+ <button type="button" class="btn primary wide" id="rlTake" ${rlBusy?'disabled':''}>${icon('check')}${n?`${n} ${n===1?'Strafe':'Strafen'} buchen`:'Alle streichen'}</button></section>`;
+}
+function rlBindInbox(){
+ if(!$('#rlInbox'))return;
+ $$('#rlInbox .rl-p').forEach(b=>b.onclick=()=>{const rid=+b.closest('.rl-item').dataset.rid,pid=+b.dataset.pid,m=rlPick.get(rid)||new Map();m.set(pid,!b.classList.contains('on'));rlPick.set(rid,m);Motion.tap?.();render()});
+ $$('#rlInbox [data-strike]').forEach(b=>b.onclick=()=>rlStrike(+b.dataset.strike));
+ $('#rlTake').onclick=rlTake;
+}
+async function rlStrike(rid){const l=rlLink();if(!l||rlBusy)return;rlBusy=true;
+ try{await RL.done(l,[rid],'x');inbox=inbox.filter(x=>x.rid!==rid);rlPick.delete(rid);toast('Meldung gestrichen')}catch(e){toast(e.message==='offline'?'Keine Verbindung. Bitte gleich nochmal versuchen.':e.message,true)}
+ finally{rlBusy=false;render()}}
+async function rlTake(){const l=rlLink();if(!l||rlBusy)return;rlBusy=true;$('#rlTake').disabled=true;
+ // Vorher frisch holen: Hat ein zweiter Kassenwart inzwischen etwas erledigt oder kam etwas dazu, erst neu anzeigen.
+ try{const fresh=(await RL.inbox(l)).filter(x=>!x.bad);if(fresh.map(x=>x.rid).join()!==inbox.map(x=>x.rid).join()){inbox=fresh;rlBusy=false;render();return toast('Die Meldungen haben sich gerade geändert. Bitte kurz prüfen und nochmal tippen.')}}catch(e){rlBusy=false;render();return toast(e.message==='offline'?'Keine Verbindung. Bitte gleich nochmal versuchen.':e.message,true)}
+ const chk=[...rlCheck().values()],book=chk.filter(x=>x.cat&&[...x.info.values()].some(i=>i.on)),strike=chk.filter(x=>!book.includes(x));
+ let n=0,err=null;
+ try{
+  // Erst auf dem Server als erledigt markieren: Was ein zweiter Kassenwart schon übernommen hat, kommt nicht zurück und wird nicht doppelt gebucht.
+  const got=book.length?new Set(await RL.done(l,book.map(x=>x.r.rid),'b')):new Set();
+  for(const {r,cat,info} of book){if(!got.has(r.rid))continue;const ids=[...info.values()].filter(i=>i.on).map(i=>i.p.id);
+   try{await post('charge',{date:r.d,context:cat.context==='Spiel'||cat.context==='Training'?cat.context:ctxFor(r.d),catalog:cat.id,quantity:1,note:('Gemeldet von '+(r.byn||'?')+(r.note?' · '+r.note:'')).slice(0,300),players:ids});n+=ids.length}catch(e){err=e}}
+  if(strike.length)await RL.done(l,strike.map(x=>x.r.rid),'x');
+  const doneIds=new Set([...got,...strike.map(x=>x.r.rid)]);inbox=inbox.filter(x=>!doneIds.has(x.rid));for(const k of doneIds)rlPick.delete(k);
+ }catch(e){err=e}
+ rlBusy=false;await load();render();
+ if(err)toast(err.message==='offline'?'Keine Verbindung. Bitte gleich nochmal versuchen.':err.message,true);else{Motion.tap?.(true);toast(n?`${n} ${n===1?'Strafe':'Strafen'} gebucht`:'Meldungen gestrichen')}
+ rlFetch();
+}
+function rlPanel(){
+ if(typeof RL==='undefined')return '';const l=rlLink();
+ const info=`<div class="notice">${icon('shield')}<div>Mit dem Link sieht man nur Vornamen und Strafen, keine Beträge und keine Kontostände. Alles liegt verschlüsselt auf dem Server, der Schlüssel steckt nur im Link. Gebucht wird erst, wenn du es bestätigst.</div></div>`;
+ if(!l)return `<section class="panel" id="rlPanel"><div class="panel-head"><h2>Strafe-melden-Link</h2></div>
+  <p class="muted small">Ein Link für eure WhatsApp-Gruppe. Wer ihn antippt, wählt einmal aus, wer er ist, und meldet dann Strafen, ohne App und ohne Anmeldung. Die Meldungen erscheinen bei dir in der Übersicht. Dort streichst du Doppeltes und buchst den Rest mit einem Tipp.</p>${info}
+  ${state.meta.demo?'<p class="muted small">In der Demo nicht verfügbar.</p>':`<button type="button" class="btn primary" id="rlCreate">${icon('send')}Link erstellen</button>`}</section>`;
+ return `<section class="panel" id="rlPanel"><div class="panel-head"><h2>Strafe-melden-Link</h2></div>
+  <p class="muted small"><span class="pill ok">Aktiv</span> Am besten in der WhatsApp-Gruppe anpinnen. ${inbox.length?`<b>${inbox.length} ${inbox.length===1?'Meldung wartet':'Meldungen warten'}</b> in der Übersicht.`:'Neue Meldungen siehst du in der Übersicht.'}</p>
+  ${field('Link',`<input id="rlUrl" readonly value="${esc(RL.url(l))}">`)}
+  <div class="btnrow"><button type="button" class="btn primary" id="rlShare">${icon('send')}In WhatsApp teilen</button><button type="button" class="btn" id="rlCopy">Kopieren</button></div>${info}
+  <div class="btnrow"><button type="button" class="textbtn" id="rlRenew">Neuen Link erstellen</button><button type="button" class="textbtn danger-text" id="rlOff">Ausschalten</button></div></section>`;
+}
+function rlBindPanel(){
+ if(!$('#rlPanel'))return;
+ const create=async()=>{const l=RL.newLink(),r=rlRoster();await RL.publish(l,r);try{localStorage.setItem('mk-rl-pub-'+l.id,JSON.stringify(r))}catch{}await post('report_link',{link:l});inbox=[];rlPick.clear();await load();return l};
+ const err=e=>e.message==='offline'?'Keine Verbindung zum Server.':e.message;
+ if($('#rlCreate'))$('#rlCreate').onclick=async()=>{const b=$('#rlCreate');b.disabled=true;try{await create();render();Motion.tap?.(true);toast('Link erstellt. Jetzt in der Gruppe teilen.')}catch(e){toast(err(e),true);b.disabled=false}};
+ if($('#rlShare'))$('#rlShare').onclick=()=>openWhatsApp(null,`Strafen ab jetzt bitte hier melden, dann geht nichts verloren und nichts wird doppelt gezählt:\n\n${RL.url(rlLink())}\n\nBeim ersten Öffnen einmal auswählen, wer du bist. Danach Strafe und Spieler antippen und „Melden“.`);
+ if($('#rlCopy'))$('#rlCopy').onclick=async()=>{try{await navigator.clipboard.writeText(RL.url(rlLink()));toast('Link kopiert')}catch{$('#rlUrl').select();toast('Link markiert, bitte kopieren')}};
+ if($('#rlRenew'))$('#rlRenew').onclick=()=>dialog(`<h2>Neuen Link erstellen?</h2><p class="muted">Der bisherige Link funktioniert danach nicht mehr. Sinnvoll, wenn er in falsche Hände geraten ist. Den neuen Link musst du in der Gruppe neu teilen.${inbox.length?` <b>${inbox.length} offene ${inbox.length===1?'Meldung geht':'Meldungen gehen'} dabei verloren</b>, also vorher in der Übersicht buchen.`:''}</p>`,'Neuen Link erstellen',()=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;const old=rlLink();try{await create();RL.drop(old).catch(()=>{});closeSheet();render();toast('Neuer Link erstellt. Der alte geht nicht mehr.')}catch(e){$('#formError').textContent=err(e);b.disabled=false}})();return null});
+ if($('#rlOff'))$('#rlOff').onclick=()=>dialog(`<h2>Strafe-melden-Link ausschalten?</h2><p class="muted">Der Link funktioniert danach nicht mehr und die Liste wird vom Server gelöscht.${inbox.length?` <b>${inbox.length} offene ${inbox.length===1?'Meldung geht':'Meldungen gehen'} verloren.</b>`:''}</p>`,'Ausschalten',()=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await RL.drop(rlLink());await post('report_link',{link:null});inbox=[];await load();closeSheet();render();toast('Link ausgeschaltet')}catch(e){$('#formError').textContent=err(e);b.disabled=false}})();return null},{danger:true});
+}
+
 // ---------- Verwaltung ----------
 // Freiwillige Unterstützung (alles bleibt kostenlos). Leer = Knopf ausgeblendet.
 const SUPPORT_URL='https://www.paypal.me/HeineDamian';
 const SETTINGS_SECS=[['team','users','Mannschaft & Saison','Name, Saison, PayPal-Link, Saisonabschluss',['Mannschaft & Saison','Saisonabschluss','Weitere Mannschaften']],
  ['catalog','whistle','Strafen & Getränke','Katalog, Preise, Symbole und Farben',['Strafen & Getränke','Übernahme aus Excel']],
+ ['melden','send','Strafe-melden-Link','Link für die WhatsApp-Gruppe',['Strafe-melden-Link']],
  ['look','settings','Darstellung','Farben, hell oder dunkel, Logo',['Darstellung']],
  ['backup','shield','Daten & Sicherheit','Sicherung, Cloud-Sync, PIN-Sperre, Änderungsverlauf',['Sicherungen','Cloud-Synchronisation','PIN-Sperre','Änderungsverlauf']],
  ['fees','wallet','Zahlungsarten & Beiträge','Bar, Überweisung, Monats- oder Saisonbeiträge',['Zahlungsarten','Wiederkehrende Beiträge'],1],
@@ -1113,7 +1202,7 @@ function settingsView(){
  <section class="panel" id="seasonPanel"><div class="panel-head"><h2>Saisonabschluss</h2></div><p class="muted small">Neue Saison starten und dabei auswählen, was mitgenommen wird.</p><button class="btn" id="seasonClose">${icon('flag')}Saison ${state.meta.season.slice(0,4)}/${String(+state.meta.season.slice(0,4)+1).slice(2)} abschließen</button></section>
 <section class="panel" id="methodPanel"><div class="panel-head"><h2>Zahlungsarten</h2><span class="muted small">optional</span></div><p class="muted small">Wenn ihr Zahlungen nach Art unterscheiden wollt, hier einschalten. Bei mehreren Arten fragt die App beim Bezahlen nach. Ist nur eine an, wird sie automatisch vermerkt.</p>
  ${Object.entries(METHOD_LABELS).map(([k,l])=>`<label class="switchline"><span>${l}</span><input type="checkbox" class="switch" data-method="${k}" ${payMethods().includes(k)?'checked':''}></label>`).join('')}</section>
-${teamsPanel()}${syncPanel()}
+${teamsPanel()}${syncPanel()}${rlPanel()}
  <section class="panel" id="reminderPanel"><div class="panel-head"><h2>Zahlungserinnerung</h2></div><form id="reminderForm">${field('Eigene Vorlage (optional)',`<textarea name="template" rows="10" maxlength="3000" placeholder="Leer lassen, um nur die mitgelieferten Vorlagen zu nutzen.">${esc(state.meta.reminderTpl||'')}</textarea>`)}<p class="muted small">Platzhalter: <code>{vorname}</code> <code>{name}</code> <code>{betrag}</code> <code>{monate}</code> <code>{monat}</code> <code>{link}</code> <code>{mannschaft}</code> <code>{aufstellung}</code> (Liste der offenen Posten). Mit *Sternchen* wird Text in WhatsApp fett.</p><div class="btnrow"><button class="btn primary">Speichern</button><button type="button" class="btn ghost" id="tplFromDefault">„Standard“ als Start übernehmen</button></div></form></section>
  <section class="panel" id="pagesPanel"><div class="panel-head"><h2>Seiten im Menü</h2></div><p class="muted small">Ohne Haken erscheint die Seite nicht unter „Mehr“. Sonderkassen, Strichliste und Kader zeigt die App von selbst, sobald du sie nutzt.</p>${OPT_PAGES.map(([k,t,sub])=>`<label class="checkline"><input type="checkbox" class="pageToggle" data-page="${k}" ${pageOn(k)?'checked':''}><span><b>${t}</b><br><small class="muted">${sub}</small></span></label>`).join('')}</section><section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
   <div class="field"><label>Farbpalette</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
@@ -1130,14 +1219,14 @@ ${teamsPanel()}${syncPanel()}
  <section class="panel"><div class="panel-head"><h2>Strafen & Getränke</h2><div class="ph-actions">${state.catalog.some(c=>c.active)?`<button class="textbtn small" id="catalogCard">${icon('share')} Als PDF</button>`:''}<button class="btn small" id="newCatalog">${icon('plus')}Eintrag</button></div></div><p class="muted small">Preisänderungen gelten nur für neue Buchungen.</p>${(()=>{const xs=state.catalog.filter(looksDrink);return xs.length?`<div class="notice">${icon('alert')}<div>${xs.length===1?'Dieser Eintrag ist als Strafe angelegt, klingt aber':'Diese Einträge sind als Strafe angelegt, klingen aber'} nach Getränk: <b>${xs.map(c=>esc(c.name)).join(', ')}</b>. Stimmt das so? Getränke werden in Berichten getrennt von Strafen gezählt.<div class="notice-actions"><button class="btn small" id="fixDrinks">Sind Getränke</button><button class="btn small ghost" id="keepFines">${xs.length===1?'Ist eine Strafe':'Sind Strafen'}</button></div></div></div>`:''})()}<div class="list">${state.catalog.map(catRow).join('')||empty('Noch keine Einträge.')}</div></section>
  ${imported?`<section class="panel"><div class="panel-head"><h2>Übernahme aus Excel</h2></div><p class="muted small">${imported} Buchungen stammen aus der ursprünglichen Excel-Datei. „Bezahlt“-Haken für leere Monate wurden nicht als Zahlung übernommen. Zusätzliche Kisten aus dem Katalog sind nur Hinweise und werden nicht berechnet.</p></section>`:''}
  <p class="muted small credits">Symbole im Strafenkatalog: <a href="https://www.flaticon.com/uicons" target="_blank" rel="noopener">Uicons von Flaticon</a>. Bibliotheken: jsPDF, jsPDF-AutoTable, sql.js.</p>
- <section class="panel"><details><summary>Änderungsverlauf (letzte 200)</summary><div class="audit">${state.audit.map(a=>`<div><small>${esc(a.time.replace('T',' '))} · ${esc(({charge:'Buchung',players_bulk:'Spieler importiert',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',player_delete:'Spieler gelöscht',reminder:'Erinnerungsvorlage',delete:'Buchung gelöscht',setup:'Einrichtung',widget:'fussball.de-Widget',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',recurring:'Wiederkehrender Beitrag',recurring_run:'Beiträge gebucht',season_close:'Saisonabschluss',undo:'Rückgängig',pay_open:'Alles bezahlt',paymethods:'Zahlungsarten',fund:'Sonderkasse',fund_pay:'Sonderkasse Zahlung',fund_expense:'Sonderkasse Ausgabe',fund_delete:'Sonderkasse gelöscht',import:'Excel-Übernahme'})[a.action]||a.action)}</small><code>${esc(a.details)}</code></div>`).join('')||empty('Noch keine Änderungen.')}</div></details></section>
+ <section class="panel"><details><summary>Änderungsverlauf (letzte 200)</summary><div class="audit">${state.audit.map(a=>`<div><small>${esc(a.time.replace('T',' '))} · ${esc(({charge:'Buchung',players_bulk:'Spieler importiert',payment:'Zahlung',cash:'Kassenbuch',cancel:'Stornierung',edit_entry:'Korrektur',player:'Spieler',player_delete:'Spieler gelöscht',reminder:'Erinnerungsvorlage',delete:'Buchung gelöscht',setup:'Einrichtung',widget:'fussball.de-Widget',catalog:'Katalog',settings:'Einstellungen',restore:'Wiederherstellung',recurring:'Wiederkehrender Beitrag',recurring_run:'Beiträge gebucht',season_close:'Saisonabschluss',undo:'Rückgängig',pay_open:'Alles bezahlt',paymethods:'Zahlungsarten',fund:'Sonderkasse',fund_pay:'Sonderkasse Zahlung',fund_expense:'Sonderkasse Ausgabe',fund_delete:'Sonderkasse gelöscht',import:'Excel-Übernahme',report_link:'Strafe-melden-Link'})[a.action]||a.action)}</small><code>${esc(a.details)}</code></div>`).join('')||empty('Noch keine Änderungen.')}</div></details></section>
  </div></div>`;
  bindBack('more');
  if($('#keepFines'))$('#keepFines').onclick=async()=>{for(const c of state.catalog.filter(looksDrink))drinkOk.add(c.id);await Store.setPrefs({drinkOk:[...drinkOk]});render();toast('Hinweis ausgeblendet')};
  if($('#fixDrinks'))$('#fixDrinks').onclick=()=>{const xs=state.catalog.filter(looksDrink),n=xs.reduce((s,c)=>s+usedCount(c),0);
   dialog(`<h2>Als Getränke einstufen?</h2><p class="muted small">Berechnung wird „Getränk je Stück“, der Preis bleibt gleich. Wähle aus, was wirklich ein Getränk ist.</p>${xs.map(c=>`<label class="checkline"><input type="checkbox" name="c${c.id}" checked><span>${esc(c.name)} <small class="muted">(${usedCount(c)} Buchungen)</small></span></label>`).join('')}<hr><label class="checkline"><input type="checkbox" name="recat" checked><span>Auch die bisherigen Buchungen umstellen. Ohne Haken zählen nur neue Buchungen als Getränke.</span></label>`,'Umstellen',f=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{const sel=xs.filter(c=>f.get('c'+c.id));if(!sel.length)throw Error('Bitte mindestens einen Eintrag auswählen.');for(const c of sel)await post('catalog',{id:c.id,name:c.name,amount:(c.cents/100).toFixed(2),unit:'Getränke',context:c.context,note:c.note,active:!!c.active,icon:c.icon||'',color:c.color||'',recategorize:!!f.get('recat')});await load();closeSheet();render();done(sel.length+(sel.length===1?' Eintrag':' Einträge')+' als Getränke eingestuft')}catch(e){$('#formError').textContent=e.message;b.disabled=false}})();return null})};
  $('#newCatalog').onclick=()=>catalogDialog();if($('#catalogCard'))$('#catalogCard').onclick=catalogCard;$$('.editCatalog').forEach(b=>b.onclick=()=>catalogDialog(state.catalog.find(c=>c.id===+b.dataset.id)));
- bindSyncPanel();
+ bindSyncPanel();rlBindPanel();
  $('#newRecur').onclick=()=>recurDialog();$$('.editRecur').forEach(b=>b.onclick=()=>recurDialog((state.meta.recurring||[]).find(r=>r.id===+b.dataset.id)));$('#seasonClose').onclick=seasonCloseDialog;
  $$('[data-method]').forEach(i=>i.onchange=async()=>{try{await post('paymethods',{methods:$$('[data-method]').filter(x=>x.checked).map(x=>x.dataset.method)});await load();toast('Zahlungsarten gespeichert')}catch(e){toast(e.message,true)}});
  $('#reminderForm').onsubmit=async e=>{e.preventDefault();try{await post('reminder',{template:new FormData(e.target).get('template')});await load();render();toast('Vorlage gespeichert')}catch(err){toast(err.message,true)}};
@@ -1263,7 +1352,7 @@ window.addEventListener('error',e=>bootError(e.message));
 window.addEventListener('unhandledrejection',e=>bootError(e.reason?.message||String(e.reason)));
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(r,ms))]);
 try{shell()}catch(e){bootError(e.message)}
-withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>withTimeout(loadTeams(),3000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=(()=>{const d=new Date();if(d.getDate()<=10)d.setDate(0);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();render();booted=true;hideSplash();setTimeout(()=>Store.pdfLib().catch(()=>{}),5000);if(state.empty&&sessionStorage.getItem('mk-newteam')){sessionStorage.removeItem('mk-newteam');setupWizard()}migrateLogo();startSync();runRecurring();migrateMarks()}).catch(e=>bootError(e.message));
+withTimeout(typeof Theme!=='undefined'?Theme.init():Promise.resolve(),4000).then(unlock).then(()=>withTimeout(load(),8000)).then(()=>withTimeout(loadTeams(),3000)).then(()=>{if(!state)throw Error('Der Gerätespeicher antwortet nicht. Bitte die App komplett schließen und neu öffnen.');season=state.meta.season;month=(()=>{const d=new Date();if(d.getDate()<=10)d.setDate(0);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();render();booted=true;hideSplash();setTimeout(()=>Store.pdfLib().catch(()=>{}),5000);if(state.empty&&sessionStorage.getItem('mk-newteam')){sessionStorage.removeItem('mk-newteam');setupWizard()}migrateLogo();startSync();rlStart();runRecurring();migrateMarks()}).catch(e=>bootError(e.message));
 if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('sw.js').then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{});
  // Neue Version: sofort neu laden, aber nie mitten in einer Eingabe (dann beim nächsten Zurückkehren)
  let hadSw=!!navigator.serviceWorker.controller,pendingReload=false;const tryReload=()=>{if($('dialog[open],.sheet.open,#modal[open]'))return false;location.reload();return true};
