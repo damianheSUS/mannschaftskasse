@@ -1110,12 +1110,12 @@ function rlCheck(){const out=new Map(),seen=new Map();
 const rlWhen=r=>{const d=new Date(r.at),t=d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});return (d.toDateString()===new Date().toDateString()?'heute':d.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'}))+', '+t};
 function rlInboxPanel(){
  if(!rlLink()||!inbox.length||state.meta.demo)return '';
- const chk=rlCheck(),n=[...chk.values()].reduce((s,x)=>s+[...x.info.values()].filter(i=>i.on).length,0);
+ const chk=rlCheck(),n=[...chk.values()].reduce((s,x)=>s+[...x.info.values()].filter(i=>i.on).reduce((a,i)=>a+(x.r.q?.[i.p.id]>1?+x.r.q[i.p.id]:1),0),0);
  return `<section class="panel rl-inbox" id="rlInbox"><div class="panel-head"><h2>Neue Meldungen</h2><span class="pill">${inbox.length}</span></div>
  <p class="muted small">Aus der WhatsApp-Gruppe. Durchgestrichene Namen werden nicht gebucht, antippen schaltet um.</p>
  <div class="rl-items">${[...chk.values()].map(({r,cat,info})=>`<div class="rl-item" data-rid="${r.rid}"><div class="rl-top"><span class="${catBadge(cat||{})}">${fi(cat?catIcon(cat):'whistle')}</span><span class="row-main"><b>${esc(r.fn)}</b><small>${r.ctx?esc(r.ctx)+' · ':''}${cat?eur(cat.cents)+' · ':''}von ${esc(r.byn||'?')} · ${rlWhen(r)}${r.d!==r.at.slice(0,10)&&r.d!==today()?' · für '+r.d.split('-').reverse().join('.'):''}</small></span><button type="button" class="textbtn small danger-text" data-strike="${r.rid}">Streichen</button></div>
   ${r.note?`<p class="small rl-note">„${esc(r.note)}“</p>`:''}${cat?'':'<p class="small error-text">Diese Strafe gibt es nicht mehr im Katalog. Bitte streichen oder selbst erfassen.</p>'}
-  <div class="rl-ps">${[...info.values()].map(i=>`<button type="button" class="pchip rl-p${i.on?' on':''}" data-pid="${i.p.id}" aria-pressed="${i.on}" ${cat?'':'disabled'}>${esc(shortNames(state.players.filter(p=>p.active)).get(i.p.id)||i.p.name)}${i.dup?`<em>${i.dup}</em>`:''}</button>`).join('')||'<span class="muted small">Spieler nicht mehr aktiv.</span>'}</div></div>`).join('')}</div>
+  <div class="rl-ps">${[...info.values()].map(i=>`<button type="button" class="pchip rl-p${i.on?' on':''}" data-pid="${i.p.id}" aria-pressed="${i.on}" ${cat?'':'disabled'}>${r.q?.[i.p.id]>1?r.q[i.p.id]+'× ':''}${esc(shortNames(state.players.filter(p=>p.active)).get(i.p.id)||i.p.name)}${i.dup?`<em>${i.dup}</em>`:''}</button>`).join('')||'<span class="muted small">Spieler nicht mehr aktiv.</span>'}</div></div>`).join('')}</div>
  <button type="button" class="btn primary wide" id="rlTake" ${rlBusy?'disabled':''}>${icon('check')}${n?`${n} ${n===1?'Strafe':'Strafen'} buchen`:'Alle streichen'}</button></section>`;
 }
 function rlBindInbox(){
@@ -1136,7 +1136,7 @@ async function rlTake(){const l=rlLink();if(!l||rlBusy)return;rlBusy=true;$('#rl
   // Erst auf dem Server als erledigt markieren: Was ein zweiter Kassenwart schon übernommen hat, kommt nicht zurück und wird nicht doppelt gebucht.
   const got=book.length?new Set(await RL.done(l,book.map(x=>x.r.rid),'b')):new Set();
   for(const {r,cat,info} of book){if(!got.has(r.rid))continue;const ids=[...info.values()].filter(i=>i.on).map(i=>i.p.id);
-   try{await post('charge',{date:r.d,context:['Training','Spiel'].includes(r.ctx)?r.ctx:cat.context==='Spiel'||cat.context==='Training'?cat.context:ctxFor(r.d),catalog:cat.id,quantity:1,note:('Gemeldet von '+(r.byn||'?')+(r.note?' · '+r.note:'')).slice(0,300),players:ids});n+=ids.length}catch(e){err=e}}
+   try{await post('charge',{date:r.d,context:['Training','Spiel'].includes(r.ctx)?r.ctx:cat.context==='Spiel'||cat.context==='Training'?cat.context:ctxFor(r.d),catalog:cat.id,quantity:1,quantities:Object.fromEntries(ids.filter(id=>r.q?.[id]>1).map(id=>[id,Math.min(20,parseInt(r.q[id],10)||1)])),note:('Gemeldet von '+(r.byn||'?')+(r.note?' · '+r.note:'')).slice(0,300),players:ids});n+=ids.reduce((a,id)=>a+(r.q?.[id]>1?Math.min(20,+r.q[id]):1),0)}catch(e){err=e}}
   if(strike.length)await RL.done(l,strike.map(x=>x.r.rid),'x');
   const doneIds=new Set([...got,...strike.map(x=>x.r.rid)]);inbox=inbox.filter(x=>!doneIds.has(x.rid));for(const k of doneIds)rlPick.delete(k);
  }catch(e){err=e}
