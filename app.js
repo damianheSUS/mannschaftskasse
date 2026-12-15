@@ -451,7 +451,7 @@ function chargeView(){
  const dateLabel=d=>{if(!d)return 'Datum';const t=new Date(today()+'T12:00'),x=new Date(d+'T12:00'),n=Math.round((t-x)/864e5);return n===0?'Heute':n===1?'Gestern':x.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})};
  const showMeta=()=>{$('#dateText').textContent=dateLabel($('#chargeDate').value);$('#ctxText').textContent=$('#ctxSel').value};
  let ctxTouched=!!keep;$('#ctxSel').addEventListener('change',()=>{ctxTouched=true;showMeta()});
- $('#chargeDate').addEventListener('change',e=>{if(!ctxTouched&&e.target.value)$('#ctxSel').value=ctxFor(e.target.value);showMeta()});showMeta();
+ $('#chargeDate').addEventListener('click',e=>{try{e.target.showPicker()}catch{}});$('#chargeDate').addEventListener('change',e=>{if(!ctxTouched&&e.target.value)$('#ctxSel').value=ctxFor(e.target.value);showMeta()});showMeta();
  $$('.notesug').forEach(b=>b.onclick=()=>{$('#chargeNote').value=b.textContent;$$('.notesug').forEach(x=>x.classList.toggle('on',x===b))});
  const selected=()=>$$('input[name="players"]:checked').map(i=>+i.value);
  const extras=()=>$$('.extrarow').map(r=>({catalog:r.querySelector('select').value,quantity:r.querySelector('input').value})).filter(x=>x.catalog);
