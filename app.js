@@ -284,14 +284,23 @@ function setupFirstView(){
  $('#content').innerHTML=head(esc(t))+`<section class="panel setupfirst"><img class="clublogo big" src="${logoSrc()}" alt=""><h2>Zuerst die Mannschaft einrichten</h2><p class="muted">Name, Saison und auf Wunsch ein Beispiel-Strafenkatalog. Das dauert etwa eine Minute, danach ist alles hier nutzbar.</p><div class="btnrow"><button class="btn primary" id="sfSetup">${icon('plus')}Jetzt einrichten</button><button class="btn" id="sfImport">${icon('upload')}Bestehende Daten übernehmen</button></div></section>`;
  $('#sfSetup').onclick=setupWizard;$('#sfImport').onclick=()=>show('overview');
 }
+// Farbauswahl: teamtaler und Vereinsfarbe als Kacheln, darunter die Farbtafel als runde Farbpunkte
+function paletteField(label){
+  const cur=Theme.find(Theme.get().palette).key,radio=p=>`<input type="radio" name="palette" value="${p.key}" ${cur===p.key?'checked':''}>`;
+  const main=Theme.PALETTES.filter(p=>!p.hex),more=Theme.PALETTES.filter(p=>p.hex),sel=more.find(p=>p.key===cur);
+  return `<div class="field"><label>${label}</label><div class="palettes">${main.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette">${radio(p)}<i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div>
+  <div class="swatchhead"><span>Weitere Farben</span><b id="swatchName">${sel?esc(sel.name):''}</b></div>
+  <div class="swatches">${more.map(p=>`<label class="swatch" title="${p.name}" style="--c:${p.hex}">${radio(p)}<span>${p.name}</span></label>`).join('')}</div></div>`;
+}
+function paletteName(v){const n=$('#swatchName');if(n){const p=Theme.find(v);n.textContent=p.hex?p.name:''}}
 function setupWizard(){
  const d=new Date(),y=d.getMonth()+1>=7?d.getFullYear():d.getFullYear()-1;let logo=null;
  dialog(`<h2>Neue Mannschaft einrichten</h2>${field('Name der Mannschaft',`<input name="team" required maxlength="100" placeholder="z. B. FC Musterstadt II" autocomplete="off">`)}${field('Beginn der Saison',`<input type="month" name="season" required value="${y}-07">`)}
  <div class="field"><label>Logo (optional)</label><div class="logo-edit"><img class="clublogo" id="wizLogo" src="${logoSrc()}" alt=""><label class="btn">${icon('upload')}Logo auswählen<input type="file" id="wizLogoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label></div></div>
- <div class="field"><label>Farbe</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
+ ${paletteField('Farbe')}
  <label class="checkline"><input type="checkbox" name="starter" checked><span>Beispiel-Strafenkatalog anlegen (z. B. Zu spät, Training verpasst, Getränk). Lässt sich danach frei ändern.</span></label>`,
  'Los geht’s',f=>{(async()=>{const btn=$('#modalSubmit');btn.disabled=true;try{await post('setup',{team:f.get('team'),season:f.get('season'),starter:!!f.get('starter')});await Theme.set({palette:f.get('palette')||Theme.get().palette,...(logo?{logo}:{})});await load();season=state.meta.season;closeSheet();Motion.go(()=>{view='players';render();window.scrollTo(0,0)});toast('Mannschaft angelegt. Jetzt die Spieler hinzufügen.')}catch(err){$('#formError').textContent=err.message;btn.disabled=false}})();return null});
- $$('#modalForm input[name=palette]').forEach(i=>i.onchange=()=>Theme.set({palette:i.value}));
+ $$('#modalForm input[name=palette]').forEach(i=>i.onchange=()=>{paletteName(i.value);Theme.set({palette:i.value})});
  $('#wizLogoFile').onchange=async e=>{try{logo=await Theme.readLogo(e.target.files[0]);$('#wizLogo').src=logo}catch(err){$('#formError').textContent=err.message}};
 }
 async function importFile(f){
@@ -1353,7 +1362,7 @@ function settingsView(){
 ${teamsPanel()}${syncPanel()}${rlPanel()}
  <section class="panel" id="reminderPanel"><div class="panel-head"><h2>Zahlungserinnerung</h2></div><form id="reminderForm">${field('Eigene Vorlage (optional)',`<textarea name="template" rows="10" maxlength="3000" placeholder="Leer lassen, um nur die mitgelieferten Vorlagen zu nutzen.">${esc(state.meta.reminderTpl||'')}</textarea>`)}<p class="muted small">Platzhalter: <code>{vorname}</code> <code>{name}</code> <code>{betrag}</code> <code>{monate}</code> <code>{monat}</code> <code>{link}</code> <code>{mannschaft}</code> <code>{aufstellung}</code> (Liste der offenen Posten). Mit *Sternchen* wird Text in WhatsApp fett.</p><div class="btnrow"><button class="btn primary">Speichern</button><button type="button" class="btn ghost" id="tplFromDefault">„Standard“ als Start übernehmen</button></div></form></section>
  <section class="panel" id="pagesPanel"><div class="panel-head"><h2>Seiten im Menü</h2></div><p class="muted small">Ohne Haken erscheint die Seite nicht unter „Mehr“. Sonderkassen, Strichliste und Kader zeigt die App von selbst, sobald du sie nutzt.</p>${OPT_PAGES.map(([k,t,sub])=>`<label class="checkline"><input type="checkbox" class="pageToggle" data-page="${k}" ${pageOn(k)?'checked':''}><span><b>${t}</b><br><small class="muted">${sub}</small></span></label>`).join('')}</section><section class="panel" id="lookPanel"><div class="panel-head"><h2>Darstellung</h2></div>
-  <div class="field"><label>Farbpalette</label><div class="palettes">${Theme.PALETTES.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette"><input type="radio" name="palette" value="${p.key}" ${Theme.get().palette===p.key?'checked':''}><i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div></div>
+  ${paletteField('Farbpalette')}
   ${field('Hell oder dunkel','<div class="segmented">'+[['system','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([k,l])=>`<label><input type="radio" name="mode" value="${k}" ${Theme.get().mode===k?'checked':''}><span>${l}</span></label>`).join('')+'</div>')}
   <div class="field"><label>Logo</label><div class="logo-edit"><img class="clublogo" src="${logoSrc()}" alt="Aktuelles Logo"><div class="muted small">Erscheint in der Kopfzeile, auf dem Sperrbildschirm und in den PDFs. Das App-Symbol auf dem Home-Bildschirm bleibt das teamtaler-Logo.</div></div>
   <div class="btnrow"><label class="btn">${icon('upload')}Eigenes Logo hochladen<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>${Theme.get().logo?'<button class="btn ghost" id="logoReset">Standardlogo</button>':''}</div></div></section>
@@ -1382,7 +1391,7 @@ ${teamsPanel()}${syncPanel()}${rlPanel()}
  $$('.pageToggle').forEach(i=>i.onchange=async()=>{try{await post('menu',{page:i.dataset.page,on:i.checked});await load();sideToggle()}catch(err){toast(err.message,true);i.checked=!i.checked}});
  $('#settingsForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await post('settings',{team:f.get('team'),season:f.get('season'),paypal:f.get('paypal')});season=f.get('season');await load();render();toast('Einstellungen gespeichert')}catch(err){toast(err.message,true);b.disabled=false}};
  $('#downloadBackup').onclick=downloadBackup;pinSettings();
- $$('input[name=palette]').forEach(i=>i.onchange=async()=>{await Theme.set({palette:i.value});toast('Farbpalette „'+Theme.PALETTES.find(p=>p.key===i.value).name+'“ aktiv')});
+ $$('input[name=palette]').forEach(i=>i.onchange=async()=>{paletteName(i.value);await Theme.set({palette:i.value});toast('Farbpalette „'+Theme.PALETTES.find(p=>p.key===i.value).name+'“ aktiv')});
  $$('input[name=mode]').forEach(i=>i.onchange=()=>Theme.set({mode:i.value}));
  $('#logoFile').onchange=async e=>{try{const d=await Theme.readLogo(e.target.files[0]);await Theme.set({logo:d});settingsView();toast('Logo übernommen')}catch(err){toast(err.message,true)}};
  if($('#logoReset'))$('#logoReset').onclick=async()=>{await Theme.set({logo:null});settingsView();toast('Standardlogo wiederhergestellt')};$('#csvExport').onclick=()=>Store.csv();$('#restoreFile').onchange=e=>importFile(e.target.files[0]);
