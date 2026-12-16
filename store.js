@@ -613,6 +613,72 @@ const Store=(()=>{
     if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
   }
 
+  // Saison-Statistik als grafisches A4-PDF (eine Seite, mit Logo): Gesamtsumme, Aufteilung, Podeste, Top-Strafen, Verlauf
+  function statsPdf(st,mode='download',opt={}){
+    const brand=opt.brand||'#2a166f',soft=opt.soft||'#e6e2f6',zebra=opt.zebra||'#f4f3fb',logo=opt.logo||null,{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'});
+    const PEN='#e0493e',DRK='#2c7fdd',INK='#14122b',MUTED='#6a6884',L=30,W=535,title='Saison-Statistik '+st.season;
+    const alpha=(a,fn)=>{try{doc.setGState(new doc.GState({opacity:a}))}catch{}fn();try{doc.setGState(new doc.GState({opacity:1}))}catch{}};
+    const fit=(t,w)=>{t=String(t);if(doc.getTextWidth(t)<=w)return t;while(t.length>1&&doc.getTextWidth(t+'…')>w)t=t.slice(0,-1);return t+'…'};
+    const font=(sz,b=false,c=INK)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz);doc.setTextColor(c)};
+    const card=(x,y,w,h)=>{doc.setFillColor(zebra);doc.roundedRect(x,y,w,h,12,12,'F')};
+    doc.setProperties({title,author:data.meta.team});
+    // Kopf wie bei den anderen PDFs
+    if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
+    font(11,true,brand);doc.text(data.meta.team,L,40);
+    font(22,true);doc.text('Saison-Statistik',L,70);
+    font(8);doc.text('Saison '+st.season+'  ·  '+st.count+' Buchungen  ·  Stand '+new Date().toLocaleDateString('de-DE'),L,88);
+    // Hero: Gesamtsumme
+    let y=106;const hh=160;doc.setFillColor(brand);doc.roundedRect(L,y,W,hh,16,16,'F');
+    try{doc.saveGraphicsState();doc.roundedRect(L,y,W,hh,16,16,null);doc.clip();doc.discardPath();alpha(.07,()=>{doc.setFillColor('#ffffff');doc.circle(L+W-40,y+20,120,'F')});doc.restoreGraphicsState()}catch{}
+    if(logo){try{const pr=doc.getImageProperties(logo),h=104,w=Math.min(150,pr.width*h/pr.height);alpha(.13,()=>doc.addImage(logo,pr.fileType||'PNG',L+W-24-w,y+12,w,h))}catch{}}
+    font(10,false,'#ffffff');alpha(.78,()=>doc.text('Gebucht in der Saison',L+22,y+30));
+    const [eu,ct]=euro(st.total).replace(' €','').split(',');font(40,true,'#ffffff');doc.text(eu,L+21,y+72);const ew=doc.getTextWidth(eu);font(20,true,'#ffffff');doc.text(','+ct+' €',L+22+ew,y+72);
+    if(st.avg){font(10,false,'#ffffff');alpha(.78,()=>doc.text('Ø '+euro(st.avg)+' pro Spieler',L+22,y+90))}
+    const tw=(W-44-12)/2;[['Strafen',st.pen],['Getränke',st.drk]].forEach(([k,v],i)=>{const x=L+22+i*(tw+12);alpha(.12,()=>{doc.setFillColor('#ffffff');doc.roundedRect(x,y+104,tw,40,9,9,'F')});
+      font(8.5,false,'#ffffff');alpha(.8,()=>doc.text(k,x+12,y+120));font(13,true,'#ffffff');doc.text(euro(v),x+12,y+136)});
+    // Strafen oder Getränke?
+    y+=hh+14;card(L,y,W,64);font(12,true);doc.text('Strafen oder Getränke?',L+18,y+22);
+    const share=st.total?Math.round(st.pen/st.total*100):0,bw=W-36,bx=L+18,by=y+32;
+    doc.setFillColor(DRK);doc.roundedRect(bx,by,bw,9,4.5,4.5,'F');if(share>0){doc.setFillColor(PEN);doc.roundedRect(bx,by,Math.max(9,bw*share/100),9,4.5,4.5,'F');if(share<100)doc.rect(bx+Math.max(9,bw*share/100)-5,by,5,9,'F')}
+    const leg=(x,c,t)=>{doc.setFillColor(c);doc.roundedRect(x,by+16,7,7,2,2,'F');font(9,false,MUTED);doc.text(t,x+11,by+22.5);return x+11+doc.getTextWidth(t)+16};
+    leg(leg(bx,PEN,'Strafen '+share+' %'),DRK,'Getränke '+(100-share)+' %');
+    // Podeste
+    y+=64+14;const pw=(W-14)/2,ph=176;
+    const podium=(x,head,xs,empty,tint)=>{card(x,y,pw,ph);font(12,true);doc.text(head,x+18,y+22);
+      if(!xs.length){font(9,false,MUTED);doc.text(empty,x+18,y+44);return}
+      const cw=(pw-36-16)/3,base=y+ph-14,hs=[96,118,84],order=[1,0,2];
+      order.forEach((idx,col)=>{const p=xs[idx];if(!p)return;const cx=x+18+col*(cw+8),h=hs[col],top=base-h;
+        doc.setFillColor(idx===0?soft:'#ffffff');doc.roundedRect(cx,top,cw,h,9,9,'F');
+        font(9,true,brand);doc.text(String(idx+1),cx+8,top+14);
+        const ax=cx+cw/2,ay=top+(idx===0?32:28),r=idx===0?15:13;let pic=false;
+        if(p.photo){try{doc.saveGraphicsState();doc.circle(ax,ay,r,null);doc.clip();doc.discardPath();doc.addImage(p.photo,ax-r,ay-r,r*2,r*2);doc.restoreGraphicsState();pic=true}catch{try{doc.restoreGraphicsState()}catch{}}}
+        if(!pic){doc.setFillColor(p.bg||tint);doc.circle(ax,ay,r,'F');font(idx===0?10:9,true,p.fg||brand);doc.text(p.ini,ax,ay+3.4,{align:'center'})}
+        font(idx===0?11:10,true);doc.text(fit(p.name,cw-8),ax,ay+r+16,{align:'center'});font(9,false,MUTED);doc.text(euro(p.cents),ax,ay+r+30,{align:'center'})})};
+    podium(L,'Strafenkönig',st.kings,'Noch keine Strafen in dieser Saison.','#e8e4f8');podium(L+pw+14,'Durstigster Spieler',st.drinkers,'Noch keine Getränke in dieser Saison.','#e1ecfb');
+    // Top-Strafen und Verlauf pro Monat
+    y+=ph+14;const bh=812-18-y;
+    card(L,y,pw,bh);font(12,true);doc.text('Top-Strafen',L+18,y+22);
+    if(!st.top.length){font(9,false,MUTED);doc.text('Noch keine Strafen in dieser Saison.',L+18,y+44)}
+    else{const rowH=Math.min(30,(bh-38)/st.top.length),max=st.top[0].cents;st.top.forEach((t,i)=>{const ry=y+40+i*rowH,iw=pw-36;
+      font(9,true);const q=t.qty+'×';doc.text(fit(t.k,iw-110),L+18,ry+4);const nw=doc.getTextWidth(fit(t.k,iw-110));font(8,false,MUTED);doc.text(q,L+18+nw+5,ry+4);
+      font(9,true);doc.text(euro(t.cents),L+18+iw,ry+4,{align:'right'});
+      doc.setFillColor('#ffffff');doc.roundedRect(L+18,ry+9,iw,5,2.5,2.5,'F');doc.setFillColor(PEN);doc.roundedRect(L+18,ry+9,Math.max(5,iw*t.cents/max),5,2.5,2.5,'F')})}
+    const mx=L+pw+14;card(mx,y,pw,bh);font(12,true);doc.text('Verlauf pro Monat',mx+18,y+22);
+    {let lx=mx+18;for(const [c,t] of [[PEN,'Strafen'],[DRK,'Getränke']]){doc.setFillColor(c);doc.roundedRect(lx,y+32,7,7,2,2,'F');font(8.5,false,MUTED);doc.text(t,lx+11,y+38.5);lx+=11+doc.getTextWidth(t)+14}}
+    const ms=st.months,cTop=y+62,cBot=y+bh-26,cH=cBot-cTop,mmax=Math.max(1,...ms.map(m=>m.p+m.d)),slot=(pw-36)/Math.max(ms.length,1),barW=Math.min(22,slot*.62);
+    doc.setDrawColor('#dcd9ea');doc.setLineWidth(.6);doc.line(mx+18,cBot,mx+pw-18,cBot);
+    ms.forEach((m,i)=>{const cx=mx+18+slot*i+slot/2,x=cx-barW/2,hp=cH*m.p/mmax,hd=cH*m.d/mmax;
+      if(hd>0){doc.setFillColor(DRK);doc.roundedRect(x,cBot-hd,barW,hd,2,2,'F');if(hp>0)doc.rect(x,cBot-hd,barW,Math.min(2,hd),'F')}
+      if(hp>0){doc.setFillColor(PEN);doc.roundedRect(x,cBot-hd-hp,barW,hp,2,2,'F');if(hd>0)doc.rect(x,cBot-hd-Math.min(2,hp),barW,Math.min(2,hp),'F');else doc.rect(x,cBot-Math.min(2,hp),barW,Math.min(2,hp),'F')}
+      else if(hd>0)doc.rect(x,cBot-Math.min(2,hd),barW,Math.min(2,hd),'F');
+      if(m.p+m.d){font(6.5,true,MUTED);doc.text(Math.round((m.p+m.d)/100)+' €',cx,cBot-hd-hp-4,{align:'center'})}
+      font(7.5,false,MUTED);doc.text(m.label,cx,cBot+11,{align:'center'})});
+    font(7,false,MUTED);doc.text('teamtaler · '+title,L,822);doc.text('Seite 1',565,822,{align:'right'});
+    const name='Saisonstatistik_'+st.season.replace('/','_')+'_'+safeName(data.meta.team)+'.pdf';
+    if(mode==='file')return new File([doc.output('blob')],name,{type:'application/pdf'});
+    if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
+  }
+
   // Strafenkatalog als PDF (A4, mit Logo)
   function catalogPdf(mode='download',opt={}){
     const brand=opt.brand||'#2a166f',zebra=opt.zebra||'#f4f3fb',logo=opt.logo||null;
@@ -679,5 +745,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {safeName,pdfLib,tallyPdf,catalogPdf,debtorsPdf,cardPdf,teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {safeName,pdfLib,statsPdf,tallyPdf,catalogPdf,debtorsPdf,cardPdf,teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();
