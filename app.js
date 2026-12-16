@@ -975,7 +975,10 @@ function tallyView(){
  bindBack('more');
  if($('#tallyCatalog'))$('#tallyCatalog').onclick=()=>{showSec('catalog')};
  if(!drinks.length)return;
- const pdf=async m=>{try{Store.tallyPdf(m,{...Theme.pdfColors(),logo:await pdfPrep(),drinks:drinks.slice(0,3)})}catch(err){toast(err.message,true)}};
+ const pdf=async m=>{try{const hx=(h,s,l)=>{s/=100;l/=100;const f=n=>{const k=(n+h/30)%12,c=l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(c*255).toString(16).padStart(2,'0')};return '#'+f(0)+f(8)+f(4)};
+  const qty=new Map();for(const e of charges())if(e.category==='Getränke')qty.set(e.player,(qty.get(e.player)||0)+(e.quantity||1));
+  const rows=players.map(p=>({name:p.name,qty:qty.get(p.id)||0,ini:initials(p.name),bg:hx(hue(p.name),55,90),fg:hx(hue(p.name),45,28),photo:p.photo||''})).sort((a,b)=>b.qty-a.qty||a.name.localeCompare(b.name,'de'));
+  Store.tallyPdf(m,{...Theme.pdfColors(),logo:await pdfPrep(),drinks:drinks.slice(0,3),rows,season:seasonLbl(season)})}catch(err){toast(err.message,true)}};
  $('#tallyPdf').onclick=()=>pdf('download');$('#tallyPrint').onclick=()=>pdf('open');
  if($('#tallyDrink'))$('#tallyDrink').onchange=e=>{tallyCat=+e.target.value;upd()};
  const counts=()=>$$('.tcount').map(i=>[+i.dataset.id,Math.max(0,parseInt(i.value,10)||0)]).filter(([,n])=>n>0);
