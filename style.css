@@ -748,3 +748,4 @@ body.melden .savebar>div{flex:1;min-width:0}body.melden .savebar>div>*{display:b
 .rl-pin{margin:0;padding:11px 13px;border-radius:var(--radius-sm);background:var(--surface-2);font-size:14px;line-height:1.45;overflow-wrap:anywhere;user-select:all}
 .rl-btns .btn{flex:1 1 140px;justify-content:center;white-space:nowrap;padding-inline:12px}
 @media (max-width:899px){.rl-btns .btn.primary{flex-basis:100%}}
+.installhint p:last-child{margin-bottom:0}

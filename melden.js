@@ -7,11 +7,12 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const eur=c=>(c/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const fi=n=>`<i class="fi fi-${esc(n)}" aria-hidden="true"></i>`;
-const ICO={check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',alert:'<path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18h.01"/>',plus:'<path d="M12 5v14M5 12h14"/>',send:'<path d="M21 3 10 14"/><path d="M21 3 14 21l-4-7-7-4z"/>'};
+const ICO={check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',alert:'<path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18h.01"/>',plus:'<path d="M12 5v14M5 12h14"/>',send:'<path d="M21 3 10 14"/><path d="M21 3 14 21l-4-7-7-4z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',iosshare:'<path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M7 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/>'};
 const icon=n=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]||''}</svg>`;
 const store={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 function toast(text,error=false){const t=$('#toast');try{t.hidePopover()}catch{}try{t.showPopover()}catch{}t.innerHTML=(error?icon('alert'):icon('check'))+`<span>${esc(text)}</span>`;t.className='show'+(error?' error':'');clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='',error?6000:2600)}
-const link=RL.parse(location.hash);
+const onM=/\/m\/(index\.html)?$/.test(location.pathname);
+const link=RL.parse(location.hash)||(onM&&!location.hash?RL.parse(store.get('mk-rl-last')||''):null);
 let roster=null,reports=[],me=null,cat=null,ctx=(()=>{const w=new Date().getDay();return w===0||w===6?'Spiel':'Training'})(),picked=new Map(),note='',busy=false,meEdit=false;
 const kMe=()=>'mk-rl-me-'+link.id,kMine=()=>'mk-rl-mine-'+link.id;
 function theme(){
@@ -31,6 +32,7 @@ async function boot(){
   try{await RL.resolve(link)}catch{return fail('Dein Browser ist zu alt für diese Seite. Bitte einen aktuellen Browser verwenden.')}
   try{({roster,reports}=await RL.open(link))}catch(e){return fail(e.message==='offline'?'Keine Internetverbindung. Bitte gleich nochmal versuchen.':e.message)}
   theme();document.title='Strafe melden · '+roster.team;
+  if(link.t){store.set('mk-rl-last',link.t);if(!location.hash)history.replaceState(null,'','#'+link.t);appIcon()}
   me=store.get(kMe());if(me?.i&&!player(me.i))me=null;
   render();
   setInterval(()=>{if(document.visibilityState==='visible')refresh()},30000);
@@ -46,7 +48,7 @@ function render(soft){
   if(cat&&!fines.some(f=>f.i===cat))cat=null;for(const id of [...picked.keys()])if(!player(id))picked.delete(id);
   const y=soft?scrollY:0,q=soft&&$('#rlSearch')?$('#rlSearch').value:'';
   $('#content').innerHTML=head(`<p class="rl-me">Du bist <b>${esc(meName())}</b> · <button type="button" class="textbtn" id="rlMe">Ändern</button></p>`)+
-  `<form id="rlForm" class="charge"><section class="panel"><div class="panel-head"><h2><span class="stepno">1</span>Was ist passiert?</h2></div>
+  `${installHint()}<form id="rlForm" class="charge"><section class="panel"><div class="panel-head"><h2><span class="stepno">1</span>Was ist passiert?</h2></div>
    <div class="segmented rl-ctx" role="radiogroup" aria-label="Training oder Spiel">${['Training','Spiel'].map(k=>`<label><input type="radio" name="rlctx" value="${k}" ${ctx===k?'checked':''}><span>${k}</span></label>`).join('')}</div>
    ${fines.length>8?`<div class="searchbox catsearch">${icon('search')}<input id="rlSearch" type="search" placeholder="Strafe suchen" aria-label="Strafe suchen" autocomplete="off" enterkeyhint="done" value="${esc(q)}"></div>`:''}
    <div class="tiles">${fines.map(f=>`<button type="button" class="tile${f.i===cat?' on':''}" data-x="${esc(f.x||'Beides')}" data-cat="${f.i}" data-name="${esc(f.n.toLowerCase())}" aria-pressed="${f.i===cat}"><span class="${badge(f)}">${fi(f.ic)}</span><span class="tile-main"><b>${esc(f.n)}</b><small>${eur(f.c)}</small></span></button>`).join('')}</div>
@@ -59,7 +61,7 @@ function render(soft){
   <div class="savebar away"><div><small id="rlInfo"></small><b id="rlWhat"></b></div><button class="btn primary" id="rlSend">${icon('send')}Melden</button></div></form>
   ${listPanel()}`;
   if(soft)scrollTo(0,y);
-  bind();update();filter();
+  bind();update();filter();bindInstall();
 }
 function listPanel(){
   const mine=store.get(kMine())||{},rows=[...reports].reverse();
@@ -114,6 +116,42 @@ function whoView(){
   $('#rlOtherOk').onclick=()=>{const n=$('#rlOther').value.trim();if(!n)return $('#rlOther').focus();set({i:null,n:n.slice(0,40)})};
   $('#rlOther').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#rlOtherOk').click()}};
   if($('#rlBack'))$('#rlBack').onclick=()=>{meEdit=false;render()};
+}
+// ---------- Als App-Symbol auf den Startbildschirm ----------
+// Eigenes Symbol mit Vereinslogo und Namen „Strafe melden“. Start-Adresse enthält den Link (#), damit das Symbol direkt die Meldeseite öffnet.
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const mobile=()=>isIOS()||/android/i.test(navigator.userAgent);
+let installEvt=null,iconUrl=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(me&&!meEdit&&!$('.installhint')&&installHint())render(true)});
+addEventListener('appinstalled',()=>{store.set('mk-rl-inst',1);$('.installhint')?.remove()});
+async function squareIcon(src,size){
+  const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=src});
+  const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,size,size);
+  const pad=size*.14,box=size-2*pad,k=Math.min(box/img.naturalWidth,box/img.naturalHeight),w=img.naturalWidth*k,h=img.naturalHeight*k;
+  x.drawImage(img,(size-w)/2,(size-h)/2,w,h);return c.toDataURL('image/png');
+}
+async function appIcon(){
+  try{
+    const root=new URL('./',document.baseURI).href,scope=root+'m/';
+    let icons=[{src:root+'icons/icon-192.png',sizes:'192x192',type:'image/png'},{src:root+'icons/icon-512.png',sizes:'512x512',type:'image/png'}],touch=root+'icons/apple-touch-icon.png';
+    if(roster.logo){try{const a=await squareIcon(roster.logo,192),b=await squareIcon(roster.logo,512);icons=[{src:a,sizes:'192x192',type:'image/png'},{src:b,sizes:'512x512',type:'image/png'}];touch=await squareIcon(roster.logo,180)}catch{}}
+    const m={name:'Strafe melden · '+roster.team,short_name:'Strafe melden',lang:'de',id:scope+'?l='+link.id.slice(0,8),start_url:scope+'#'+link.t,scope,display:'standalone',background_color:'#ffffff',theme_color:getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#ffffff',icons};
+    if(iconUrl)URL.revokeObjectURL(iconUrl);iconUrl=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));
+    const set=(rel,href)=>{let l=document.querySelector(`link[rel="${rel}"]`);if(!l){l=document.createElement('link');l.rel=rel;document.head.append(l)}l.href=href};
+    set('manifest',iconUrl);set('apple-touch-icon',touch);
+  }catch{}
+}
+function installHint(){
+  if(!link.t||standalone()||!mobile()||store.get('mk-rl-inst'))return '';
+  if(!isIOS()&&!installEvt)return '';
+  const how=isIOS()?`Tippe in Safari auf ${icon('iosshare')} <b>Teilen</b> und dann auf <b>Zum Home-Bildschirm</b>.`:'Dann ist die Meldeseite mit einem Tipp offen.';
+  return `<section class="panel installhint"><button type="button" class="iconbtn close" id="instClose" aria-label="Hinweis ausblenden">${icon('x')}</button><img class="clublogo sm" src="${esc(logo())}" alt=""><div><b>Als Symbol auf den Startbildschirm</b><p class="muted small">${how}</p>${installEvt&&!isIOS()?'<button type="button" class="btn primary small" id="instNow">Zum Startbildschirm</button>':''}</div></section>`;
+}
+function bindInstall(){
+  const hide=()=>{store.set('mk-rl-inst',1);const p=$('.installhint');if(p){p.classList.add('leaving');setTimeout(()=>p.remove(),220)}};
+  if($('#instClose'))$('#instClose').onclick=hide;
+  if($('#instNow'))$('#instNow').onclick=async()=>{try{installEvt.prompt();const r=await installEvt.userChoice;installEvt=null;if(r.outcome==='accepted')hide();else render(true)}catch{}};
 }
 boot();
 })();
