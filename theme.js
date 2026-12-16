@@ -4,33 +4,41 @@ const Theme=(()=>{
   // h = Grundton, h2 = zweiter Ton für den Verlauf, s = Sättigung der Akzentfarbe, l = Helligkeit der Akzentfarbe
   // Farbe aus der Farbtafel: Grundton übernehmen, Knopffarbe so dunkel halten, dass weiße Schrift lesbar bleibt.
   // f dämpft die Tönung von Hintergrund und Flächen bei Grau, Weiß und Schwarz.
-  function fromHex(name,x){
+  const SHADES=[50,100,200,300,400,500,600,700,800,900];
+  function fromHex(key,name,x,hue){
     const n=parseInt(x,16),r=(n>>16)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),c=mx-mn,L=(mx+mn)/2*100;
     let H=!c?0:mx===r?((g-b)/c)%6:mx===g?(b-r)/c+2:(r-g)/c+4;H=Math.round((H*60+360)%360);
     const C=c*100,bold=L<33,yellow=H>=40&&H<=175;
-    return {key:name.toLowerCase().replace(/ /g,'-'),name,hex:'#'+x,h:H,h2:(H+(bold?348:22))%360,s:Math.round(Math.min(72,C*2.2)),l:Math.round(bold?Math.max(L,12):Math.min(L,yellow?34:42)),f:Math.min(1,C/18),bold};
+    return {key,name,hue,hex:'#'+x,h:H,h2:(H+(bold?348:22))%360,s:Math.round(Math.min(72,C*2.2)),l:Math.round(bold?Math.max(L,12):Math.min(L,yellow?34:42)),f:Math.min(1,C/18),bold};
   }
   const PALETTES=[
     {key:'teamtaler',name:'teamtaler',h:208,h2:198,s:61,l:18,bold:true},
     {key:'verein',name:'Vereinsfarbe',h:252,h2:240,s:67,l:26,bold:true},
+    // Material-Farbtafel: 19 Farbtöne mit je 10 Abstufungen (50 hell bis 900 dunkel)
     ...[
-    ['Snow','f9f9f9'],['Floral White','fdf7f0'],['Seashell','faf5f2'],['Old Lace','fbf3e8'],['Beige','e8e4db'],['Blanc','ded2c4'],
-    ['Bon Jour','dddcda'],['Whisper','c9c9c9'],['Manatee','8e8f93'],['Rain Cloud','636466'],['Dark','3a3a3a'],['Night','000000'],
-    ['Latte','f3e5d8'],['Desert Sand','e5ccba'],['Champagne','d0beaa'],['Gravel','b5aba1'],['Coffee','3f2723'],['Truffle','2f2325'],
-    ['Venice','e4efe7'],['Mint','a8dcc6'],['Mermaid','00afa8'],['Jade','009488'],['Paradiso','3e7f83'],['Teal','026876'],
-    ['Oyster Bay','d2eceb'],['Powder Blue','b2dfe5'],['Baby Blue','5bcae0'],['Pacific','00a2c3'],['Vivid','02567b'],['Navy','123450'],
-    ['Pattens Blue','cee0ee'],['Hawkes','cad5e9'],['Cornflower','95bbe0'],['Bermuda Grey','66849c'],['Wedgewood','4e688d'],['Catalina','1e3664'],
-    ['Provincial','f6e2d7'],['Vanilla Ice','e0cecc'],['Shady Lady','aea1a8'],['Mamba','736b78'],['Cosmic','864f6e'],['Grape','642657'],
-    ['Lilac','ccb7ca'],['London Hue','aa92ac'],['Wistful','a39ec7'],['Studio','7a56a0'],['Flower','664a73'],['Scarlet Gum','462b56'],
-    ['Peppermint','cfdcca'],['Tasman','b8bfaf'],['Chartreuse','dbdaa1'],['Pine Glade','c0c37e'],['Bitter','898c5f'],['Highland','899b73'],
-    ['Milan','faf18c'],['Brimstone','f2e269'],['Lime','d2e17a'],['Poison','c7d161'],['Pine','689e64'],['Emerald','36533d'],
-    ['Vanilla','ffe9ad'],['Lemon','fcdb4b'],['Curry','fec26a'],['Apricot','ff9551'],['Capri','f46f39'],['Grenadier','c5503c'],
-    ['Peach','ffc9a7'],['Shilo','edb7ab'],['Poppy','ff8b74'],['Melon','ff5b4f'],['Raspberry','f5003d'],['Rose','cf1232'],
-    ['Cupcake','fcc4d1'],['Bubblegum','fc96ab'],['Strawberry','fe617c'],['Love Letter','f10a68'],['Jazzberry','a30053'],['Wine','871644']
-    ].map(([n,x])=>fromHex(n,x))
+    ['red','Rot','ffebee ffcdd2 ef9a9a e57373 ef5350 f44336 e53935 d32f2f c62828 b71c1c'],
+    ['pink','Pink','fce4ec f8bbd0 f48fb1 f06292 ec407a e91e63 d81b60 c2185b ad1457 880e4f'],
+    ['purple','Lila','f3e5f5 e1bee7 ce93d8 ba68c8 ab47bc 9c27b0 8e24aa 7b1fa2 6a1b9a 4a148c'],
+    ['deep-purple','Dunkellila','ede7f6 d1c4e9 b39ddb 9575cd 7e57c2 673ab7 5e35b1 512da8 4527a0 311b92'],
+    ['indigo','Indigo','e8eaf6 c5cae9 9fa8da 7986cb 5c6bc0 3f51b5 3949ab 303f9f 283593 1a237e'],
+    ['blue','Blau','e3f2fd bbdefb 90caf9 64b5f6 42a5f5 2196f3 1e88e5 1976d2 1565c0 0d47a1'],
+    ['light-blue','Hellblau','e1f5fe b3e5fc 81d4fa 4fc3f7 29b6f6 03a9f4 039be5 0288d1 0277bd 01579b'],
+    ['cyan','Cyan','e0f7fa b2ebf2 80deea 4dd0e1 26c6da 00bcd4 00acc1 0097a7 00838f 006064'],
+    ['teal','Petrol','e0f2f1 b2dfdb 80cbc4 4db6ac 26a69a 009688 00897b 00796b 00695c 004d40'],
+    ['green','Grün','e8f5e9 c8e6c9 a5d6a7 81c784 66bb6a 4caf50 43a047 388e3c 2e7d32 1b5e20'],
+    ['light-green','Hellgrün','f1f8e9 dcedc8 c5e1a5 aed581 9ccc65 8bc34a 7cb342 689f38 558b2f 33691e'],
+    ['lime','Limette','f9fbe7 f0f4c3 e6ee9c dce775 d4e157 cddc39 c0ca33 afb42b 9e9d24 827717'],
+    ['yellow','Gelb','fffde7 fff9c4 fff59d fff176 ffee58 ffeb3b fdd835 fbc02d f9a825 f57f17'],
+    ['amber','Bernstein','fff8e1 ffecb3 ffe082 ffd54f ffca28 ffc107 ffb300 ffa000 ff8f00 ff6f00'],
+    ['orange','Orange','fff3e0 ffe0b2 ffcc80 ffb74d ffa726 ff9800 fb8c00 f57c00 ef6c00 e65100'],
+    ['deep-orange','Dunkelorange','fbe9e7 ffccbc ffab91 ff8a65 ff7043 ff5722 f4511e e64a19 d84315 bf360c'],
+    ['brown','Braun','efebe9 d7ccc8 bcaaa4 a1887f 8d6e63 795548 6d4c41 5d4037 4e342e 3e2723'],
+    ['grey','Grau','fafafa f5f5f5 eeeeee e0e0e0 bdbdbd 9e9e9e 757575 616161 424242 212121'],
+    ['blue-grey','Blaugrau','eceff1 cfd8dc b0bec5 90a4ae 78909c 607d8b 546e7a 455a64 37474f 263238']
+    ].flatMap(([k,n,x])=>x.split(' ').map((c,i)=>fromHex(k+'-'+SHADES[i],n+' '+SHADES[i],c,n)))
   ];
-  // Frühere Pastellpaletten zeigen auf die ähnlichste neue Farbe, damit niemand plötzlich anders aussieht
-  const OLD={lavendel:'wistful',salbei:'tasman',pfirsich:'peach',himmel:'cornflower',minze:'mint',sand:'desert-sand'};
+  // Frühere Farben (Pastell und erste Farbtafel) zeigen auf die ähnlichste Material-Farbe, damit niemand plötzlich anders aussieht
+  const OLD={'snow':'grey-50','floral-white':'grey-50','seashell':'grey-100','old-lace':'orange-50','beige':'brown-50','blanc':'brown-100','bon-jour':'grey-300','whisper':'grey-400','manatee':'grey-500','rain-cloud':'grey-700','dark':'grey-800','night':'grey-900','latte':'orange-50','desert-sand':'brown-100','champagne':'brown-200','gravel':'brown-200','coffee':'brown-900','truffle':'grey-900','venice':'green-50','mint':'green-100','mermaid':'teal-400','jade':'teal-500','paradiso':'cyan-800','teal':'cyan-900','oyster-bay':'teal-50','powder-blue':'cyan-100','baby-blue':'cyan-300','pacific':'cyan-600','vivid':'blue-grey-700','navy':'blue-grey-900','pattens-blue':'blue-grey-100','hawkes':'indigo-100','cornflower':'blue-200','bermuda-grey':'blue-grey-500','wedgewood':'blue-grey-600','catalina':'light-blue-900','provincial':'deep-orange-50','vanilla-ice':'brown-100','shady-lady':'grey-500','mamba':'grey-600','cosmic':'brown-600','grape':'pink-900','lilac':'deep-purple-100','london-hue':'grey-500','wistful':'indigo-200','studio':'deep-purple-300','flower':'blue-grey-700','scarlet-gum':'blue-grey-900','peppermint':'green-100','tasman':'grey-400','chartreuse':'lime-100','pine-glade':'light-green-200','bitter':'brown-300','highland':'green-200','milan':'yellow-200','brimstone':'yellow-300','lime':'lime-300','poison':'lime-300','pine':'green-300','emerald':'teal-900','vanilla':'amber-100','lemon':'amber-300','curry':'orange-200','apricot':'deep-orange-300','capri':'deep-orange-400','grenadier':'red-400','peach':'deep-orange-100','shilo':'deep-orange-100','poppy':'deep-orange-300','melon':'red-400','raspberry':'red-600','rose':'red-700','cupcake':'pink-100','bubblegum':'pink-200','strawberry':'pink-400','love-letter':'pink-500','jazzberry':'pink-800','wine':'pink-900','lavendel':'deep-purple-400','salbei':'teal-700','pfirsich':'deep-orange-300','himmel':'light-blue-800','minze':'teal-600','sand':'brown-400'};
   const DEFAULT='teamtaler',DEFAULT_LOGO='icons/logo.png',DEFAULT_LOGO_DARK='icons/logo-weiss.png';
   let current={palette:DEFAULT,mode:'system',logo:null};
   const mq=window.matchMedia?.('(prefers-color-scheme: dark)');

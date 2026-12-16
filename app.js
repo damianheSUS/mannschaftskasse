@@ -285,12 +285,12 @@ function setupFirstView(){
  $('#content').innerHTML=head(esc(t))+`<section class="panel setupfirst"><img class="clublogo big" src="${logoSrc()}" alt=""><h2>Zuerst die Mannschaft einrichten</h2><p class="muted">Name, Saison und auf Wunsch ein Beispiel-Strafenkatalog. Das dauert etwa eine Minute, danach ist alles hier nutzbar.</p><div class="btnrow"><button class="btn primary" id="sfSetup">${icon('plus')}Jetzt einrichten</button><button class="btn" id="sfImport">${icon('upload')}Bestehende Daten übernehmen</button></div></section>`;
  $('#sfSetup').onclick=setupWizard;$('#sfImport').onclick=()=>show('overview');
 }
-// Farbauswahl: teamtaler und Vereinsfarbe als Kacheln, darunter die Farbtafel als runde Farbpunkte
+// Farbauswahl: teamtaler und Vereinsfarbe als Kacheln, darunter die Farbtafel als Farbstreifen (Material)
 function paletteField(label){
   const cur=Theme.find(Theme.get().palette).key,radio=p=>`<input type="radio" name="palette" value="${p.key}" ${cur===p.key?'checked':''}>`;
   const main=Theme.PALETTES.filter(p=>!p.hex),more=Theme.PALETTES.filter(p=>p.hex),sel=more.find(p=>p.key===cur);
   return `<div class="field"><label>${label}</label><div class="palettes">${main.map(p=>{const t=Theme.tokens(p,false);return `<label class="palette">${radio(p)}<i style="background:${Theme.swatch(p)};--dot:${t['--brand']}"></i><span>${p.name}</span></label>`}).join('')}</div>
-  <div class="swatchhead"><span>Weitere Farben</span><b id="swatchName">${sel?esc(sel.name):''}</b></div>
+  <div class="swatchhead"><span>Farbtafel</span><b id="swatchName">${sel?esc(sel.name):''}</b></div>
   <div class="swatches">${more.map(p=>`<label class="swatch" title="${p.name}" style="--c:${p.hex}">${radio(p)}<span>${p.name}</span></label>`).join('')}</div></div>`;
 }
 function paletteName(v){const n=$('#swatchName');if(n){const p=Theme.find(v);n.textContent=p.hex?p.name:''}}
