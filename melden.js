@@ -16,7 +16,7 @@ const link=RL.parse(location.hash)||(onM&&!location.hash?RL.parse(store.get('mk-
 let roster=null,reports=[],me=null,cat=null,ctx=(()=>{const w=new Date().getDay();return w===0||w===6?'Spiel':'Training'})(),picked=new Map(),note='',busy=false,meEdit=false;
 const kMe=()=>'mk-rl-me-'+link.id,kMine=()=>'mk-rl-mine-'+link.id;
 function theme(){
-  try{const dark=matchMedia('(prefers-color-scheme: dark)').matches,p=Theme.PALETTES.find(x=>x.key===roster?.palette)||Theme.PALETTES[0],t=Theme.tokens(p,dark),root=document.documentElement;
+  try{const dark=matchMedia('(prefers-color-scheme: dark)').matches,p=Theme.find(roster?.palette),t=Theme.tokens(p,dark),root=document.documentElement;
     for(const [k,v] of Object.entries(t))root.style.setProperty(k,v);root.toggleAttribute('data-dark',dark);root.toggleAttribute('data-hero-light',!dark&&!p.bold);root.style.colorScheme=dark?'dark':'light';
     $$('meta[name="theme-color"]').forEach(m=>m.setAttribute('content',t['--bg']))}catch{}
 }

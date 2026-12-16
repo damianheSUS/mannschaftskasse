@@ -2,17 +2,35 @@
 // Farbpaletten (Pastell 2027) und eigenes Logo. Einstellungen liegen nur auf diesem Gerät.
 const Theme=(()=>{
   // h = Grundton, h2 = zweiter Ton für den Verlauf, s = Sättigung der Akzentfarbe, l = Helligkeit der Akzentfarbe
+  // Farbe aus der Farbtafel: Grundton übernehmen, Knopffarbe so dunkel halten, dass weiße Schrift lesbar bleibt.
+  // f dämpft die Tönung von Hintergrund und Flächen bei Grau, Weiß und Schwarz.
+  function fromHex(name,x){
+    const n=parseInt(x,16),r=(n>>16)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),c=mx-mn,L=(mx+mn)/2*100;
+    let H=!c?0:mx===r?((g-b)/c)%6:mx===g?(b-r)/c+2:(r-g)/c+4;H=Math.round((H*60+360)%360);
+    const C=c*100,bold=L<33,yellow=H>=40&&H<=175;
+    return {key:name.toLowerCase().replace(/ /g,'-'),name,hex:'#'+x,h:H,h2:(H+(bold?348:22))%360,s:Math.round(Math.min(72,C*2.2)),l:Math.round(bold?Math.max(L,12):Math.min(L,yellow?34:42)),f:Math.min(1,C/18),bold};
+  }
   const PALETTES=[
     {key:'teamtaler',name:'teamtaler',h:208,h2:198,s:61,l:18,bold:true},
-    {key:'lavendel',name:'Lavendel',h:258,h2:318,s:52,l:56},
-    {key:'salbei',name:'Salbei',h:140,h2:75,s:24,l:42},
-    {key:'pfirsich',name:'Pfirsich',h:20,h2:42,s:58,l:52},
-    {key:'himmel',name:'Himmel',h:212,h2:178,s:55,l:50},
-    {key:'rose',name:'Rosé',h:340,h2:285,s:50,l:54},
-    {key:'minze',name:'Minze',h:165,h2:100,s:45,l:38},
-    {key:'sand',name:'Sand',h:36,h2:15,s:30,l:44},
-    {key:'verein',name:'Vereinsfarbe',h:252,h2:240,s:67,l:26,bold:true}
+    {key:'verein',name:'Vereinsfarbe',h:252,h2:240,s:67,l:26,bold:true},
+    ...[
+    ['Snow','f9f9f9'],['Floral White','fdf7f0'],['Seashell','faf5f2'],['Old Lace','fbf3e8'],['Beige','e8e4db'],['Blanc','ded2c4'],
+    ['Bon Jour','dddcda'],['Whisper','c9c9c9'],['Manatee','8e8f93'],['Rain Cloud','636466'],['Dark','3a3a3a'],['Night','000000'],
+    ['Latte','f3e5d8'],['Desert Sand','e5ccba'],['Champagne','d0beaa'],['Gravel','b5aba1'],['Coffee','3f2723'],['Truffle','2f2325'],
+    ['Venice','e4efe7'],['Mint','a8dcc6'],['Mermaid','00afa8'],['Jade','009488'],['Paradiso','3e7f83'],['Teal','026876'],
+    ['Oyster Bay','d2eceb'],['Powder Blue','b2dfe5'],['Baby Blue','5bcae0'],['Pacific','00a2c3'],['Vivid','02567b'],['Navy','123450'],
+    ['Pattens Blue','cee0ee'],['Hawkes','cad5e9'],['Cornflower','95bbe0'],['Bermuda Grey','66849c'],['Wedgewood','4e688d'],['Catalina','1e3664'],
+    ['Provincial','f6e2d7'],['Vanilla Ice','e0cecc'],['Shady Lady','aea1a8'],['Mamba','736b78'],['Cosmic','864f6e'],['Grape','642657'],
+    ['Lilac','ccb7ca'],['London Hue','aa92ac'],['Wistful','a39ec7'],['Studio','7a56a0'],['Flower','664a73'],['Scarlet Gum','462b56'],
+    ['Peppermint','cfdcca'],['Tasman','b8bfaf'],['Chartreuse','dbdaa1'],['Pine Glade','c0c37e'],['Bitter','898c5f'],['Highland','899b73'],
+    ['Milan','faf18c'],['Brimstone','f2e269'],['Lime','d2e17a'],['Poison','c7d161'],['Pine','689e64'],['Emerald','36533d'],
+    ['Vanilla','ffe9ad'],['Lemon','fcdb4b'],['Curry','fec26a'],['Apricot','ff9551'],['Capri','f46f39'],['Grenadier','c5503c'],
+    ['Peach','ffc9a7'],['Shilo','edb7ab'],['Poppy','ff8b74'],['Melon','ff5b4f'],['Raspberry','f5003d'],['Rose','cf1232'],
+    ['Cupcake','fcc4d1'],['Bubblegum','fc96ab'],['Strawberry','fe617c'],['Love Letter','f10a68'],['Jazzberry','a30053'],['Wine','871644']
+    ].map(([n,x])=>fromHex(n,x))
   ];
+  // Frühere Pastellpaletten zeigen auf die ähnlichste neue Farbe, damit niemand plötzlich anders aussieht
+  const OLD={lavendel:'wistful',salbei:'tasman',pfirsich:'peach',himmel:'cornflower',minze:'mint',sand:'desert-sand'};
   const DEFAULT='teamtaler',DEFAULT_LOGO='icons/logo.png',DEFAULT_LOGO_DARK='icons/logo-weiss.png';
   let current={palette:DEFAULT,mode:'system',logo:null};
   const mq=window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -26,18 +44,18 @@ const Theme=(()=>{
   // Helle Akzente (Gelb, Hellgrün) bekommen dunkle Schrift, alle anderen weiße
   const accInk=a=>(a.l>=55||(a.h>=40&&a.h<=170&&a.l>=45))?'#1a2433':'#ffffff';
   function tokens0(p,dark){
-    const {h,h2,s,l}=p;
-    if(dark)return {'--warn':'#f0a548','--warn-soft':'#2c2214','--ok':'#5fd39b','--danger':'#f07b6d','--danger-soft':'#2e1a18','--fine':'#2d2117','--fine-ink':'#f3a46b','--drink':'#17233a','--drink-ink':'#8db4f5','--in':'#16291f','--in-ink':'#6fdba5','--out':'#2e1a18','--out-ink':'#f07b6d','--shadow':'0 1px 2px rgba(0,0,0,.3)','--bg':hsl(h,18,7),'--surface':hsl(h,16,11),'--surface-2':hsl(h,15,14),'--ink':hsl(h,25,94),'--muted':hsl(h,10,66),'--line':hsl(h,14,20),
-      '--brand':hsl(h,p.bold?70:72,p.bold?78:76),'--brand-ink':hsl(h,40,12),'--brand-soft':hsl(h,28,20),'--accent':hsl(h,72,80),'--accent-ink':hsl(h,40,12),
-      '--hero-a':hsl(h,34,17),'--hero-b':hsl(h2,36,26),'--hero-ink':'#ffffff','--hero-glow':`hsla(${h2},80%,75%,.28)`,'--savebar':hsl(h,30,22),'--savebar-ink':'#ffffff'};
-    if(p.bold)return {'--warn':'#b45309','--warn-soft':'#fdf3e2','--ok':'#1f7a4d','--danger':'#c0392b','--danger-soft':'#fbeceb','--fine':'#fff1e6','--fine-ink':'#c2560c','--drink':'#e8f1ff','--drink-ink':'#2b62c4','--in':'#e5f5ec','--in-ink':'#1f7a4d','--out':'#fdecea','--out-ink':'#c0392b','--shadow':'0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06)','--bg':hsl(h,34,94),'--surface':'#ffffff','--surface-2':hsl(h,34,96.5),'--ink':hsl(h,40,12),'--muted':hsl(h,10,46),'--line':hsl(h,26,89),
-      '--brand':hsl(h,s,l),'--brand-ink':'#ffffff','--brand-soft':hsl(h,55,94),'--accent':'#ffffff','--accent-ink':hsl(h,s,l),
-      '--hero-a':hsl(h,70,20),'--hero-b':hsl(h2,60,41),'--hero-ink':'#ffffff','--hero-glow':'rgba(140,170,255,.4)','--savebar':hsl(h,40,12),'--savebar-ink':'#ffffff'};
-    return {'--warn':'#b45309','--warn-soft':'#fdf3e2','--ok':'#1f7a4d','--danger':'#c0392b','--danger-soft':'#fbeceb','--fine':'#fff1e6','--fine-ink':'#c2560c','--drink':'#e8f1ff','--drink-ink':'#2b62c4','--in':'#e5f5ec','--in-ink':'#1f7a4d','--out':'#fdecea','--out-ink':'#c0392b','--shadow':'0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06)','--bg':hsl(h,42,94),'--surface':'#ffffff','--surface-2':hsl(h,40,96.5),'--ink':hsl(h,35,13),'--muted':hsl(h,10,45),'--line':hsl(h,30,89),
-      '--brand':hsl(h,s,l),'--brand-ink':'#ffffff','--brand-soft':hsl(h,62,94),'--accent':'#ffffff','--accent-ink':hsl(h,s,l-6),
-      '--hero-a':hsl(h,78,88),'--hero-b':hsl(h2,74,90),'--hero-ink':hsl(h,45,16),'--hero-glow':'rgba(255,255,255,.7)','--savebar':hsl(h,35,14),'--savebar-ink':'#ffffff'};
+    const {h,h2,s,l}=p,F=p.f??1,T=(hh,ss,ll)=>hsl(hh,Math.round(ss*F),ll);
+    if(dark)return {'--warn':'#f0a548','--warn-soft':'#2c2214','--ok':'#5fd39b','--danger':'#f07b6d','--danger-soft':'#2e1a18','--fine':'#2d2117','--fine-ink':'#f3a46b','--drink':'#17233a','--drink-ink':'#8db4f5','--in':'#16291f','--in-ink':'#6fdba5','--out':'#2e1a18','--out-ink':'#f07b6d','--shadow':'0 1px 2px rgba(0,0,0,.3)','--bg':T(h,18,7),'--surface':T(h,16,11),'--surface-2':T(h,15,14),'--ink':T(h,25,94),'--muted':T(h,10,66),'--line':T(h,14,20),
+      '--brand':T(h,p.bold?70:72,p.bold?78:76),'--brand-ink':T(h,40,12),'--brand-soft':T(h,28,20),'--accent':T(h,72,80),'--accent-ink':T(h,40,12),
+      '--hero-a':T(h,34,17),'--hero-b':T(h2,36,26),'--hero-ink':'#ffffff','--hero-glow':`hsla(${h2},${Math.round(80*F)}%,75%,.28)`,'--savebar':T(h,30,22),'--savebar-ink':'#ffffff'};
+    if(p.bold)return {'--warn':'#b45309','--warn-soft':'#fdf3e2','--ok':'#1f7a4d','--danger':'#c0392b','--danger-soft':'#fbeceb','--fine':'#fff1e6','--fine-ink':'#c2560c','--drink':'#e8f1ff','--drink-ink':'#2b62c4','--in':'#e5f5ec','--in-ink':'#1f7a4d','--out':'#fdecea','--out-ink':'#c0392b','--shadow':'0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06)','--bg':T(h,34,94),'--surface':'#ffffff','--surface-2':T(h,34,96.5),'--ink':T(h,40,12),'--muted':T(h,10,46),'--line':T(h,26,89),
+      '--brand':hsl(h,s,l),'--brand-ink':'#ffffff','--brand-soft':T(h,55,94),'--accent':'#ffffff','--accent-ink':hsl(h,s,l),
+      '--hero-a':T(h,70,20),'--hero-b':T(h2,60,41),'--hero-ink':'#ffffff','--hero-glow':'rgba(140,170,255,.4)','--savebar':T(h,40,12),'--savebar-ink':'#ffffff'};
+    return {'--warn':'#b45309','--warn-soft':'#fdf3e2','--ok':'#1f7a4d','--danger':'#c0392b','--danger-soft':'#fbeceb','--fine':'#fff1e6','--fine-ink':'#c2560c','--drink':'#e8f1ff','--drink-ink':'#2b62c4','--in':'#e5f5ec','--in-ink':'#1f7a4d','--out':'#fdecea','--out-ink':'#c0392b','--shadow':'0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06)','--bg':T(h,42,94),'--surface':'#ffffff','--surface-2':T(h,40,96.5),'--ink':T(h,35,13),'--muted':T(h,10,45),'--line':T(h,30,89),
+      '--brand':hsl(h,s,l),'--brand-ink':'#ffffff','--brand-soft':T(h,62,94),'--accent':'#ffffff','--accent-ink':hsl(h,s,l-6),
+      '--hero-a':T(h,78,88),'--hero-b':T(h2,74,90),'--hero-ink':T(h,45,16),'--hero-glow':'rgba(255,255,255,.7)','--savebar':T(h,35,14),'--savebar-ink':'#ffffff'};
   }
-  const find=k=>PALETTES.find(p=>p.key===k)||PALETTES.find(p=>p.key===DEFAULT);
+  const find=k=>PALETTES.find(p=>p.key===(OLD[k]||k))||PALETTES.find(p=>p.key===DEFAULT);
   const isDark=()=>current.mode==='dark'||(current.mode==='system'&&mq?.matches);
   function apply(){
     const p=find(current.palette),dark=isDark(),root=document.documentElement,t=tokens(p,dark);
@@ -155,11 +173,11 @@ const Theme=(()=>{
     }finally{URL.revokeObjectURL(url)}
   }
   // Farben für den PDF-Bericht (immer hell, damit er gut druckt)
-  function pdfColors(){const p=find(current.palette);return {brand:hex(p.h,p.s,p.bold?p.l:Math.min(p.l,48)),soft:hex(p.h,55,90),zebra:hex(p.h,45,97)}}
+  function pdfColors(){const p=find(current.palette),F=p.f??1;return {brand:hex(p.h,p.s,p.bold?p.l:Math.min(p.l,48)),soft:hex(p.h,Math.round(55*F),90),zebra:hex(p.h,Math.round(45*F),97)}}
   async function pdfLogo(){
     const src=baseLogo();if(src.startsWith('data:'))return src;
     try{const b=await (await fetch(src)).blob();return await new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b)})}catch{return null}
   }
-  const swatch=(p,dark=false)=>{const t=tokens(p,dark);return `linear-gradient(135deg,${t['--hero-a']},${t['--hero-b']})`};
-  return {PALETTES,cutout,init,set,get:()=>({...current}),apply,readLogo,logoUrl,pdfColors,pdfLogo,swatch,tokens,isDark,setStart};
+  const swatch=(p,dark=false)=>{if(p.hex)return p.hex;const t=tokens(p,dark);return `linear-gradient(135deg,${t['--hero-a']},${t['--hero-b']})`};
+  return {PALETTES,find,cutout,init,set,get:()=>({...current}),apply,readLogo,logoUrl,pdfColors,pdfLogo,swatch,tokens,isDark,setStart};
 })();
