@@ -225,15 +225,18 @@ td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.num{t
 .palette:has(input:checked){border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
 .swatchhead{display:flex;justify-content:flex-start;align-items:baseline;gap:12px;margin:0 0 10px;font-size:13px;font-weight:650;color:var(--muted)}
 .swatchhead b{color:var(--ink);font-weight:650}
-.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,48px));justify-content:space-between;gap:10px 6px;margin:0 0 14px}
-@media (min-width:760px){.swatches{grid-template-columns:repeat(12,minmax(0,44px));justify-content:start;gap:12px}}
-.swatch{position:relative;display:block;aspect-ratio:1;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);cursor:pointer;transition:transform .18s cubic-bezier(.3,.7,.4,1.4),box-shadow .18s;-webkit-tap-highlight-color:transparent}
+.swatches{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));row-gap:6px;margin:0 0 14px;max-width:440px}
+.swatch{position:relative;display:block;height:36px;background:var(--c);cursor:pointer;transition:transform .18s cubic-bezier(.3,.7,.4,1.4),box-shadow .18s;-webkit-tap-highlight-color:transparent}
+.swatch:nth-child(10n+1){border-radius:10px 0 0 10px}
+.swatch:nth-child(10n){border-radius:0 10px 10px 0}
+@media (min-width:1000px){.swatches{grid-template-columns:repeat(19,minmax(0,40px));grid-template-rows:repeat(10,28px);grid-auto-flow:column;column-gap:6px;row-gap:0;max-width:none}
+  .swatch{height:auto}.swatch:nth-child(10n+1){border-radius:10px 10px 0 0}.swatch:nth-child(10n){border-radius:0 0 10px 10px}}
 .swatch input{position:absolute;opacity:0;width:0;min-height:0;pointer-events:none}
 .swatch span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.swatch:active{transform:scale(.9)}
-.swatch:has(input:checked){box-shadow:inset 0 0 0 1px rgba(0,0,0,.1),0 0 0 2px var(--surface),0 0 0 4px var(--brand)}
+.swatch:active{transform:scale(.92)}
+.swatch:has(input:checked){z-index:1;border-radius:7px;transform:scale(1.12);box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
 .swatch:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:4px}
-@media (prefers-reduced-motion:reduce){.swatch:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.swatch:active,.swatch:has(input:checked){transform:none}}
 .logo-edit{display:flex;align-items:center;gap:14px;margin-bottom:12px}.logo-edit .clublogo{width:64px;height:64px}
 
 /* Katalog-Symbole */
