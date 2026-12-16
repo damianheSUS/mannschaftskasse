@@ -712,11 +712,11 @@ const Store=(()=>{
   const addScript=src=>new Promise((ok,bad)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>bad(Error('Die PDF-Funktion konnte nicht geladen werden. Bist du offline und die App wurde noch nie online geöffnet?'));document.head.append(s)});
   function pdfLib(){if(window.jspdf&&window.jspdf.jsPDF&&window.jspdf.jsPDF.API.autoTable)return Promise.resolve();return pdfP||(pdfP=addScript('vendor/jspdf.umd.min.js').then(()=>addScript('vendor/jspdf.plugin.autotable.min.js')).catch(e=>{pdfP=null;throw e}))}
   function tallyPdf(mode='download',opt={}){
-    const brand=opt.brand||'#12304A',soft=opt.soft||'#e1e8f2',zebra=opt.zebra||'#f4f5fa',logo=opt.logo||null,drinks=(opt.drinks||[]).slice(0,3);
+    const brand=opt.brand||'#12304A',soft=opt.soft||'#e1e8f2',zebra=opt.zebra||'#f4f5fa',logo=opt.logo||null,drinks=(opt.drinks||[]).slice(0,4);
     const INK='#14122b',MUTED='#6a6884',L=30,W=535,{jsPDF}=window.jspdf;
-    // Reihenfolge: die Durstigsten der Saison zuerst (kommt aus der App), sonst alphabetisch
+    // Reihenfolge kommt aus der App (wer in der Saison am meisten trinkt, steht oben, damit man sich schnell findet); Anzahlen werden nicht gedruckt
     const rows=(opt.rows||data.players.filter(p=>p.active).sort((a,b)=>a.name.localeCompare(b.name,'de')).map(p=>({name:p.name,qty:0}))).map(r=>({...r,ini:r.ini||r.name.split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join('').toUpperCase()}));
-    const n=rows.length,anyQty=rows.some(r=>r.qty>0),cols=drinks.length?drinks:[{name:'Striche'}];
+    const n=rows.length,cols=drinks.length?drinks:[{name:'Striche'}];
     const doc=new jsPDF({unit:'pt',format:'a4',orientation:'portrait'});doc.setProperties({title:'Getränke-Strichliste',author:data.meta.team});
     const alpha=(a,fn)=>{try{doc.setGState(new doc.GState({opacity:a}))}catch{}fn();try{doc.setGState(new doc.GState({opacity:1}))}catch{}};
     const font=(sz,b=false,c=INK)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz);doc.setTextColor(c)};
@@ -725,40 +725,35 @@ const Store=(()=>{
     if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
     font(11,true,brand);doc.text(data.meta.team,L,40);
     font(22,true);doc.text('Getränke-Strichliste',L,70);
-    font(8,false,MUTED);doc.text((opt.season?'Saison '+opt.season+'  ·  ':'')+(anyQty?'Die Durstigsten der Saison stehen oben':'Alphabetisch sortiert')+'  ·  Stand '+new Date().toLocaleDateString('de-DE'),L,88);
-    // Band: durstigster Spieler, Preise, Monat zum Eintragen
+    font(8,false,MUTED);doc.text((opt.season?'Saison '+opt.season+'  ·  ':'')+'Stand '+new Date().toLocaleDateString('de-DE'),L,88);
+    // Band: Preise pro Getränk
     let y=102;const hh=58;doc.setFillColor(brand);doc.roundedRect(L,y,W,hh,14,14,'F');
     try{doc.saveGraphicsState();doc.roundedRect(L,y,W,hh,14,14,null);doc.clip();doc.discardPath();alpha(.07,()=>{doc.setFillColor('#ffffff');doc.circle(L+W-60,y-10,90,'F')});doc.restoreGraphicsState()}catch{}
-    // Preis-Chips rechts zuerst, damit der Name links nie hineinläuft
-    let cx=L+W-16;for(const d of drinks.slice().reverse()){const t1=d.name,t2=euro(d.cents);font(9,true);const w1=doc.getTextWidth(t1);font(9,false);const w2=doc.getTextWidth(t2),cw=w1+w2+28;cx-=cw;
-      alpha(.14,()=>{doc.setFillColor('#ffffff');doc.roundedRect(cx,y+17,cw,24,8,8,'F')});font(9,true,'#ffffff');doc.text(t1,cx+11,y+32.5);font(9,false,'#ffffff');alpha(.8,()=>doc.text(t2,cx+17+w1,y+32.5));cx-=8}
-    const top=rows[0],room=cx-(L+20)-12;font(8.5,false,'#ffffff');alpha(.78,()=>doc.text(anyQty?'Durstigster der Saison':'Prost!',L+20,y+22));
-    if(anyQty){font(9,false);const qt=top.qty+' Getränke',qw=doc.getTextWidth(qt);font(15,true,'#ffffff');const nm=fit(top.name,room-qw-6);doc.text(nm,L+20,y+42);const nw=doc.getTextWidth(nm);font(9,false,'#ffffff');alpha(.78,()=>doc.text(qt,L+26+nw,y+42))}
-    else{font(15,true,'#ffffff');doc.text(fit('Noch keine Getränke gebucht',room),L+20,y+42)}
+    let cx=L+18;for(const d of drinks){const t1=d.name,t2=euro(d.cents);font(10,true);const w1=Math.min(doc.getTextWidth(t1),90);font(10,false);const w2=doc.getTextWidth(t2),cw=w1+w2+30;
+      alpha(.14,()=>{doc.setFillColor('#ffffff');doc.roundedRect(cx,y+16,cw,26,9,9,'F')});font(10,true,'#ffffff');doc.text(fit(t1,90),cx+12,y+32.5);font(10,false,'#ffffff');alpha(.8,()=>doc.text(t2,cx+18+w1,y+32.5));cx+=cw+8}
+    font(9,false,'#ffffff');if(cx<L+W-30-doc.getTextWidth('Pro Getränk einen Strich'))alpha(.8,()=>doc.text('Pro Getränk einen Strich',L+W-20,y+33,{align:'right'}));
     // Monat
     y+=hh+20;font(10,true);doc.text('Monat',L+2,y);doc.setDrawColor('#b9bdcc');doc.setLineWidth(.6);doc.line(L+40,y+2,L+220,y+2);
-    font(8,false,MUTED);doc.text('Pro Getränk einen Strich. Am Monatsende in der App eintragen.',L+W,y,{align:'right'});
+    font(8,false,MUTED);doc.text('Am Monatsende in der App eintragen',L+W,y,{align:'right'});
     // Liste: immer genau eine Seite, Zeilen wachsen/schrumpfen mit der Spielerzahl
     y+=12;const cardTop=y,cardBot=806,headH=24,pad=10,avail=cardBot-cardTop-headH-pad;
     const fitRows=Math.floor(avail/26),blanks=n+3<=fitRows?fitRows-n:n<=30?3:n<=45?2:0,R=n+blanks;
     const rowH=Math.min(30,avail/Math.max(1,R)),fs=Math.max(5,Math.min(10.5,rowH*.46)),gap=Math.max(1,Math.min(3,rowH*.12)),boxH=rowH-gap;
-    const rad=Math.max(2.5,Math.min(9.5,boxH*.42)),rankW=Math.max(14,fs*2.1),avW=rad>=4.5?rad*2+8:0,qtyW=anyQty?Math.max(30,fs*4):0;
+    const rad=Math.max(2.5,Math.min(9.5,boxH*.42)),avW=rad>=6?rad*2+8:0;
     font(fs,true);const maxName=Math.max(60,...rows.map(r=>doc.getTextWidth(r.name)));
-    const x0=L+pad,inner=W-pad*2,nameW=Math.min(190,maxName+12),colsX=x0+rankW+avW+nameW+qtyW,colW=(x0+inner-colsX)/cols.length;
+    const x0=L+pad,inner=W-pad*2,nameW=Math.min(200,maxName+12),colsX=x0+avW+nameW,colW=(x0+inner-colsX)/cols.length;
     doc.setFillColor(zebra);doc.roundedRect(L,cardTop,W,cardBot-cardTop,14,14,'F');
-    font(8.5,true,MUTED);const hy=cardTop+headH/2+6;doc.text('Spieler',x0+rankW+avW,hy);if(anyQty)doc.text('Saison',colsX-6,hy,{align:'right'});
+    font(8.5,true,MUTED);const hy=cardTop+headH/2+6;doc.text('Spieler',x0+avW,hy);
     cols.forEach((c,i)=>{font(8.5,true,brand);doc.text(fit(c.name,colW-8),colsX+colW*i+colW/2,hy,{align:'center'})});
     let ry=cardTop+headH+2;
     for(let i=0;i<R;i++,ry+=rowH){const r=rows[i],mid=ry+boxH/2;
       // Schreibfelder
       doc.setFillColor('#ffffff');cols.forEach((_,j)=>doc.roundedRect(colsX+colW*j+2,ry,colW-4,boxH,Math.min(6,boxH/2.5),Math.min(6,boxH/2.5),'F'));
-      if(!r){doc.roundedRect(x0+rankW+avW,ry,nameW+qtyW-6,boxH,Math.min(6,boxH/2.5),Math.min(6,boxH/2.5),'F');continue}
-      if(r.qty>0){if(i<3&&rad>=5){doc.setFillColor(brand);doc.circle(x0+rankW/2,mid,Math.min(rankW/2-1,rad*.85),'F');font(Math.max(5,fs*.8),true,'#ffffff')}else font(Math.max(5,fs*.8),true,i<3?brand:MUTED);doc.text(String(i+1),x0+rankW/2,mid+fs*.28,{align:'center'})}
-      const ax=x0+rankW+rad+2;let pic=false;if(rad>=4.5){
+      if(!r){doc.roundedRect(x0+avW,ry,nameW-6,boxH,Math.min(6,boxH/2.5),Math.min(6,boxH/2.5),'F');continue}
+      const ax=x0+rad+2;let pic=false;if(rad>=6){
       if(r.photo){try{doc.saveGraphicsState();doc.circle(ax,mid,rad,null);doc.clip();doc.discardPath();doc.addImage(r.photo,ax-rad,mid-rad,rad*2,rad*2);doc.restoreGraphicsState();pic=true}catch{try{doc.restoreGraphicsState()}catch{}}}
       if(!pic){doc.setFillColor(r.bg||soft);doc.circle(ax,mid,rad,'F');if(rad>=4.5){font(Math.max(4,rad*.85),true,r.fg||brand);doc.text(r.ini,ax,mid+rad*.3,{align:'center'})}}}
-      font(fs,true);doc.text(fit(r.name,nameW-6),x0+rankW+avW,mid+fs*.35);
-      if(anyQty){font(fs*.9,false,MUTED);doc.text(r.qty?String(r.qty):'–',colsX-6,mid+fs*.33,{align:'right'})}}
+      font(fs,true);doc.text(fit(r.name,nameW-6),x0+avW,mid+fs*.35);}
     font(7,false,MUTED);doc.text('teamtaler · Getränke-Strichliste',L,822);
     const name='Getraenke_Strichliste.pdf';
     if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
