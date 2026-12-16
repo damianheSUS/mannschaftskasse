@@ -674,7 +674,7 @@ const seasonLbl=s=>s.slice(0,4)+'/'+String(+s.slice(0,4)+1).slice(2);
 function playerCard(p){
  const open=charges(p.id).filter(e=>e.cents-paid(e.id)>0).sort((a,b)=>a.date<b.date?-1:1),n=open.length,shown=open.slice(0,12);
  const rows=shown.map(e=>[labelOf(e)+(e.quantity>1?` (${e.quantity}×)`:''),eur(e.cents-paid(e.id)),shortDate(e.date)]);if(n>shown.length)rows.push([`und ${n-shown.length} weitere`,eur(open.slice(12).reduce((s,e)=>s+e.cents-paid(e.id),0))]);
- shareCard({docName:'Kontoauszug '+p.name,head:['Offene Posten','Datum','Offen'],title:p.name,sub:'Kontoauszug · Stand '+dateLabel(today())+' · Saison '+seasonLbl(season),rows,total:['Offen',eur(openAmount(open))],foot:n?(state.meta.paypal?'Bitte zahlen: '+state.meta.paypal.replace(/^https?:\/\/(www\.)?/,''):'Bitte bei der Mannschaftskasse begleichen.'):'Alles bezahlt. Danke!',file:'Kontoauszug_'+p.name.replace(/\W+/g,'_')+'.png'});
+ shareCard({docName:'Kontoauszug '+p.name,head:['Offene Posten','Datum','Offen'],title:p.name,sub:'Kontoauszug · Stand '+dateLabel(today())+' · Saison '+seasonLbl(season),rows,total:['Offen',eur(openAmount(open))],foot:n?(state.meta.paypal?'Bitte zahlen: '+state.meta.paypal.replace(/^https?:\/\/(www\.)?/,''):'Bitte bei der Mannschaftskasse begleichen.'):'Alles bezahlt. Danke!',file:'Kontoauszug_'+Store.safeName(p.name)+'.png'});
 }
 async function debtorPdf(list){
  try{const opt={...Theme.pdfColors(),logo:await pdfPrep(),season:season.slice(0,4)+'/'+String(+season.slice(0,4)+1).slice(2)},f=Store.debtorsPdf(list,'file',opt);

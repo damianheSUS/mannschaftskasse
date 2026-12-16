@@ -363,6 +363,8 @@ const Store=(()=>{
   }
 
   // ---------- Sicherung, Übernahme, Export ----------
+  // Dateinamen: ä/ö/ü/ß ausschreiben, andere Akzente entfernen, Rest zu _
+  function safeName(s){return String(s||'').replace(/[äöüÄÖÜß]/g,c=>({ä:'ae',ö:'oe',ü:'ue',Ä:'Ae',Ö:'Oe',Ü:'Ue',ß:'ss'})[c]).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\W+/g,'_').replace(/^_+|_+$/g,'')}
   function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
   async function exportBackup(){
     const d=clone(data);d.exported=stamp();d.prefs=await getPrefs();
@@ -633,7 +635,7 @@ const Store=(()=>{
     if(data.meta.paypal){doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor('#6a6884');doc.text('Zahlen per PayPal: '+data.meta.paypal.replace(/^https?:\/\/(www\.)?/,''),30,Math.min(y+4,800))}
     const pages=doc.getNumberOfPages();
     for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor('#6a6884');doc.text('teamtaler · Strafenkatalog',30,822);doc.text('Seite '+i,565,822,{align:'right'})}
-    const name='Strafenkatalog_'+String(data.meta.team||'').replace(/\W+/g,'_')+'.pdf';
+    const name='Strafenkatalog_'+safeName(data.meta.team)+'.pdf';
     if(mode==='file')return new File([doc.output('blob')],name,{type:'application/pdf'});
     if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
   }
@@ -677,5 +679,5 @@ const Store=(()=>{
   }
   async function checkPin(pin){const l=await get('lock');if(!l)return true;return (await hashPin(String(pin),l.salt))===l.hash}
 
-  return {pdfLib,tallyPdf,catalogPdf,debtorsPdf,cardPdf,teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
+  return {safeName,pdfLib,tallyPdf,catalogPdf,debtorsPdf,cardPdf,teams,currentTeam,switchTeam,addTeam,removeTeam,demoBegin,demoFinish,demoEnd,cashbookPdf,seasonPdf,undo,canUndo,getSync,setSync,snapshot,applyRemote,getPrefs,setPrefs,hasLock,setLock,checkPin,load,mutate,view,exportBackup,readBackupFile,summarize,restore,backups,restoreLocal,csv,reportPdf,kitRows,sizeCounts,kitPdf,MONTHS};
 })();
