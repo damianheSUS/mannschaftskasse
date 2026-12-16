@@ -4,12 +4,23 @@ const Theme=(()=>{
   // h = Grundton, h2 = zweiter Ton für den Verlauf, s = Sättigung der Akzentfarbe, l = Helligkeit der Akzentfarbe
   // Farbe aus der Farbtafel: Grundton übernehmen, Knopffarbe so dunkel halten, dass weiße Schrift lesbar bleibt.
   // f dämpft die Tönung von Hintergrund und Flächen bei Grau, Weiß und Schwarz.
+  const hsl=(h,s,l)=>`hsl(${h} ${s}% ${l}%)`;
   const SHADES=[50,100,200,300,400,500,600,700,800,900];
-  function fromHex(key,name,x,hue){
-    const n=parseInt(x,16),r=(n>>16)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),c=mx-mn,L=(mx+mn)/2*100;
+  function hslOf(x){
+    const n=parseInt(x,16),r=(n>>16)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),c=mx-mn,L=(mx+mn)/2;
     let H=!c?0:mx===r?((g-b)/c)%6:mx===g?(b-r)/c+2:(r-g)/c+4;H=Math.round((H*60+360)%360);
-    const C=c*100,bold=L<33,yellow=H>=40&&H<=175;
-    return {key,name,hue,hex:'#'+x,h:H,h2:(H+(bold?348:22))%360,s:Math.round(Math.min(72,C*2.2)),l:Math.round(bold?Math.max(L,12):Math.min(L,yellow?34:42)),f:Math.min(1,C/18),bold};
+    const lin=u=>u<=.04045?u/12.92:((u+.055)/1.055)**2.4,Y=.2126*lin(r)+.7152*lin(g)+.0722*lin(b);
+    return {H,S:c?Math.round(c/(1-Math.abs(2*L-1))*100):0,L:L*100,C:c*100,Y};
+  }
+  // Jede Abstufung bekommt ihre eigene Kassenstand-Fläche aus genau dieser Farbe.
+  // Weiße Schrift, wo sie gut lesbar ist (kräftige und dunkle Töne), sonst dunkle Schrift.
+  // Knöpfe und Akzente nehmen die Farbe selbst (700–900) oder die 800er-Abstufung desselben Farbtons, damit weiße Schrift lesbar bleibt.
+  function fromHex(key,name,x,hue,shade,ref){
+    const o=hslOf(x),{H,S,L,C}=o,bold=1.05/(o.Y+.05)>=3,k=shade>=700?o:hslOf(ref),yellow=k.H>=40&&k.H<=175;
+    const hero=bold?[hsl(H,S,Math.max(6,Math.round(L*0.72))),'#'+x]:[hsl(H,S,Math.min(98,Math.round(L+7))),'#'+x];
+    // Dunkelmodus: dieselbe Farbe, aber gedämpft und dunkel (blasse Abstufungen fast neutral), immer weiße Schrift
+    const Sd=Math.round(Math.min(S,C*1.6)),Ld=Math.min(L,38),heroDark=[hsl(H,Sd,Math.max(8,Math.round(Ld*0.55))),hsl(H,Sd,Math.round(Math.max(18,Ld)))];
+    return {key,name,hue,hex:'#'+x,hero,heroDark,heroInk:bold?'#ffffff':hsl(H,Math.round(Math.min(60,S)),14),h:H,h2:H,s:Math.round(Math.min(80,k.S)),l:Math.round(Math.max(12,Math.min(k.L,yellow?34:42))),f:Math.min(1,C/18),bold};
   }
   const PALETTES=[
     {key:'teamtaler',name:'teamtaler',h:208,h2:198,s:61,l:18,bold:true},
@@ -35,19 +46,20 @@ const Theme=(()=>{
     ['brown','Braun','efebe9 d7ccc8 bcaaa4 a1887f 8d6e63 795548 6d4c41 5d4037 4e342e 3e2723'],
     ['grey','Grau','fafafa f5f5f5 eeeeee e0e0e0 bdbdbd 9e9e9e 757575 616161 424242 212121'],
     ['blue-grey','Blaugrau','eceff1 cfd8dc b0bec5 90a4ae 78909c 607d8b 546e7a 455a64 37474f 263238']
-    ].flatMap(([k,n,x])=>x.split(' ').map((c,i)=>fromHex(k+'-'+SHADES[i],n+' '+SHADES[i],c,n)))
+    ].flatMap(([k,n,x])=>x.split(' ').map((c,i)=>fromHex(k+'-'+SHADES[i],n+' '+SHADES[i],c,n,SHADES[i],x.split(' ')[8])))
   ];
   // Frühere Farben (Pastell und erste Farbtafel) zeigen auf die ähnlichste Material-Farbe, damit niemand plötzlich anders aussieht
   const OLD={'snow':'grey-50','floral-white':'grey-50','seashell':'grey-100','old-lace':'orange-50','beige':'brown-50','blanc':'brown-100','bon-jour':'grey-300','whisper':'grey-400','manatee':'grey-500','rain-cloud':'grey-700','dark':'grey-800','night':'grey-900','latte':'orange-50','desert-sand':'brown-100','champagne':'brown-200','gravel':'brown-200','coffee':'brown-900','truffle':'grey-900','venice':'green-50','mint':'green-100','mermaid':'teal-400','jade':'teal-500','paradiso':'cyan-800','teal':'cyan-900','oyster-bay':'teal-50','powder-blue':'cyan-100','baby-blue':'cyan-300','pacific':'cyan-600','vivid':'blue-grey-700','navy':'blue-grey-900','pattens-blue':'blue-grey-100','hawkes':'indigo-100','cornflower':'blue-200','bermuda-grey':'blue-grey-500','wedgewood':'blue-grey-600','catalina':'light-blue-900','provincial':'deep-orange-50','vanilla-ice':'brown-100','shady-lady':'grey-500','mamba':'grey-600','cosmic':'brown-600','grape':'pink-900','lilac':'deep-purple-100','london-hue':'grey-500','wistful':'indigo-200','studio':'deep-purple-300','flower':'blue-grey-700','scarlet-gum':'blue-grey-900','peppermint':'green-100','tasman':'grey-400','chartreuse':'lime-100','pine-glade':'light-green-200','bitter':'brown-300','highland':'green-200','milan':'yellow-200','brimstone':'yellow-300','lime':'lime-300','poison':'lime-300','pine':'green-300','emerald':'teal-900','vanilla':'amber-100','lemon':'amber-300','curry':'orange-200','apricot':'deep-orange-300','capri':'deep-orange-400','grenadier':'red-400','peach':'deep-orange-100','shilo':'deep-orange-100','poppy':'deep-orange-300','melon':'red-400','raspberry':'red-600','rose':'red-700','cupcake':'pink-100','bubblegum':'pink-200','strawberry':'pink-400','love-letter':'pink-500','jazzberry':'pink-800','wine':'pink-900','lavendel':'deep-purple-400','salbei':'teal-700','pfirsich':'deep-orange-300','himmel':'light-blue-800','minze':'teal-600','sand':'brown-400'};
   const DEFAULT='teamtaler',DEFAULT_LOGO='icons/logo.png',DEFAULT_LOGO_DARK='icons/logo-weiss.png';
   let current={palette:DEFAULT,mode:'system',logo:null};
   const mq=window.matchMedia?.('(prefers-color-scheme: dark)');
-  const hsl=(h,s,l)=>`hsl(${h} ${s}% ${l}%)`;
   function hex(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
   function tokens(p,dark){
     const {h,h2,s,l}=p;
     const acc=p.acc?(dark?{'--acc':hsl(p.acc.h,Math.min(80,p.acc.s+5),Math.max(58,p.acc.l+12)),'--acc-ink':hsl(p.acc.h,40,12)}:{'--acc':hsl(p.acc.h,p.acc.s,p.acc.l),'--acc-ink':accInk(p.acc)}):{'--acc':'','--acc-ink':''};
-    return {...tokens0(p,dark),...acc};
+    const t={...tokens0(p,dark),...acc};
+    if(p.hero){const g=dark?p.heroDark:p.hero;t['--hero-a']=g[0];t['--hero-b']=g[1];t['--hero-ink']=dark?'#ffffff':p.heroInk;t['--hero-glow']=dark||p.bold?`hsla(${p.h},${Math.round(85*(p.f??1))}%,72%,.35)`:'rgba(255,255,255,.7)'}
+    return t;
   }
   // Helle Akzente (Gelb, Hellgrün) bekommen dunkle Schrift, alle anderen weiße
   const accInk=a=>(a.l>=55||(a.h>=40&&a.h<=170&&a.l>=45))?'#1a2433':'#ffffff';
