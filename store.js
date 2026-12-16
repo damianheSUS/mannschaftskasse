@@ -725,7 +725,7 @@ const Store=(()=>{
     if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
     font(11,true,brand);doc.text(data.meta.team,L,40);
     font(22,true);doc.text('Getränke-Strichliste',L,70);
-    font(8,false,MUTED);doc.text((opt.season?'Saison '+opt.season+'  ·  ':'')+'Stand '+new Date().toLocaleDateString('de-DE'),L,88);
+    font(8,false,MUTED);doc.text((opt.season?'Saison '+opt.season+'  ·  ':'')+'Striche ab '+new Date().toLocaleDateString('de-DE'),L,88);
     // Band: Preise pro Getränk
     let y=102;const hh=58;doc.setFillColor(brand);doc.roundedRect(L,y,W,hh,14,14,'F');
     try{doc.saveGraphicsState();doc.roundedRect(L,y,W,hh,14,14,null);doc.clip();doc.discardPath();alpha(.07,()=>{doc.setFillColor('#ffffff');doc.circle(L+W-60,y-10,90,'F')});doc.restoreGraphicsState()}catch{}
@@ -736,9 +736,9 @@ const Store=(()=>{
     y+=hh+20;font(10,true);doc.text('Monat',L+2,y);doc.setDrawColor('#b9bdcc');doc.setLineWidth(.6);doc.line(L+40,y+2,L+220,y+2);
     font(8,false,MUTED);doc.text('Am Monatsende in der App eintragen',L+W,y,{align:'right'});
     // Liste: immer genau eine Seite, Zeilen wachsen/schrumpfen mit der Spielerzahl
-    y+=12;const cardTop=y,cardBot=806,headH=24,pad=10,avail=cardBot-cardTop-headH-pad;
-    const fitRows=Math.floor(avail/26),blanks=n+3<=fitRows?fitRows-n:n<=30?3:n<=45?2:0,R=n+blanks;
-    const rowH=Math.min(30,avail/Math.max(1,R)),fs=Math.max(5,Math.min(10.5,rowH*.46)),gap=Math.max(1,Math.min(3,rowH*.12)),boxH=rowH-gap;
+    // keine Leerzeilen: der ganze Platz geht an die Spieler; bei wenigen Spielern wird die Karte kürzer
+    y+=12;const cardTop=y,headH=24,pad=10,avail=806-cardTop-headH-pad,R=n;
+    const rowH=Math.min(34,avail/Math.max(1,R)),cardBot=Math.min(806,cardTop+headH+2+R*rowH+pad),fs=Math.max(5,Math.min(10.5,rowH*.46)),gap=Math.max(1,Math.min(3,rowH*.12)),boxH=rowH-gap;
     const rad=Math.max(2.5,Math.min(9.5,boxH*.42)),avW=rad>=6?rad*2+8:0;
     font(fs,true);const maxName=Math.max(60,...rows.map(r=>doc.getTextWidth(r.name)));
     const x0=L+pad,inner=W-pad*2,nameW=Math.min(200,maxName+12),colsX=x0+avW+nameW,colW=(x0+inner-colsX)/cols.length;
