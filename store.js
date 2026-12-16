@@ -259,6 +259,7 @@ const Store=(()=>{
       // Strafe-melden-Link: Schlüssel liegen in den Kassendaten, damit beide Kassenwarte die Meldungen sehen
       const l=b&&b.link;
       if(l==null)delete d.meta.reportLink;
+      else if(l.t){if(!/^[0-9a-f]{32}$/.test(l.id)||!/^[A-Za-z0-9_-]{22}$/.test(l.t)||l.s!==l.t||!/^[0-9a-f]{64}$/.test(l.o))throw Error('Ungültiger Link.');d.meta.reportLink={id:l.id,s:l.s,o:l.o,t:l.t}}
       else{if(!/^[0-9a-f]{32}$/.test(l.id)||!/^[0-9a-f]{64}$/.test(l.s)||!/^[0-9a-f]{64}$/.test(l.o))throw Error('Ungültiger Link.');d.meta.reportLink={id:l.id,s:l.s,o:l.o}}
       b={on:l!=null};
     }else if(action==='import_table'){

@@ -738,3 +738,13 @@ body.melden .savebar>div{flex:1;min-width:0}body.melden .savebar>div>*{display:b
 .rl-cat-ctx{width:100%}
 @media (min-width:900px){.rl-cats{display:grid;grid-template-columns:1fr 1fr}}
 .rl-cat-ctx{padding:3px;gap:2px;border-radius:11px}.rl-cat-ctx span{padding:6px 8px;font-size:13px;border-radius:8px}.rl-cat-ctx .segthumb{border-radius:8px}
+/* ---------- Zahl wartender Meldungen am Übersicht-Knopf ---------- */
+.navbadge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;box-sizing:border-box;pointer-events:none}
+#tabbar .navbadge{position:absolute;top:1px;left:calc(50% + 5px);box-shadow:0 0 0 2px var(--surface)}
+.sidenav .navbadge{margin-left:auto}
+.navbadge.pop{animation:navpop .45s cubic-bezier(.3,.7,.4,1.5)}
+@keyframes navpop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.navbadge.pop{animation:none}}
+.rl-pin{margin:0;padding:11px 13px;border-radius:var(--radius-sm);background:var(--surface-2);font-size:14px;line-height:1.45;overflow-wrap:anywhere;user-select:all}
+.rl-btns .btn{flex:1 1 140px;justify-content:center;white-space:nowrap;padding-inline:12px}
+@media (max-width:899px){.rl-btns .btn.primary{flex-basis:100%}}

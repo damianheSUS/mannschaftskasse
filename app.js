@@ -31,6 +31,8 @@ const kindLabel=k=>({charge:'Belastung',payment:'Zahlung',income:'Einnahme',expe
 
 // ---------- Icons ----------
 const ICONS={
+ copy:'<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/>',
+ link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
  play:'<path d="M8 5.5v13l10.5-6.5z"/>',
  help:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><path d="M12 17.2h.01"/>',
  tshirt:'<path d="M8.5 3 3 6l1.8 4L7 9v12h10V9l2.2 1L21 6l-5.5-3a3.5 3.5 0 0 1-7 0z"/>',
@@ -125,7 +127,7 @@ function render(){sideToggle();
  $('#seasonSelect').innerHTML=options([...seasons].sort().reverse(),x=>x,x=>`${x.slice(0,4)}/${String(+x.slice(0,4)+1).slice(2)}`,season);
  $$('.sidenav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  $$('#tabbar [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===parentOf(view)));
- document.body.dataset.view=view;
+ document.body.dataset.view=view;rlBadge();
  document.body.classList.toggle('demo',!!state.meta.demo);document.body.classList.toggle('landing',!!state.empty&&view==='overview');
  if(state.empty&&view==='overview')return welcomeView();
  if(state.empty&&!['more','settings','help'].includes(view))return setupFirstView();
@@ -1096,7 +1098,7 @@ async function rlFetch(){const l=rlLink();if(!l||rlBusy)return;
  try{const xs=await RL.inbox(l),bad=xs.filter(x=>x.bad).map(x=>x.rid);if(bad.length)RL.done(l,bad,'x').catch(()=>{});
   const next=xs.filter(x=>!x.bad),changed=next.map(x=>x.rid).join()!==inbox.map(x=>x.rid).join();inbox=next;
   for(const k of [...rlPick.keys()])if(!inbox.some(x=>x.rid===k))rlPick.delete(k);
-  if(changed&&!$('#dialog').open&&(view==='overview'||view==='settings'&&settingsSec==='melden'))render()}catch{}}
+  rlBadge();if(changed&&!$('#dialog').open&&(view==='overview'||view==='settings'&&settingsSec==='melden'))render()}catch{}}
 function rlStart(){rlFetch();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')rlFetch()});window.addEventListener('online',rlFetch);setInterval(()=>{if(document.visibilityState==='visible')rlFetch()},60000)}
 // Doppelt? Gleiche Strafe, gleicher Spieler, gleicher Tag: schon gebucht oder schon in einer früheren Meldung
 function rlCheck(){const out=new Map(),seen=new Map();
@@ -1144,6 +1146,16 @@ async function rlTake(){const l=rlLink();if(!l||rlBusy)return;rlBusy=true;$('#rl
  if(err)toast(err.message==='offline'?'Keine Verbindung. Bitte gleich nochmal versuchen.':err.message,true);else{Motion.tap?.(true);toast(n?`${n} ${n===1?'Strafe':'Strafen'} gebucht`:'Meldungen gestrichen')}
  rlFetch();
 }
+// Kurzer Satz mit Link zum Anpinnen in der WhatsApp-Gruppe
+const rlPinText=()=>'Strafen bitte hier melden: '+RL.url(rlLink());
+async function rlCopyStr(str,msg){try{await navigator.clipboard.writeText(str);Motion.tap?.();toast(msg)}catch{const t=document.createElement('textarea');t.value=str;t.setAttribute('readonly','');t.style.cssText='position:fixed;opacity:0';document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();toast(ok?msg:'Kopieren hat nicht geklappt, bitte von Hand markieren',!ok)}}
+// Zahl der wartenden Meldungen am Übersicht-Knopf (Tab-Leiste und Seitenleiste)
+function rlBadge(){const n=rlLink()&&!state.meta.demo?inbox.length:0,txt=n>99?'99+':String(n);
+ $$('#tabbar [data-view="overview"],.sidenav [data-view="overview"]').forEach(b=>{let e=b.querySelector('.navbadge');
+  if(!n){if(e)e.remove();b.setAttribute('aria-label','Übersicht');return}
+  if(!e){e=document.createElement('b');e.className='navbadge';e.setAttribute('aria-hidden','true');b.append(e)}
+  if(e.textContent!==txt){e.textContent=txt;e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')}
+  b.setAttribute('aria-label',`Übersicht, ${n} ${n===1?'neue Meldung':'neue Meldungen'}`)})}
 function rlPanel(){
  if(typeof RL==='undefined')return '';const l=rlLink();
  const info=`<div class="notice">${icon('shield')}<div>Mit dem Link sieht man nur Vornamen und Strafen, keine Beträge und keine Kontostände. Alles liegt verschlüsselt auf dem Server, der Schlüssel steckt nur im Link. Gebucht wird erst, wenn du es bestätigst.</div></div>`;
@@ -1153,7 +1165,9 @@ function rlPanel(){
  return `<section class="panel" id="rlPanel"><div class="panel-head"><h2>Strafe-melden-Link</h2></div>
   <p class="muted small"><span class="pill ok">Aktiv</span> Am besten in der WhatsApp-Gruppe anpinnen. ${inbox.length?`<b>${inbox.length} ${inbox.length===1?'Meldung wartet':'Meldungen warten'}</b> in der Übersicht.`:'Neue Meldungen siehst du in der Übersicht.'}</p>
   ${field('Link',`<input id="rlUrl" readonly value="${esc(RL.url(l))}">`)}
-  <div class="btnrow"><button type="button" class="btn primary" id="rlShare">${icon('send')}In WhatsApp teilen</button><button type="button" class="btn" id="rlCopy">Kopieren</button></div>${info}
+  ${l.t?'':`<div class="notice">${icon('link')}<div>Es gibt jetzt einen kürzeren Link. Tippe unten auf „Neuen Link erstellen“ und teile ihn einmal neu in der Gruppe.</div></div>`}
+  <div class="field"><label>Text zum Anpinnen</label><p class="rl-pin" id="rlPin">${esc(rlPinText())}</p></div>
+  <div class="btnrow rl-btns"><button type="button" class="btn primary" id="rlShare">${icon('send')}In WhatsApp teilen</button><button type="button" class="btn" id="rlCopyText">${icon('copy')}Text kopieren</button><button type="button" class="btn" id="rlCopy">${icon('link')}Link kopieren</button></div>${info}
   <div class="btnrow"><button type="button" class="textbtn" id="rlRenew">Neuen Link erstellen</button><button type="button" class="textbtn danger-text" id="rlOff">Ausschalten</button></div></section>`+rlCatPanel();
 }
 // Strafen im Link: Kontext und Sichtbarkeit je Strafe mit einem Tipp, ohne jeden Eintrag einzeln zu öffnen
@@ -1169,11 +1183,12 @@ function rlBindPanel(){
  const setCat=async(el,data,msg)=>{const id=+el.closest('.rl-cat').dataset.id;try{await post('catalog_link',{id,...data});await load();rlPublishSoon();Motion.tap?.();const row=el.closest('.rl-cat'),c=state.catalog.find(x=>x.id===id);row.classList.toggle('off',!!c.noLink);const pill=$('#rlCatPanel .pill');if(pill){const cs=state.catalog.filter(c=>c.active);pill.textContent=`${cs.filter(c=>!c.noLink).length} von ${cs.length}`}toast(msg(c))}catch(e){toast(e.message,true);render()}};
  $$('#rlCatPanel [data-link]').forEach(i=>i.onchange=()=>setCat(i,{link:i.checked},c=>i.checked?`„${c.name}“ erscheint im Link`:`„${c.name}“ nur für Kassenwarte`));
  $$('#rlCatPanel .rl-cat-ctx input').forEach(i=>i.onchange=()=>setCat(i,{context:i.value},c=>`„${c.name}“: ${i.value==='Beides'?'Training und Spiel':i.value}`));
- const create=async()=>{const l=RL.newLink(),r=rlRoster();await RL.publish(l,r);try{localStorage.setItem('mk-rl-pub-'+l.id,JSON.stringify(r))}catch{}await post('report_link',{link:l});inbox=[];rlPick.clear();await load();return l};
+ const create=async()=>{const l=await RL.newLink(),r=rlRoster();await RL.publish(l,r);try{localStorage.setItem('mk-rl-pub-'+l.id,JSON.stringify(r))}catch{}await post('report_link',{link:l});inbox=[];rlPick.clear();await load();return l};
  const err=e=>e.message==='offline'?'Keine Verbindung zum Server.':e.message;
  if($('#rlCreate'))$('#rlCreate').onclick=async()=>{const b=$('#rlCreate');b.disabled=true;try{await create();render();Motion.tap?.(true);toast('Link erstellt. Jetzt in der Gruppe teilen.')}catch(e){toast(err(e),true);b.disabled=false}};
  if($('#rlShare'))$('#rlShare').onclick=()=>openWhatsApp(null,`Strafen ab jetzt bitte hier melden, dann geht nichts verloren und nichts wird doppelt gezählt:\n\n${RL.url(rlLink())}\n\nBeim ersten Öffnen einmal auswählen, wer du bist. Danach Strafe und Spieler antippen und „Melden“.`);
- if($('#rlCopy'))$('#rlCopy').onclick=async()=>{try{await navigator.clipboard.writeText(RL.url(rlLink()));toast('Link kopiert')}catch{$('#rlUrl').select();toast('Link markiert, bitte kopieren')}};
+ if($('#rlCopy'))$('#rlCopy').onclick=()=>rlCopyStr(RL.url(rlLink()),'Link kopiert');
+ if($('#rlCopyText'))$('#rlCopyText').onclick=()=>rlCopyStr(rlPinText(),'Text kopiert. In WhatsApp einfügen und anpinnen.');
  if($('#rlRenew'))$('#rlRenew').onclick=()=>dialog(`<h2>Neuen Link erstellen?</h2><p class="muted">Der bisherige Link funktioniert danach nicht mehr. Sinnvoll, wenn er in falsche Hände geraten ist. Den neuen Link musst du in der Gruppe neu teilen.${inbox.length?` <b>${inbox.length} offene ${inbox.length===1?'Meldung geht':'Meldungen gehen'} dabei verloren</b>, also vorher in der Übersicht buchen.`:''}</p>`,'Neuen Link erstellen',()=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;const old=rlLink();try{await create();RL.drop(old).catch(()=>{});closeSheet();render();toast('Neuer Link erstellt. Der alte geht nicht mehr.')}catch(e){$('#formError').textContent=err(e);b.disabled=false}})();return null});
  if($('#rlOff'))$('#rlOff').onclick=()=>dialog(`<h2>Strafe-melden-Link ausschalten?</h2><p class="muted">Der Link funktioniert danach nicht mehr und die Liste wird vom Server gelöscht.${inbox.length?` <b>${inbox.length} offene ${inbox.length===1?'Meldung geht':'Meldungen gehen'} verloren.</b>`:''}</p>`,'Ausschalten',()=>{(async()=>{const b=$('#modalSubmit');b.disabled=true;try{await RL.drop(rlLink());await post('report_link',{link:null});inbox=[];await load();closeSheet();render();toast('Link ausgeschaltet')}catch(e){$('#formError').textContent=err(e);b.disabled=false}})();return null},{danger:true});
 }

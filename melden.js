@@ -28,6 +28,7 @@ function fail(msg){$('#content').innerHTML=`<div class="rl-loading"><img class="
 async function boot(){
   theme();
   if(!link)return fail('Der Link ist unvollständig. Bitte den ganzen Link aus der WhatsApp-Gruppe öffnen.');
+  try{await RL.resolve(link)}catch{return fail('Dein Browser ist zu alt für diese Seite. Bitte einen aktuellen Browser verwenden.')}
   try{({roster,reports}=await RL.open(link))}catch(e){return fail(e.message==='offline'?'Keine Internetverbindung. Bitte gleich nochmal versuchen.':e.message)}
   theme();document.title='Strafe melden · '+roster.team;
   me=store.get(kMe());if(me?.i&&!player(me.i))me=null;

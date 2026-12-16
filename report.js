@@ -31,8 +31,12 @@ const RL=(()=>{
     return t?JSON.parse(t):null;
   }
   // ---------- Kasse ----------
-  const newLink=()=>({id:rand(16),s:rand(32),o:rand(32)});
-  const url=l=>location.origin+location.pathname.replace(/[^/]*$/,'')+'melden.html#'+l.id+'-'+b64url(unhex(l.s));
+  // Kurzer Link (seit mk-v99): nur ein Geheimnis t (16 Zufallsbytes = 22 Zeichen) hinter dem #.
+  // Daraus werden Server-Kennung und Schlüssel abgeleitet. Der Server bekommt nur die Kennung (Hash), nie t.
+  const idOf=async t=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode('rlid:'+t)))).slice(0,32);
+  async function newLink(){const t=b64url(crypto.getRandomValues(new Uint8Array(16)));return {id:await idOf(t),s:t,o:rand(32),t}}
+  const base=()=>location.origin+location.pathname.replace(/[^/]*$/,'');
+  const url=l=>l.t?base()+'m/#'+l.t:base()+'melden.html#'+l.id+'-'+b64url(unhex(l.s));
   async function publish(l,roster){await rpc('mk_rl_set',{p_id:l.id,p_owner:l.o,p_roster:await enc(l.s,roster)})}
   async function inbox(l){
     const rows=(await rpc('mk_rl_inbox',{p_id:l.id,p_owner:l.o}))||[],out=[];
@@ -42,7 +46,10 @@ const RL=(()=>{
   async function done(l,ids,status){return ((await rpc('mk_rl_done',{p_id:l.id,p_owner:l.o,p_ids:ids,p_status:status}))||[]).map(Number)}
   async function drop(l){await rpc('mk_rl_drop',{p_id:l.id,p_owner:l.o})}
   // ---------- Meldeseite ----------
-  function parse(hash){const m=/^#?([0-9a-f]{32})-([A-Za-z0-9_-]{43})$/.exec(String(hash||'').trim());if(!m)return null;try{return {id:m[1],s:hex(unb64url(m[2]))}}catch{return null}}
+  // Alter langer Link (Kennung-Schlüssel) oder kurzer Link (nur t). resolve() ergänzt beim kurzen Link die Kennung.
+  function parse(hash){const h=String(hash||'').trim();let m=/^#?([0-9a-f]{32})-([A-Za-z0-9_-]{43})$/.exec(h);if(m){try{return {id:m[1],s:hex(unb64url(m[2]))}}catch{return null}}
+    m=/^#?([A-Za-z0-9_-]{22})$/.exec(h);return m?{id:null,s:m[1],t:m[1]}:null}
+  async function resolve(l){if(l&&l.t&&!l.id)l.id=await idOf(l.t);return l}
   async function open(l){
     const r=await rpc('mk_rl_open',{p_id:l.id});if(!r)throw Error('Dieser Link ist nicht mehr gültig. Bitte beim Kassenwart nach dem neuen Link fragen.');
     let roster;try{roster=await dec(l.s,r.roster)}catch{throw Error('Der Link ist unvollständig. Bitte den ganzen Link aus der Gruppe öffnen.')}
@@ -51,5 +58,5 @@ const RL=(()=>{
   }
   async function send(l,report){const undo=rand(16);const id=await rpc('mk_rl_send',{p_id:l.id,p_data:await enc(l.s,report),p_undo:undo});return {id:Number(id),undo}}
   async function undo(l,rid,tok){return !!(await rpc('mk_rl_undo',{p_id:l.id,p_rid:rid,p_undo:tok}))}
-  return {newLink,url,publish,inbox,done,drop,parse,open,send,undo};
+  return {newLink,url,publish,inbox,done,drop,parse,resolve,open,send,undo};
 })();
