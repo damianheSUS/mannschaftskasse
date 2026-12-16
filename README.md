@@ -20,7 +20,7 @@ Schrift: [Inter](https://rsms.me/inter/) (SIL Open Font License 1.1, siehe `vend
 
 ## Optionaler Strafe-melden-Link
 
-Unter „Verwaltung › Strafe-melden-Link“ entsteht ein Link für die WhatsApp-Gruppe (`melden.html`). Mitspieler wählen einmal, wer sie sind, und melden dann Strafe und Spieler, ohne App und ohne Sync-Code. Die Meldungen erscheinen in der Übersicht unter „Neue Meldungen“, wo der Kassenwart Doppeltes streicht und den Rest bucht. Funktioniert auch ohne Cloud-Synchronisation.
+Unter „Verwaltung › Strafe-melden-Link“ entsteht ein kurzer Link für die WhatsApp-Gruppe (`/m/#…`, ältere Links über `melden.html` gehen weiter). Mitspieler wählen einmal, wer sie sind, und melden dann Strafe und Spieler, ohne App und ohne Sync-Code. Die Meldungen erscheinen in der Übersicht unter „Neue Meldungen“, wo der Kassenwart Doppeltes streicht und den Rest bucht. Funktioniert auch ohne Cloud-Synchronisation. Hinter dem # steht nur ein Geheimnis aus 22 Zeichen (128 Bit); Server-Kennung und Schlüssel werden daraus abgeleitet, der Server sieht das Geheimnis nie.
 
 - Vornamen, Strafen und Meldungen werden mit AES-GCM verschlüsselt. Der Schlüssel steckt nur im Link hinter dem `#`. Beträge und Kontostände werden nie übertragen.
 - Lesen und Bestätigen der Meldungen geht nur mit dem Besitzer-Schlüssel, der in den Kassendaten liegt (`meta.reportLink`).
