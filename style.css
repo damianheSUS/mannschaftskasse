@@ -129,11 +129,12 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:650;color:var(--brand
 /* Sheets */
 dialog{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100%;height:100%;margin:0;color:var(--ink)}
 dialog::backdrop{background:rgba(8,14,11,.45);backdrop-filter:blur(2px)}
-#dialogContent{position:absolute;left:0;right:0;bottom:0;max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;background:var(--surface);border-radius:26px 26px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+#dialogContent{position:absolute;left:0;right:0;bottom:0;max-height:92vh;max-height:92dvh;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;background:var(--surface);border-radius:26px 26px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));animation:up .22s ease-out}
 #dialogContent h2{font-size:21px;margin:6px 0 16px}
 @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 .sheet-grip{width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 10px}
 .sheet-actions{display:flex;gap:10px;margin-top:18px}.sheet-actions .btn{flex:1}
+.sheet-again{width:100%;margin-top:10px}
 .details{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;margin:0;font-size:15px}.details dt{color:var(--muted)}.details dd{margin:0;text-align:right;font-weight:600;word-break:break-word}
 
 /* Toast */
@@ -308,7 +309,7 @@ textarea{resize:vertical;line-height:1.45}
 /* Farben im Strafenkatalog */
 .badge-ico.cc{background:hsl(var(--ch) var(--cs) 92%);color:hsl(var(--ch) calc(var(--cs) * .8) 36%)}
 [data-dark] .badge-ico.cc{background:hsl(var(--ch) calc(var(--cs) * .5) 22%);color:hsl(var(--ch) var(--cs) 72%)}
-.colorpick{display:flex;flex-wrap:wrap;gap:8px}.colorpick input{position:absolute;opacity:0;pointer-events:none}
+.colorpick{display:flex;flex-wrap:wrap;gap:8px}.colorpick label{position:relative}.colorpick input{position:absolute;opacity:0;width:0;min-height:0;pointer-events:none}
 .colorpick span{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;cursor:pointer;background:hsl(var(--ch) var(--cs) 55%);border:3px solid transparent;box-shadow:inset 0 0 0 2px var(--surface)}
 .colorpick span.auto{width:auto;padding:0 10px;background:var(--surface-2);font-size:13px;font-weight:700;color:var(--ink)}
 .colorpick input:checked+span{border-color:var(--ink)}.colorpick input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}
@@ -338,6 +339,7 @@ i.pen,.sbar.pen i{background:var(--pen)}i.drk{background:var(--drk)}
 @media (max-width:899px){.bulkbtns{width:100%;justify-content:flex-end}}
 .sheet-actions .btn.primary,.sheet-actions .btn.danger-solid{flex:1.5}
 .sheet-actions .btn{white-space:nowrap}
+@media (max-width:360px){.sheet-actions .btn{min-width:0;padding:0 12px;white-space:normal;text-align:center;line-height:1.2}}
 .bulklist>div{align-items:center}.bulklist>div>span:first-child{flex:1;min-width:0}.bulklist .paidbtn{flex:none}
 
 /* Verbesserungen */
