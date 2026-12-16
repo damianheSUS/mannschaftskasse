@@ -86,7 +86,7 @@ const icon=(n,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden=
 
 // ---------- Grundgerüst ----------
 const NAV=[['overview','home','Übersicht'],['players','users','Spieler'],['charge','plus','Erfassen'],['cash','wallet','Kasse'],['more','more','Mehr']];
-const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['funds','bus','Sonderkassen'],['report','file','Monatsbericht'],['stats','chart','Saison-Statistik'],['tally','beer','Strichliste'],['kit','kit','Kader & Größen'],['settings','settings','Verwaltung'],['help','help','Hilfe & Anleitungen']];
+const SIDE=[['overview','home','Übersicht'],['charge','plus','Erfassen'],['players','users','Spieler'],['cash','wallet','Kasse'],['recent','clock','Letzte Einträge'],['funds','bus','Sonderkassen'],['report','file','Monatsbericht'],['stats','chart','Saison-Statistik'],['match','football','Spielergebnis'],['tally','beer','Strichliste'],['kit','kit','Kader & Größen'],['settings','settings','Verwaltung'],['help','help','Hilfe & Anleitungen']];
 function shell(){
  $('#side').innerHTML=`<div class="brand"><img class="clublogo" src="${logoSrc()}" alt=""><div><b id="sideBrand">teamtaler</b><small id="sideTeam"></small></div></div><nav class="sidenav">${SIDE.map(([k,i,l])=>`<button data-view="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="side-foot">${icon('shield')}<span id="sideNote">Daten nur auf diesem Gerät</span></div>`;
  $('#tabbar').innerHTML=NAV.map(([k,i,l])=>`<button data-view="${k}" class="${k==='charge'?'tab-main':''}" aria-label="${l}">${k==='charge'?`<span class="fab">${icon(i)}</span>`:icon(i)}<span>${l}</span></button>`).join('');
@@ -115,11 +115,11 @@ async function save(action,data,button){if(button)button.disabled=true;try{await
 let settingsSec=null;
 // Navigation mit Richtung, damit Seitenwechsel als Vor/Zurück-Bewegung erscheinen
 let navLvl=0,pnBack=null;
-const lvlOf=v=>(v==='players'&&playerId?1:['recent','funds','report','stats','tally','kit','settings','help'].includes(v)?1:0)+(v==='settings'&&settingsSec?1:0);
+const lvlOf=v=>(v==='players'&&playerId?1:['recent','funds','report','stats','match','tally','kit','settings','help'].includes(v)?1:0)+(v==='settings'&&settingsSec?1:0);
 function nav(fn,lvl){const dir=lvl>navLvl?'forward':lvl<navLvl?'back':'fade';navLvl=lvl;Motion.go(()=>{fn();window.scrollTo(0,0)},dir)}
 function showSec(k){nav(()=>{view='settings';settingsSec=k;render()},2)}
 function show(v){if(v!==view)settingsSec=null;nav(()=>{view=v;render()},lvlOf(v))}
-const parentOf=v=>['recent','funds','report','stats','tally','kit','settings','help'].includes(v)?'more':v;
+const parentOf=v=>['recent','funds','report','stats','match','tally','kit','settings','help'].includes(v)?'more':v;
 const sideToggle=()=>$$('#side [data-view]').forEach(b=>{if(OPT_PAGES.some(x=>x[0]===b.dataset.view))b.hidden=!pageOn(b.dataset.view)});
 function render(){sideToggle();
  $('#topTeam').textContent=state.meta.team;{const multi=teamList.length>1;for(const el of [$('.top-team'),$('#side .brand')]){el.classList.toggle('switchable',multi);if(multi){el.setAttribute('role','button');el.tabIndex=0;el.setAttribute('aria-label','Mannschaft wechseln')}else{el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-label')}}}$('#sideBrand').textContent=state.empty?'teamtaler':state.meta.team;$('#sideTeam').textContent=state.empty?'':'Mannschaftskasse';document.title=state.empty?'teamtaler':state.meta.team;$('#sideNote').textContent=hasSync()?'Cloud-Sync aktiv, verschlüsselt':'Daten nur auf diesem Gerät';
@@ -131,7 +131,7 @@ function render(){sideToggle();
  document.body.classList.toggle('demo',!!state.meta.demo);document.body.classList.toggle('landing',!!state.empty&&view==='overview');
  if(state.empty&&view==='overview')return welcomeView();
  if(state.empty&&!['more','settings','help'].includes(view))return setupFirstView();
- ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,tally:tallyView,kit:kitView,settings:settingsView,more:moreView,help:helpView}[view])();
+ ({overview,charge:chargeView,funds:fundsView,recent:recentView,players:playersView,cash:cashView,report:reportView,stats:statsView,match:matchView,tally:tallyView,kit:kitView,settings:settingsView,more:moreView,help:helpView}[view])();
  UI.after();
  Motion.counters(view+(view==='players'?playerId||'':'')+season);
  rlPublishSoon();
@@ -986,14 +986,116 @@ function tallyView(){
   try{await post('charge',{date:$('#tallyDate').value,players:cs.map(([id])=>id),catalog:tallyCat,quantity:1,quantities:Object.fromEntries(cs),context:'Sonstiges',note:'Strichliste'});await load();rememberDate($('#tallyDate').value);tallyView();window.scrollTo(0,0);UI.ok('#tallySave');done(`${cs.reduce((s,[,q])=>s+q,0)} Striche für ${cs.length} Spieler gebucht`)}
   catch(err){toast(err.message,true);btn.disabled=false}};
 }
+// ---------- Spielergebnis (Grafik für Instagram) ----------
+// Konfigurator: links/oben die Live-Vorschau, darunter alle Eingaben. Entwurf bleibt in diesem Browser gespeichert.
+const MC_KEY='mk-match',MC_LOGOS='mk-match-logos';
+let mcPhoto=null,mcFile=null,mcRaf=0,mcImgs={};
+const mcLoad=()=>{try{return JSON.parse(localStorage.getItem(MC_KEY)||'null')||{}}catch{return {}}};
+const mcStore=d=>{try{localStorage.setItem(MC_KEY,JSON.stringify(d))}catch{}};
+const mcLogos=()=>{try{return JSON.parse(localStorage.getItem(MC_LOGOS)||'{}')}catch{return {}}};
+function mcSaveLogo(name,src){const m=mcLogos(),k=name.trim().toLowerCase();if(!k)return;if(src)m[k]=src;else delete m[k];
+ const ks=Object.keys(m);while(ks.length>40)delete m[ks.shift()];try{localStorage.setItem(MC_LOGOS,JSON.stringify(m))}catch{toast('Das Logo ist zu groß zum Merken.',true)}}
+const mcOppLogo=name=>mcLogos()[String(name||'').trim().toLowerCase()]||null;
+// Letzter Spieltag: am Wochenende heute, sonst der letzte Sonntag
+function mcDefaultDate(){const d=new Date(),w=d.getDay();if(w!==0&&w!==6)d.setDate(d.getDate()-w);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+const mcName=n=>{const p=String(n).trim().split(/\s+/);return p.length>1?`${p[0][0]}. ${p.slice(1).join(' ')}`:p[0]};
+const mcMins=s=>String(s||'').split(/[^0-9+]+/).filter(Boolean).map(m=>m+"'").join(' ');
+function mcOppScorers(s){return String(s||'').split(/[,;\n]+/).map(t=>t.trim()).filter(Boolean).map(t=>{const m=t.match(/^(.*?)((?:\s+\d+(?:\+\d+)?'?)*)$/);return {n:(m?m[1]:t).trim()||t,m:mcMins(m?m[2]:'')}})}
+const mcImg=src=>src?(mcImgs[src]||(mcImgs[src]=new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src}))):Promise.resolve(null);
+function matchView(){
+ const d=Object.assign({fmt:'post',design:'trikot',date:mcDefaultDate(),away:false,comp:'',md:'',opp:'',us:0,them:0,goals:{},mins:{},oppGoals:'',focus:50},mcLoad());
+ const ps=state.players.filter(p=>p.active).sort((a,b)=>a.name.localeCompare(b.name,'de')),sn=shortNames(ps);
+ const known=Object.keys(mcLogos()),opps=[...new Set([...(d.recent||[]),...known.map(k=>k)])];
+ const seg=(name,items,val)=>`<div class="segmented" role="radiogroup">${items.map(([v,l])=>`<label><input type="radio" name="${name}" value="${v}" ${String(val)===v?'checked':''}><span>${l}</span></label>`).join('')}</div>`;
+ const stepper2=(id,v,label)=>`<div class="mc-score"><span class="mc-team" id="${id}Lbl">${esc(label)}</span><div class="stepper"><button type="button" class="step" data-mc="${id}" data-d="-1" aria-label="Weniger">−</button><input type="number" id="${id}" min="0" max="99" value="${v}" inputmode="numeric"><button type="button" class="step" data-mc="${id}" data-d="1" aria-label="Mehr">+</button></div></div>`;
+ $('#content').innerHTML=head('Spielergebnis','Grafik fürs Wochenend-Ergebnis, als Beitrag oder Story für Instagram.','','back')+
+ `<div class="mc">
+  <div class="mc-side"><div class="mc-preview" data-fmt="${d.fmt}"><canvas id="mcCanvas" width="1080" height="1080" aria-label="Vorschau der Grafik"></canvas></div>
+   <div class="duo mc-acts"><button class="btn primary" id="mcShare">${icon('iosshare')}Teilen</button><button class="btn" id="mcSave">${icon('download')}Bild speichern</button></div></div>
+  <div class="mc-form">
+   <section class="panel"><div class="panel-head"><h2>Format und Design</h2></div>
+    ${seg('mcFmt',[['post','Beitrag 1:1'],['story','Story 9:16']],d.fmt)}
+    <div class="mc-designs">${[['trikot','Trikot','Ohne Foto'],['sammel','Sammelbild','Mit Foto'],['tiefe','Tiefe','Mit Foto']].map(([v,l,s])=>`<label class="mc-design"><input type="radio" name="mcDesign" value="${v}" ${d.design===v?'checked':''}><span><b>${l}</b><small>${s}</small></span></label>`).join('')}</div></section>
+   <section class="panel"><div class="panel-head"><h2>Spiel</h2></div>
+    <div class="cols mc-cols">${field('Datum',`<input type="date" id="mcDate" value="${esc(d.date)}">`)}${field('Spielort',seg('mcAway',[['0','Heim'],['1','Auswärts']],d.away?'1':'0'))}</div>
+    <div class="cols mc-cols">${field('Wettbewerb (optional)',`<input id="mcComp" maxlength="40" placeholder="z. B. Kreisliga A" value="${esc(d.comp)}">`)}${field('Spieltag (optional)',`<input id="mcMd" type="number" min="1" max="99" inputmode="numeric" placeholder="z. B. 15" value="${esc(d.md)}">`)}</div></section>
+   <section class="panel"><div class="panel-head"><h2>Gegner</h2></div>
+    ${field('Name',`<input id="mcOpp" maxlength="40" list="mcOppList" placeholder="z. B. FC Musterstadt" autocomplete="off" value="${esc(d.opp)}"><datalist id="mcOppList">${opps.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`)}
+    <div class="mc-logo"><div class="mc-logobox" id="mcOppLogoBox"></div><div class="mc-logotext"><b>Logo vom Gegner</b><small class="muted" id="mcLogoHint">Wird für diesen Gegner gemerkt. Ohne Logo erscheint ein Kürzel.</small></div>
+     <label class="btn ghost filebtn">${icon('upload')}<span id="mcLogoBtn">Logo wählen</span><input type="file" id="mcLogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label><button type="button" class="textbtn" id="mcLogoDel" hidden>Entfernen</button></div></section>
+   <section class="panel"><div class="panel-head"><h2>Ergebnis</h2></div><div class="mc-scores" id="mcScores"></div></section>
+   <section class="panel charge mc-goals"><div class="panel-head"><h2>Torschützen</h2><span class="muted small" id="mcGoalSum"></span></div>
+    <p class="muted small">Antippen für ein Tor, nochmal antippen für ein weiteres. Minuten sind freiwillig.</p>
+    <div class="chips">${ps.map(p=>`<label class="chip" title="${esc(p.name)}"><input type="checkbox" name="mcP" value="${p.id}" ${d.goals[p.id]?'checked':''}><span>${esc(sn.get(p.id))}</span><em class="qtybadge" data-id="${p.id}">${d.goals[p.id]>1?d.goals[p.id]+'×':''}</em><b class="chipminus" role="button" aria-label="Ein Tor weniger für ${esc(p.name)}">−</b></label>`).join('')||empty('Noch keine aktiven Spieler.')}</div>
+    <div class="mc-mins" id="mcMins"></div>
+    ${field('Torschützen Gegner (optional)',`<input id="mcOppGoals" maxlength="120" placeholder="z. B. Krüger 61, Meier 80" value="${esc(d.oppGoals)}">`)}</section>
+   <section class="panel"><div class="panel-head"><h2>Spieltagsfoto (optional)</h2></div>
+    <p class="muted small">Für die Designs Sammelbild und Tiefe. Das Foto bleibt nur auf diesem Gerät.</p>
+    <label class="btn ghost filebtn">${icon('upload')}<span id="mcPhotoBtn">${mcPhoto?'Anderes Foto wählen':'Foto wählen'}</span><input type="file" id="mcPhotoFile" accept="image/*" hidden></label>
+    <div id="mcPhotoOpts" ${mcPhoto?'':'hidden'}>${field('Bildausschnitt',`<input type="range" id="mcFocus" min="0" max="100" value="${d.focus}">`)}<button type="button" class="textbtn" id="mcPhotoDel">Foto entfernen</button></div></section>
+   <button type="button" class="textbtn mc-reset" id="mcReset">${icon('undo')}Neues Ergebnis beginnen</button>
+  </div></div>`;
+ bindBack('more');
+ const canvas=$('#mcCanvas'),save=()=>mcStore(d);
+ const teamShort=()=>state.meta.team||'Wir';
+ const scores=()=>{const us=stepper2('mcUs',d.us,teamShort()),them=stepper2('mcThem',d.them,d.opp||'Gegner');$('#mcScores').innerHTML=d.away?them+'<span class="mc-colon">:</span>'+us:us+'<span class="mc-colon">:</span>'+them;
+  $$('#mcScores input').forEach(i=>i.oninput=()=>{const v=Math.max(0,Math.min(99,parseInt(i.value)||0));d[i.id==='mcUs'?'us':'them']=v;mins();upd()});
+  $$('#mcScores .step').forEach(b=>b.onclick=()=>{const i=$('#'+b.dataset.mc),k=i.id==='mcUs'?'us':'them';d[k]=Math.max(0,Math.min(99,(+d[k]||0)+ +b.dataset.d));i.value=d[k];Motion.tap?.();mins();upd()})};
+ const mins=()=>{const sel=ps.filter(p=>d.goals[p.id]);$('#mcMins').innerHTML=sel.map(p=>`<div class="mc-min"><span><b>${esc(mcName(p.name))}</b>${d.goals[p.id]>1?` <em>${d.goals[p.id]}×</em>`:''}</span><input data-id="${p.id}" maxlength="24" inputmode="numeric" placeholder="Minute${d.goals[p.id]>1?'n, z. B. 54 78':', z. B. 12'}" value="${esc(d.mins[p.id]||'')}" aria-label="Minuten für ${esc(p.name)}"></div>`).join('');
+  $$('#mcMins input').forEach(i=>i.oninput=()=>{d.mins[i.dataset.id]=i.value;upd()});
+  const n=Object.values(d.goals).reduce((s,x)=>s+x,0);$('#mcGoalSum').textContent=n?`${n} ${n===1?'Tor':'Tore'}${n!==+d.us?` · Ergebnis: ${d.us}`:''}`:''};
+ const logoBox=()=>{const src=mcOppLogo(d.opp);$('#mcOppLogoBox').innerHTML=src?`<img src="${src}" alt="">`:`<span>${esc(MatchCard.initials(d.opp||'Gegner'))}</span>`;
+  $('#mcLogoDel').hidden=!src;$('#mcLogoBtn').textContent=src?'Anderes Logo':'Logo wählen';$('#mcLogoFile').disabled=!d.opp.trim();$('#mcLogoFile').closest('label').classList.toggle('disabled',!d.opp.trim());
+  $('#mcLogoHint').textContent=d.opp.trim()?'Wird für diesen Gegner gemerkt. Ohne Logo erscheint ein Kürzel.':'Erst den Namen eintragen.'};
+ async function draw(){
+  const [logo,opp]=await Promise.all([mcImg(await (draw.own||(draw.own=Theme.pdfLogo()))),mcImg(mcOppLogo(d.opp))]);
+  const v=Theme.PALETTES.find(p=>p.key==='verein');
+  const scorers=ps.filter(p=>d.goals[p.id]).map(p=>({n:mcName(p.name),m:mcMins(d.mins[p.id])||(d.goals[p.id]>1?d.goals[p.id]+'×':'')}));
+  MatchCard.render(canvas,{fmt:d.fmt,design:d.design,date:d.date,comp:d.comp.trim(),md:d.md,away:d.away,team:state.meta.team,opp:d.opp.trim()||'Gegner',us:d.us,them:d.them,scorers,oppScorers:mcOppScorers(d.oppGoals),
+   logo,oppLogo:opp,photo:mcPhoto,focus:d.focus/100,color:v?{h:v.h,s:v.s,l:v.l}:null});
+  $('.mc-preview').dataset.fmt=d.fmt;
+  mcFile=null;canvas.toBlob(b=>{if(b)mcFile=new File([b],`Ergebnis_${Store.safeName(state.meta.team)}_${d.date}_${d.fmt==='story'?'Story':'Beitrag'}.png`,{type:'image/png'})},'image/png');
+ }
+ function upd(){save();cancelAnimationFrame(mcRaf);mcRaf=requestAnimationFrame(()=>draw())}
+ MatchCard.ready().then(()=>upd());scores();logoBox();mins();
+ $$('input[name=mcFmt]').forEach(i=>i.onchange=()=>{d.fmt=i.value;upd()});
+ $$('input[name=mcDesign]').forEach(i=>i.onchange=()=>{d.design=i.value;upd()});
+ $$('input[name=mcAway]').forEach(i=>i.onchange=()=>{d.away=i.value==='1';scores();upd()});
+ $('#mcDate').onchange=e=>{d.date=e.target.value||mcDefaultDate();upd()};
+ $('#mcComp').oninput=e=>{d.comp=e.target.value;upd()};$('#mcMd').oninput=e=>{d.md=e.target.value.replace(/\D/g,'').slice(0,2);upd()};
+ $('#mcOpp').oninput=e=>{d.opp=e.target.value;const l=$('#mcThemLbl');if(l)l.textContent=d.opp||'Gegner';logoBox();upd()};
+ $('#mcOppGoals').oninput=e=>{d.oppGoals=e.target.value;upd()};
+ $('#mcLogoFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!d.opp.trim())return;try{const src=await Theme.readLogo(f);mcSaveLogo(d.opp,src);logoBox();upd();Motion.tap?.()}catch(err){toast(err.message,true)}};
+ $('#mcLogoDel').onclick=()=>{mcSaveLogo(d.opp,null);logoBox();upd()};
+ // Tippen = Tor, nochmal tippen = weiteres Tor, Minus = eins weniger
+ $$('.mc-goals .chip').forEach(ch=>{const inp=ch.querySelector('input'),id=inp.value,badge=ch.querySelector('.qtybadge');
+  const set=n=>{if(n>0)d.goals[id]=n;else{delete d.goals[id];delete d.mins[id]}inp.checked=n>0;badge.textContent=n>1?n+'×':'';mins();upd()};
+  ch.addEventListener('click',e=>{e.preventDefault();if(e.target.closest('.chipminus'))return set((d.goals[id]||0)-1);set((d.goals[id]||0)+1);Motion.tap?.()})});
+ $('#mcPhotoFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!/^image\//.test(f.type))return toast('Bitte ein Foto auswählen.',true);
+  try{const url=URL.createObjectURL(f),img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(Error('Das Foto konnte nicht gelesen werden.'));i.src=url});
+   // auf höchstens 2160 px verkleinern, damit das Zeichnen schnell bleibt
+   const k=Math.min(1,2160/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+   mcPhoto=c;if(d.design==='trikot'){d.design='tiefe';const r=$('input[name=mcDesign][value=tiefe]');if(r)r.checked=true}
+   $('#mcPhotoOpts').hidden=false;$('#mcPhotoBtn').textContent='Anderes Foto wählen';upd()}catch(err){toast(err.message,true)}};
+ $('#mcFocus').oninput=e=>{d.focus=+e.target.value;upd()};
+ $('#mcPhotoDel').onclick=()=>{mcPhoto=null;$('#mcPhotoOpts').hidden=true;$('#mcPhotoBtn').textContent='Foto wählen';upd()};
+ $('#mcReset').onclick=()=>{const keep={fmt:d.fmt,design:d.design,comp:d.comp,md:d.md?String(+d.md+1):''};mcPhoto=null;mcStore(keep);matchView()};
+ const fileNow=()=>mcFile;
+ $('#mcShare').onclick=async()=>{const f=fileNow();if(!f)return toast('Die Grafik wird noch erstellt. Bitte gleich nochmal tippen.',true);
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+  mcDownload(f);toast('Teilen geht hier nicht, das Bild wurde gespeichert.')};
+ $('#mcSave').onclick=()=>{const f=fileNow();if(!f)return toast('Die Grafik wird noch erstellt. Bitte gleich nochmal tippen.',true);mcDownload(f);toast('Bild gespeichert')};
+}
+function mcDownload(f){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+
 // ---------- Mehr ----------
 // Optionale Seiten erscheinen nur, wenn sie gebraucht werden; unter Verwaltung › Seiten im Menü umschaltbar
-const OPT_PAGES=[['funds','Sonderkassen','Extra-Töpfe wie die Mannschaftsfahrt'],['stats','Saison-Statistik','Top-Strafen, Strafenkönig, Verlauf'],['tally','Getränke-Strichliste','PDF zum Aufhängen und Striche eintragen'],['kit','Kader & Größen','Nummern und Größen für Bestellungen']];
+const OPT_PAGES=[['funds','Sonderkassen','Extra-Töpfe wie die Mannschaftsfahrt'],['stats','Saison-Statistik','Top-Strafen, Strafenkönig, Verlauf'],['match','Spielergebnis','Grafik fürs Ergebnis für Instagram'],['tally','Getränke-Strichliste','PDF zum Aufhängen und Striche eintragen'],['kit','Kader & Größen','Nummern und Größen für Bestellungen']];
 const pageAuto=k=>k==='funds'?state.funds.length>0:k==='tally'?state.catalog.some(c=>c.active&&c.unit==='Getränke'):k==='kit'?state.players.some(p=>p.number||p.shirt||p.jacket||p.shorts):true;
 const pageOn=k=>{const m=state.meta.menu||{};return k in m?!!m[k]:pageAuto(k)};
 function moreView(){
  const item=(k,i,t,s)=>`<button class="row nav-row" data-go="${k}"><span class="badge-ico">${icon(i)}</span><span class="row-main"><b>${t}</b><small>${s}</small></span>${icon('chevron','chev')}</button>`;
- $('#content').innerHTML=head('Mehr')+`<section class="panel"><div class="list">${item('recent','clock','Letzte Einträge','Bearbeiten und stornieren')}${pageOn('funds')?item('funds','bus','Sonderkassen','Z. B. Mannschaftsfahrt pro Kopf'):''}${item('report','file','Monatsbericht','PDF für die Kabine')}${pageOn('stats')?item('stats','chart','Saison-Statistik','Top-Strafen, Strafenkönig, Verlauf'):''}${pageOn('tally')?item('tally','beer','Getränke-Strichliste','Zum Aufhängen, dann Striche eintragen'):''}${pageOn('kit')?item('kit','kit','Kader & Größen','Nummern und Größen für Bestellungen'):''}${item('settings','settings','Verwaltung','Katalog, Saison, PIN, Sicherungen')}</div></section>
+ $('#content').innerHTML=head('Mehr')+`<section class="panel"><div class="list">${item('recent','clock','Letzte Einträge','Bearbeiten und stornieren')}${pageOn('funds')?item('funds','bus','Sonderkassen','Z. B. Mannschaftsfahrt pro Kopf'):''}${item('report','file','Monatsbericht','PDF für die Kabine')}${pageOn('stats')?item('stats','chart','Saison-Statistik','Top-Strafen, Strafenkönig, Verlauf'):''}${pageOn('match')?item('match','football','Spielergebnis','Grafik für Instagram, Beitrag oder Story'):''}${pageOn('tally')?item('tally','beer','Getränke-Strichliste','Zum Aufhängen, dann Striche eintragen'):''}${pageOn('kit')?item('kit','kit','Kader & Größen','Nummern und Größen für Bestellungen'):''}${item('settings','settings','Verwaltung','Katalog, Saison, PIN, Sicherungen')}</div></section>
  <div class="notice">${icon('shield')}<div>${cloudSafe()?'Die Daten werden verschlüsselt in der Cloud gesichert und auf deinen Geräten abgeglichen.':'Alle Daten liegen nur in diesem Browser auf diesem Gerät. Lade regelmäßig unter „Verwaltung“ eine Sicherung herunter.'}</div></div>`;
  $('#content').insertAdjacentHTML('beforeend',`<button class="helplink" data-go="help">${icon('help')}Hilfe & Anleitungen</button>`);
  $$('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
