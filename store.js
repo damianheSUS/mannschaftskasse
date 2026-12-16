@@ -734,8 +734,9 @@ const Store=(()=>{
     font(9,false,'#ffffff');if(cx<L+W-30-doc.getTextWidth('Pro Getränk einen Strich'))alpha(.8,()=>doc.text('Pro Getränk einen Strich',L+W-20,y+33,{align:'right'}));
     // Monat
     // Monat: eingerückt bis dort, wo die Rundung von Band und Karte endet; vorausgefüllt, wenn in der App gewählt
-    y+=hh+20;const ix=L+14;font(10,true);doc.text('Monat',ix,y);doc.setDrawColor('#b9bdcc');doc.setLineWidth(.6);doc.line(ix+38,y+4,ix+218,y+4);
-    if(opt.month){font(12,true,brand);doc.text(fit(opt.month,172),ix+44,y)}
+    y+=hh+20;const ix=L+14;font(10,true);doc.text('Monat',ix,y);
+    // gewählter Monat schwarz in Großbuchstaben, ohne Linie; ohne Monat bleibt die Linie zum Hineinschreiben
+    if(opt.month){font(12.5,true);doc.text(fit(opt.month.toUpperCase(),200),ix+44,y,{charSpace:.6})}else{doc.setDrawColor('#b9bdcc');doc.setLineWidth(.6);doc.line(ix+38,y+4,ix+218,y+4)}
     font(8,false,MUTED);doc.text('Am Monatsende in der App eintragen',L+W-14,y,{align:'right'});
     // Liste: immer genau eine Seite, Zeilen wachsen/schrumpfen mit der Spielerzahl
     // keine Leerzeilen: der ganze Platz geht an die Spieler; bei wenigen Spielern wird die Karte kürzer
