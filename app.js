@@ -962,12 +962,14 @@ function statsView(){
 
 // ---------- Getränke-Strichliste ----------
 let tallyCat=null;
+// Vorschlag: aktueller Monat, ab dem 20. schon der nächste (die Liste wird meist zum Monatswechsel neu aufgehängt)
+const tallyMonthDefault=()=>{const d=new Date();if(d.getDate()>=20)d.setMonth(d.getMonth()+1,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 function tallyView(){
  const drinks=usageSorted(state.catalog.filter(c=>c.active&&c.unit==='Getränke')),players=state.players.filter(p=>p.active).sort((a,b)=>a.name.localeCompare(b.name,'de'));
  if(!drinks.some(c=>c.id===tallyCat))tallyCat=drinks[0]?.id??null;const cat=drinks.find(c=>c.id===tallyCat);
  $('#content').innerHTML=head('Getränke-Strichliste','Zum Aufhängen in der Kabine. Am Monatsende die Striche hier eintragen.','','back')+
  (!drinks.length?notice('Im Katalog gibt es noch kein Getränk. <button class="textbtn" id="tallyCatalog">Getränk anlegen</button>'):
- `<div class="duo"><button class="btn primary" id="tallyPdf">${icon('download')}PDF laden</button><button class="btn" id="tallyPrint">${icon('printer')}Drucken</button></div>
+ `${field('Monat auf dem Blatt',`<input type="month" id="tallyMonth" value="${tallyMonthDefault()}">`)}<div class="duo"><button class="btn primary" id="tallyPdf">${icon('download')}PDF laden</button><button class="btn" id="tallyPrint">${icon('printer')}Drucken</button></div>
  <form id="tallyForm"><section class="panel"><div class="panel-head"><h2>Striche eintragen</h2></div>
  <div class="formgrid">${drinks.length>1?field('Getränk',`<select id="tallyDrink">${options(drinks,c=>c.id,c=>`${c.name} · ${eur(c.cents)}`,tallyCat)}</select>`):field('Getränk',`<input value="${esc(cat.name)} · ${eur(cat.cents)}" disabled>`)}${field('Datum',`<input type="date" id="tallyDate" value="${today()}" required>`)}</div>
  <div class="list tallylist">${players.map(p=>`<div class="row tallyrow">${avatar(p.name,p.photo)}<span class="row-main"><b>${esc(p.name)}</b></span><div class="tstep"><button type="button" class="iconbtn" data-t="-1" data-id="${p.id}" aria-label="Weniger">−</button><input inputmode="numeric" class="tcount" data-id="${p.id}" value="0" aria-label="Striche ${esc(p.name)}"><button type="button" class="iconbtn" data-t="1" data-id="${p.id}" aria-label="Mehr">+</button></div></div>`).join('')||empty('Noch keine aktiven Spieler.')}</div></section>
@@ -979,7 +981,7 @@ function tallyView(){
  const pdf=async m=>{try{const hx=(h,s,l)=>{s/=100;l/=100;const f=n=>{const k=(n+h/30)%12,c=l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(c*255).toString(16).padStart(2,'0')};return '#'+f(0)+f(8)+f(4)};
   const qty=new Map();for(const e of charges())if(e.category==='Getränke')qty.set(e.player,(qty.get(e.player)||0)+(e.quantity||1));
   const rows=players.map(p=>({name:p.name,qty:qty.get(p.id)||0,ini:initials(p.name),bg:hx(hue(p.name),55,90),fg:hx(hue(p.name),45,28),photo:p.photo||''})).sort((a,b)=>b.qty-a.qty||a.name.localeCompare(b.name,'de'));
-  Store.tallyPdf(m,{...Theme.pdfColors(),logo:await pdfPrep(),drinks:drinks.slice(0,4),rows,season:seasonLbl(season)})}catch(err){toast(err.message,true)}};
+  Store.tallyPdf(m,{...Theme.pdfColors(),logo:await pdfPrep(),drinks:drinks.slice(0,4),rows,season:seasonLbl(season),month:$('#tallyMonth').value?monthLabel($('#tallyMonth').value):'',from:$('#tallyMonth').value>today().slice(0,7)?new Date($('#tallyMonth').value+'-01T12:00:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):''})}catch(err){toast(err.message,true)}};
  $('#tallyPdf').onclick=()=>pdf('download');$('#tallyPrint').onclick=()=>pdf('open');
  $('#tallyAddDrink').onclick=()=>catalogDialog(null,'Getränke');$$('.tallyDrinkEdit').forEach(b=>b.onclick=()=>catalogDialog(state.catalog.find(c=>c.id===+b.dataset.id)));
  if($('#tallyDrink'))$('#tallyDrink').onchange=e=>{tallyCat=+e.target.value;upd()};

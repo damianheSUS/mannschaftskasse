@@ -725,7 +725,7 @@ const Store=(()=>{
     if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
     font(11,true,brand);doc.text(data.meta.team,L,40);
     font(22,true);doc.text('Getränke-Strichliste',L,70);
-    font(8,false,MUTED);doc.text((opt.season?'Saison '+opt.season+'  ·  ':'')+'Striche ab '+new Date().toLocaleDateString('de-DE'),L,88);
+    font(8,false,MUTED);doc.text((opt.season?'Saison '+opt.season+'  ·  ':'')+'Striche ab '+(opt.from||new Date().toLocaleDateString('de-DE')),L,88);
     // Band: Preise pro Getränk
     let y=102;const hh=58;doc.setFillColor(brand);doc.roundedRect(L,y,W,hh,14,14,'F');
     try{doc.saveGraphicsState();doc.roundedRect(L,y,W,hh,14,14,null);doc.clip();doc.discardPath();alpha(.07,()=>{doc.setFillColor('#ffffff');doc.circle(L+W-60,y-10,90,'F')});doc.restoreGraphicsState()}catch{}
@@ -733,8 +733,10 @@ const Store=(()=>{
       alpha(.14,()=>{doc.setFillColor('#ffffff');doc.roundedRect(cx,y+16,cw,26,9,9,'F')});font(10,true,'#ffffff');doc.text(fit(t1,90),cx+12,y+32.5);font(10,false,'#ffffff');alpha(.8,()=>doc.text(t2,cx+18+w1,y+32.5));cx+=cw+8}
     font(9,false,'#ffffff');if(cx<L+W-30-doc.getTextWidth('Pro Getränk einen Strich'))alpha(.8,()=>doc.text('Pro Getränk einen Strich',L+W-20,y+33,{align:'right'}));
     // Monat
-    y+=hh+20;font(10,true);doc.text('Monat',L+2,y);doc.setDrawColor('#b9bdcc');doc.setLineWidth(.6);doc.line(L+40,y+2,L+220,y+2);
-    font(8,false,MUTED);doc.text('Am Monatsende in der App eintragen',L+W,y,{align:'right'});
+    // Monat: eingerückt bis dort, wo die Rundung von Band und Karte endet; vorausgefüllt, wenn in der App gewählt
+    y+=hh+20;const ix=L+14;font(10,true);doc.text('Monat',ix,y);doc.setDrawColor('#b9bdcc');doc.setLineWidth(.6);doc.line(ix+38,y+4,ix+218,y+4);
+    if(opt.month){font(12,true,brand);doc.text(fit(opt.month,172),ix+44,y)}
+    font(8,false,MUTED);doc.text('Am Monatsende in der App eintragen',L+W-14,y,{align:'right'});
     // Liste: immer genau eine Seite, Zeilen wachsen/schrumpfen mit der Spielerzahl
     // keine Leerzeilen: der ganze Platz geht an die Spieler; bei wenigen Spielern wird die Karte kürzer
     y+=12;const cardTop=y,headH=24,pad=10,avail=806-cardTop-headH-pad,R=n;
