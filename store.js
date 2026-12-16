@@ -722,9 +722,11 @@ const Store=(()=>{
     const font=(sz,b=false,c=INK)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz);doc.setTextColor(c)};
     const fit=(t,w)=>{t=String(t);if(doc.getTextWidth(t)<=w)return t;while(t.length>1&&doc.getTextWidth(t+'…')>w)t=t.slice(0,-1);return t+'…'};
     // Kopf wie bei der Saison-Statistik
-    if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h)}catch{}}
+    let mr=565;if(logo){try{const pr=doc.getImageProperties(logo),h=54,w=Math.min(80,pr.width*h/pr.height);doc.addImage(logo,pr.fileType||'PNG',565-w,26,w,h);mr=565-w-16}catch{}}
     font(11,true,brand);doc.text(data.meta.team,L,40);
     font(22,true);doc.text('Getränke-Strichliste',L,70);
+    // Monat rechts neben der Überschrift (vor dem Logo)
+    if(opt.month){font(14,true);const pw=doc.getTextWidth(opt.month)+36,ph=34;doc.setFillColor(brand);doc.roundedRect(mr-pw,45,pw,ph,ph/2,ph/2,'F');font(14,true,'#ffffff');doc.text(opt.month,mr-pw/2,45+ph/2+4.9,{align:'center'})}
     font(8,false,MUTED);doc.text((opt.season?'Saison '+opt.season+'  ·  ':'')+'Striche ab '+(opt.from||new Date().toLocaleDateString('de-DE')),L,88);
     // Band: Preise pro Getränk
     let y=102;const hh=58;doc.setFillColor(brand);doc.roundedRect(L,y,W,hh,14,14,'F');
@@ -734,10 +736,9 @@ const Store=(()=>{
     font(9,false,'#ffffff');if(cx<L+W-30-doc.getTextWidth('Pro Getränk einen Strich'))alpha(.8,()=>doc.text('Pro Getränk einen Strich',L+W-20,y+33,{align:'right'}));
     // Monat
     // Monat: eingerückt bis dort, wo die Rundung von Band und Karte endet; vorausgefüllt, wenn in der App gewählt
-    y+=hh+20;const ix=L+14;font(10,true);doc.text('Monat',ix,y);
-    // gewählter Monat schwarz in Großbuchstaben, ohne Linie; ohne Monat bleibt die Linie zum Hineinschreiben
-    if(opt.month){font(12.5,true);doc.text(fit(opt.month.toUpperCase(),200),ix+44,y,{charSpace:.6})}else{doc.setDrawColor('#b9bdcc');doc.setLineWidth(.6);doc.line(ix+38,y+4,ix+218,y+4)}
-    font(8,false,MUTED);doc.text('Am Monatsende in der App eintragen',L+W-14,y,{align:'right'});
+    // ohne gewählten Monat: Linie zum Hineinschreiben
+    y+=hh+20;const ix=L+14;if(!opt.month){font(10,true);doc.text('Monat',ix,y);doc.setDrawColor('#b9bdcc');doc.setLineWidth(.6);doc.line(ix+38,y+4,ix+218,y+4)}
+    if(!opt.month){font(8,false,MUTED);doc.text('Am Monatsende in der App eintragen',L+W-14,y,{align:'right'})}else y-=20;
     // Liste: immer genau eine Seite, Zeilen wachsen/schrumpfen mit der Spielerzahl
     // keine Leerzeilen: der ganze Platz geht an die Spieler; bei wenigen Spielern wird die Karte kürzer
     y+=12;const cardTop=y,headH=24,pad=10,avail=806-cardTop-headH-pad,R=n;
@@ -757,7 +758,7 @@ const Store=(()=>{
       if(r.photo){try{doc.saveGraphicsState();doc.circle(ax,mid,rad,null);doc.clip();doc.discardPath();doc.addImage(r.photo,ax-rad,mid-rad,rad*2,rad*2);doc.restoreGraphicsState();pic=true}catch{try{doc.restoreGraphicsState()}catch{}}}
       if(!pic){doc.setFillColor(r.bg||soft);doc.circle(ax,mid,rad,'F');if(rad>=4.5){font(Math.max(4,rad*.85),true,r.fg||brand);doc.text(r.ini,ax,mid+rad*.3,{align:'center'})}}}
       font(fs,true);doc.text(fit(r.name,nameW-6),x0+avW,mid+fs*.35);}
-    font(7,false,MUTED);doc.text('teamtaler · Getränke-Strichliste',L,822);
+    font(7,false,MUTED);doc.text('teamtaler · Getränke-Strichliste',L,822);if(opt.month){font(7,false,MUTED);doc.text('Striche am Monatsende in der App eintragen',L+W,822,{align:'right'})}
     const name='Getraenke_Strichliste.pdf';
     if(mode==='open'){const w=window.open(doc.output('bloburl'),'_blank');if(!w)doc.save(name)}else doc.save(name);
   }
