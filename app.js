@@ -938,6 +938,7 @@ function statsView(){
  const podium=(xs,lbl)=>xs.length?`<div class="podium">${xs.map((x,i)=>`<div class="pod p${i+1}">${avatar(name(x.k),state.players.find(p=>p.id===x.k)?.photo)}<b>${esc(name(x.k).split(' ')[0])}</b><small>${eur(x.cents)}</small><em class="rank">${i+1}</em></div>`).join('')}</div>`:empty('Noch keine '+lbl+' in dieser Saison.');
  const share=total?Math.round(sp/total*100):0;
  $('#content').innerHTML=head('Saison-Statistik',`Saison ${season.slice(0,4)}/${String(+season.slice(0,4)+1).slice(2)} · ${es.length} Buchungen`,'','back')+
+ (total?`<div class="duo statsacts"><button class="btn primary" id="statsShare">${icon('share')}Als PDF teilen</button><button class="btn" id="statsPrint">${icon('printer')}Drucken</button></div>`:'')+
  `<section class="hero"><div class="hero-label">Gebucht in der Saison</div><div class="hero-value">${eur(total)}</div><div class="hero-sub">${state.players.filter(p=>p.active).length?'Ø '+eur(Math.round(total/Math.max(1,new Set(es.map(e=>e.player)).size)))+' pro Spieler':''}</div><div class="hero-stats"><div><span>Strafen</span><b>${eur(sp)}</b></div><div><span>Getränke</span><b>${eur(sd)}</b></div></div></section>
  <div class="cols"><div>
  <section class="panel"><div class="panel-head"><h2>Strafen oder Getränke?</h2></div>${total?`<div class="splitbar"><i class="pen" style="width:${share}%"></i><i class="drk" style="width:${100-share}%"></i></div><div class="legend"><span><i class="pen"></i>Strafen ${share} %</span><span><i class="drk"></i>Getränke ${100-share} %</span></div>`:empty('Noch keine Buchungen in dieser Saison.')}</section>
@@ -948,6 +949,15 @@ function statsView(){
  <section class="panel"><div class="panel-head"><h2>Verlauf pro Monat</h2></div><div class="legend"><span><i class="pen"></i>Strafen</span><span><i class="drk"></i>Getränke</span></div><div class="statlist">${mrows.map(r=>`<div class="statrow"><span class="sl"><b>${monthLabel(r.m).replace(/ \d{4}$/,'')}</b></span><span class="sbar stack">${r.p?`<i class="pen" style="width:${r.p/mmax*100}%"></i>`:''}${r.d?`<i class="drk" style="width:${r.d/mmax*100}%"></i>`:''}</span><span class="sv">${eur(r.p+r.d)}</span></div>`).join('')}</div></section>
  </div></div>`;
  bindBack('more');
+ if(!total)return;
+ const hx=(h,s,l)=>{s/=100;l/=100;const f=n=>{const k=(n+h/30)%12,c=l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(c*255).toString(16).padStart(2,'0')};return '#'+f(0)+f(8)+f(4)};
+ const pod=xs=>xs.map(x=>{const n=name(x.k),h=hue(n);return {name:n.split(' ')[0],ini:initials(n),cents:x.cents,bg:hx(h,55,90),fg:hx(h,45,28),photo:state.players.find(p=>p.id===x.k)?.photo||''}});
+ const data=()=>({season:seasonLbl(season),count:es.length,total,pen:sp,drk:sd,avg:state.players.filter(p=>p.active).length?Math.round(total/Math.max(1,new Set(es.map(e=>e.player)).size)):0,
+  kings:pod(kings),drinkers:pod(drinkers),top:top.map(t=>({k:t.k,qty:t.qty,cents:t.cents})),months:mrows.map(r=>({label:monthLabel(r.m).slice(0,3),p:r.p,d:r.d}))});
+ const pdf=async m=>{try{const opt={...Theme.pdfColors(),logo:await pdfPrep()};
+  if(m==='share'){const f=Store.statsPdf(data(),'file',opt);if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Saison-Statistik '+seasonLbl(season)});return}catch(e){if(e.name==='AbortError')return}}
+   Store.statsPdf(data(),'download',opt);toast('PDF gespeichert')}else Store.statsPdf(data(),'open',opt)}catch(e){toast(e.message||'Das PDF konnte nicht erstellt werden.',true)}};
+ $('#statsShare').onclick=()=>pdf('share');$('#statsPrint').onclick=()=>pdf('open');
 }
 
 // ---------- Getränke-Strichliste ----------
