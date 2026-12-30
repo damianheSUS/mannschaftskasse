@@ -20,7 +20,7 @@ const Theme=(()=>{
     const hero=bold?[hsl(H,S,Math.max(6,Math.round(L*0.72))),'#'+x]:[hsl(H,S,Math.min(98,Math.round(L+7))),'#'+x];
     // Dunkelmodus: dieselbe Farbe, aber gedämpft und dunkel (blasse Abstufungen fast neutral), immer weiße Schrift
     const Sd=Math.round(Math.min(S,C*1.6)),Ld=Math.min(L,38),heroDark=[hsl(H,Sd,Math.max(8,Math.round(Ld*0.55))),hsl(H,Sd,Math.round(Math.max(18,Ld)))];
-    return {key,name,hue,hex:'#'+x,hero,heroDark,heroInk:bold?'#ffffff':hsl(H,Math.round(Math.min(60,S)),14),h:H,h2:H,s:Math.round(Math.min(80,k.S)),l:Math.round(Math.max(12,Math.min(k.L,yellow?34:42))),f:Math.min(1,C/18),bold};
+    return {key,name,hue,hex:'#'+x,hero,heroDark,heroInk:bold?'#f5f5f5':hsl(H,Math.round(Math.min(60,S)),14),h:H,h2:H,s:Math.round(Math.min(80,k.S)),l:Math.round(Math.max(12,Math.min(k.L,yellow?34:42))),f:Math.min(1,C/18),bold};
   }
   const PALETTES=[
     {key:'teamtaler',name:'teamtaler',h:208,h2:198,s:61,l:18,bold:true},
@@ -58,22 +58,26 @@ const Theme=(()=>{
     const {h,h2,s,l}=p;
     const acc=p.acc?(dark?{'--acc':hsl(p.acc.h,Math.min(80,p.acc.s+5),Math.max(58,p.acc.l+12)),'--acc-ink':hsl(p.acc.h,40,12)}:{'--acc':hsl(p.acc.h,p.acc.s,p.acc.l),'--acc-ink':accInk(p.acc)}):{'--acc':'','--acc-ink':''};
     const t={...tokens0(p,dark),...acc};
-    if(p.hero){const g=dark?p.heroDark:p.hero;t['--hero-a']=g[0];t['--hero-b']=g[1];t['--hero-ink']=dark?'#ffffff':p.heroInk;t['--hero-glow']=dark||p.bold?`hsla(${p.h},${Math.round(85*(p.f??1))}%,72%,.35)`:'rgba(255,255,255,.7)'}
+    if(p.hero){const g=dark?p.heroDark:p.hero;t['--hero-a']=g[0];t['--hero-b']=g[1];t['--hero-ink']=dark?'#f5f5f5':p.heroInk;t['--hero-glow']=dark||p.bold?`hsla(${p.h},${Math.round(85*(p.f??1))}%,72%,.35)`:'rgba(255,255,255,.7)'}
+    t['--hero-btn']=t['--hero-ink']==='#f5f5f5'?hsl(h,Math.round(Math.min(60,s)*(p.f??1)),18):'#f5f5f5';
     return t;
   }
   // Helle Akzente (Gelb, Hellgrün) bekommen dunkle Schrift, alle anderen weiße
-  const accInk=a=>(a.l>=55||(a.h>=40&&a.h<=170&&a.l>=45))?'#1a2433':'#ffffff';
+  const accInk=a=>(a.l>=55||(a.h>=40&&a.h<=170&&a.l>=45))?'#222222':'#f5f5f5';
+  // Weiß- und Schwarztöne: nie reines Weiß oder Schwarz, bei jeder Vereinsfarbe gleich
+  const LIGHT={'--bg':'#ededed','--surface':'#faf9f6','--surface-2':'#ededed','--ink':'#222222','--muted':'#62666b','--line':'#e2e2e0'};
+  const DARK={'--bg':'#121212','--surface':'#222222','--surface-2':'#2c2c2c','--ink':'#f5f5f5','--muted':'#a3a5a8','--line':'#383838'};
   function tokens0(p,dark){
     const {h,h2,s,l}=p,F=p.f??1,T=(hh,ss,ll)=>hsl(hh,Math.round(ss*F),ll);
-    if(dark)return {'--warn':'#f0a548','--warn-soft':'#2c2214','--ok':'#5fd39b','--danger':'#f07b6d','--danger-soft':'#2e1a18','--fine':'#2d2117','--fine-ink':'#f3a46b','--drink':'#17233a','--drink-ink':'#8db4f5','--in':'#16291f','--in-ink':'#6fdba5','--out':'#2e1a18','--out-ink':'#f07b6d','--shadow':'0 1px 2px rgba(0,0,0,.3)','--bg':T(h,18,7),'--surface':T(h,16,11),'--surface-2':T(h,15,14),'--ink':T(h,25,94),'--muted':T(h,10,66),'--line':T(h,14,20),
+    if(dark)return {'--warn':'#f0a548','--warn-soft':'#2c2214','--ok':'#5fd39b','--danger':'#f07b6d','--danger-soft':'#2e1a18','--fine':'#2d2117','--fine-ink':'#f3a46b','--drink':'#17233a','--drink-ink':'#8db4f5','--in':'#16291f','--in-ink':'#6fdba5','--out':'#2e1a18','--out-ink':'#f07b6d','--shadow':'0 1px 2px rgba(0,0,0,.3)',...DARK,
       '--brand':T(h,p.bold?70:72,p.bold?78:76),'--brand-ink':T(h,40,12),'--brand-soft':T(h,28,20),'--accent':T(h,72,80),'--accent-ink':T(h,40,12),
-      '--hero-a':T(h,34,17),'--hero-b':T(h2,36,26),'--hero-ink':'#ffffff','--hero-glow':`hsla(${h2},${Math.round(80*F)}%,75%,.28)`,'--savebar':T(h,30,22),'--savebar-ink':'#ffffff'};
-    if(p.bold)return {'--warn':'#b45309','--warn-soft':'#fdf3e2','--ok':'#1f7a4d','--danger':'#c0392b','--danger-soft':'#fbeceb','--fine':'#fff1e6','--fine-ink':'#c2560c','--drink':'#e8f1ff','--drink-ink':'#2b62c4','--in':'#e5f5ec','--in-ink':'#1f7a4d','--out':'#fdecea','--out-ink':'#c0392b','--shadow':'0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06)','--bg':T(h,34,94),'--surface':'#ffffff','--surface-2':T(h,34,96.5),'--ink':T(h,40,12),'--muted':T(h,10,46),'--line':T(h,26,89),
-      '--brand':hsl(h,s,l),'--brand-ink':'#ffffff','--brand-soft':T(h,55,94),'--accent':'#ffffff','--accent-ink':hsl(h,s,l),
-      '--hero-a':T(h,70,20),'--hero-b':T(h2,60,41),'--hero-ink':'#ffffff','--hero-glow':'rgba(140,170,255,.4)','--savebar':T(h,40,12),'--savebar-ink':'#ffffff'};
-    return {'--warn':'#b45309','--warn-soft':'#fdf3e2','--ok':'#1f7a4d','--danger':'#c0392b','--danger-soft':'#fbeceb','--fine':'#fff1e6','--fine-ink':'#c2560c','--drink':'#e8f1ff','--drink-ink':'#2b62c4','--in':'#e5f5ec','--in-ink':'#1f7a4d','--out':'#fdecea','--out-ink':'#c0392b','--shadow':'0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06)','--bg':T(h,42,94),'--surface':'#ffffff','--surface-2':T(h,40,96.5),'--ink':T(h,35,13),'--muted':T(h,10,45),'--line':T(h,30,89),
-      '--brand':hsl(h,s,l),'--brand-ink':'#ffffff','--brand-soft':T(h,62,94),'--accent':'#ffffff','--accent-ink':hsl(h,s,l-6),
-      '--hero-a':T(h,78,88),'--hero-b':T(h2,74,90),'--hero-ink':T(h,45,16),'--hero-glow':'rgba(255,255,255,.7)','--savebar':T(h,35,14),'--savebar-ink':'#ffffff'};
+      '--hero-a':T(h,34,17),'--hero-b':T(h2,36,26),'--hero-ink':'#f5f5f5','--hero-glow':`hsla(${h2},${Math.round(80*F)}%,75%,.28)`,'--savebar':'#2c2c2c','--savebar-ink':'#f5f5f5'};
+    if(p.bold)return {'--warn':'#b45309','--warn-soft':'#fdf3e2','--ok':'#1f7a4d','--danger':'#c0392b','--danger-soft':'#fbeceb','--fine':'#fff1e6','--fine-ink':'#c2560c','--drink':'#e8f1ff','--drink-ink':'#2b62c4','--in':'#e5f5ec','--in-ink':'#1f7a4d','--out':'#fdecea','--out-ink':'#c0392b','--shadow':'0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06)',...LIGHT,
+      '--brand':hsl(h,s,l),'--brand-ink':'#f5f5f5','--brand-soft':T(h,55,94),'--accent':'#faf9f6','--accent-ink':hsl(h,s,l),
+      '--hero-a':T(h,70,20),'--hero-b':T(h2,60,41),'--hero-ink':'#f5f5f5','--hero-glow':'rgba(140,170,255,.4)','--savebar':'#222222','--savebar-ink':'#f5f5f5'};
+    return {'--warn':'#b45309','--warn-soft':'#fdf3e2','--ok':'#1f7a4d','--danger':'#c0392b','--danger-soft':'#fbeceb','--fine':'#fff1e6','--fine-ink':'#c2560c','--drink':'#e8f1ff','--drink-ink':'#2b62c4','--in':'#e5f5ec','--in-ink':'#1f7a4d','--out':'#fdecea','--out-ink':'#c0392b','--shadow':'0 1px 2px rgba(16,24,20,.04),0 8px 24px rgba(16,24,20,.06)',...LIGHT,
+      '--brand':hsl(h,s,l),'--brand-ink':'#f5f5f5','--brand-soft':T(h,62,94),'--accent':'#faf9f6','--accent-ink':hsl(h,s,l-6),
+      '--hero-a':T(h,78,88),'--hero-b':T(h2,74,90),'--hero-ink':T(h,45,16),'--hero-glow':'rgba(255,255,255,.7)','--savebar':'#222222','--savebar-ink':'#f5f5f5'};
   }
   const find=k=>PALETTES.find(p=>p.key===(OLD[k]||k))||PALETTES.find(p=>p.key===DEFAULT);
   const isDark=()=>current.mode==='dark'||(current.mode==='system'&&mq?.matches);

@@ -136,7 +136,7 @@ async function appIcon(){
     const root=new URL('./',document.baseURI).href,scope=root+'m/';
     let icons=[{src:root+'icons/icon-192.png',sizes:'192x192',type:'image/png'},{src:root+'icons/icon-512.png',sizes:'512x512',type:'image/png'}],touch=root+'icons/apple-touch-icon.png';
     if(roster.logo){try{const a=await squareIcon(roster.logo,192),b=await squareIcon(roster.logo,512);icons=[{src:a,sizes:'192x192',type:'image/png'},{src:b,sizes:'512x512',type:'image/png'}];touch=await squareIcon(roster.logo,180)}catch{}}
-    const m={name:'Strafe melden · '+roster.team,short_name:'Strafe melden',lang:'de',id:scope+'?l='+link.id.slice(0,8),start_url:scope+'#'+link.t,scope,display:'standalone',background_color:'#ffffff',theme_color:getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#ffffff',icons};
+    const m={name:'Strafe melden · '+roster.team,short_name:'Strafe melden',lang:'de',id:scope+'?l='+link.id.slice(0,8),start_url:scope+'#'+link.t,scope,display:'standalone',background_color:'#ededed',theme_color:getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#ffffff',icons};
     if(iconUrl)URL.revokeObjectURL(iconUrl);iconUrl=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));
     const set=(rel,href)=>{let l=document.querySelector(`link[rel="${rel}"]`);if(!l){l=document.createElement('link');l.rel=rel;document.head.append(l)}l.href=href};
     set('manifest',iconUrl);set('apple-touch-icon',touch);
